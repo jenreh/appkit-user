@@ -1,0 +1,65 @@
+default_install_hook_types:
+  - pre-commit
+  - commit-msg
+  - post-checkout
+  - post-merge
+  - post-rewrite
+repos:
+  - repo: https://github.com/astral-sh/uv-pre-commit
+    rev: 0.14.0
+    hooks:
+      - id: uv-sync
+        args: ["--locked", "--all-packages"]
+      - id: uv-lock
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-yaml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: check-ast
+      - id: check-added-large-files
+        args: ["--maxkb=2048"]
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+        exclude: '^\.(claude|agents?)/'
+      - id: check-illegal-windows-names
+      - id: check-merge-conflict
+      - id: detect-private-key
+      - id: check-symlinks
+      - id: check-toml
+      - id: mixed-line-ending
+        args: ["--fix=lf"]
+      - id: name-tests-test
+        args: ["--pytest-test-first"]
+        # Shared test helpers start with an underscore.
+        exclude: '^tests/_'
+  # Every rev is a commit SHA, so a moved tag cannot change the hook code. Dependabot
+  # proposes updates after a cooldown; do not run `pre-commit autoupdate` blindly.
+  # Keep the Betterleaks version in sync with the CI job.
+  - repo: https://github.com/betterleaks/betterleaks
+    rev: v2.0.3
+    hooks:
+      - id: betterleaks
+        args: ["--config=.betterleaks.toml"]
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff-format
+        exclude: '^\.(claude|agents?)/'
+      - id: ruff
+        exclude: '^\.(claude|agents?)/'
+        args: ["--fix"]
+  - repo: https://github.com/astral-sh/ty-pre-commit
+    rev: v1.5.0
+    hooks:
+      - id: ty
+        stages: [pre-commit]
+  # Runs from this checkout, so there is nothing to pin.
+  - repo: local
+    hooks:
+      - id: conventional-commit
+        name: conventional commit message
+        entry: uv run --no-sync python scripts/check_commit_msg.py
+        language: system
+        stages: [commit-msg]

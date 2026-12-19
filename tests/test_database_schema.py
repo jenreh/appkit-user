@@ -4,6 +4,9 @@ import io
 from collections.abc import Callable
 
 import pytest
+from alembic import op
+from alembic.operations import Operations
+from alembic.runtime.migration import MigrationContext
 from sqlalchemy import (
     Column,
     Connection,
@@ -20,10 +23,6 @@ from appkit_user.authentication.backend.database import (
     create_user_tables,
     drop_user_tables,
 )
-
-from alembic import op
-from alembic.operations import Operations
-from alembic.runtime.migration import MigrationContext
 
 TABLES = {
     "auth_users",

@@ -1,0 +1,38 @@
+# Security
+
+## Reporting a vulnerability
+
+Please do not open a public issue. Use GitHub's private vulnerability reporting for
+this repository, or contact the maintainers directly.
+
+## Secure defaults
+
+- Every page route and event handler needs a valid session unless it is marked public.
+  Guards check the session in the database.
+- New OAuth users have no access until an administrator approves them.
+- Failed password logins are limited per email address and per client address.
+- The package has no default credentials. `appkit-user bootstrap-admin` creates the
+  first administrator from secrets, and the password has to be changed at first login.
+- Secrets come from the secret provider (environment or `.env` by default). `betterleaks` scans every commit
+  and pull request.
+- Dependencies are locked in `uv.lock` and audited by `task audit` and in CI. GitHub
+  Actions and pre-commit hooks are pinned to commit SHAs, tool downloads to checksums,
+  and Dependabot keeps them current after a 7-day cooldown.
+- The dev container only mounts this project. It gets the host Docker daemon only if
+  you chose `devcontainer_docker`, because that is root access to the host.
+
+## Before you deploy
+
+- [ ] Serve the app over HTTPS and keep `session_cookie_secure` on.
+- [ ] Set `trusted_proxy_hops` in the Reflex settings if the app runs behind a proxy, or
+      the login limit counts all users as one client.
+- [ ] Back up `mn-db-encryption-key`. OAuth tokens can't be read without it.
+- [ ] Keep production secrets in a secret manager, not in files on the host.
+- [ ] Run the service as an unprivileged user.
+- [ ] Check that the rulesets in [BRANCHING.md](BRANCHING.md#github-rulesets) are active, with
+      the `02 Security checks` jobs required and the CodeQL merge gate on.
+- [ ] Check the security settings of the GitHub repository. Not every plan has all of them.
+      These should be on: Dependabot alerts and security updates, malware alerts, automatic
+      dependency submission, secret scanning with push protection, AI Scan (also for AI
+      applications) and private vulnerability reporting. CodeQL default setup should be off,
+      because `.github/workflows/03_codeql.yml` runs CodeQL.

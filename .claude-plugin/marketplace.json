@@ -1,0 +1,15 @@
+{
+  "name": "appkit-user",
+  "description": "Agent skills for the appkit-user package.",
+  "owner": {
+    "name": "Jens Rehpöhler",
+    "url": "https://github.com/jenreh"
+  },
+  "plugins": [
+    {
+      "name": "appkit-user",
+      "source": "./agent-plugin",
+      "description": "appkit-user usage patterns: session guard, login and OAuth, protected pages and handlers, database setup and path prefixes."
+    }
+  ]
+}

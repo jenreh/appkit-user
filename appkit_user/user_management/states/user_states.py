@@ -130,7 +130,7 @@ class UserState(rx.State):
     @requires_admin
     async def load_users(
         self, limit: int = 200, offset: int = 0
-    ) -> AsyncGenerator[Any, None]:
+    ) -> AsyncGenerator[Any]:
         self.is_loading = True
         yield
         try:
@@ -139,7 +139,7 @@ class UserState(rx.State):
             self.is_loading = False
 
     @requires_admin
-    async def create_user(self, form_data: dict) -> AsyncGenerator[Any, None]:
+    async def create_user(self, form_data: dict) -> AsyncGenerator[Any]:
         self.is_loading = True
         yield
         try:
@@ -173,7 +173,7 @@ class UserState(rx.State):
             yield rx.toast.error(f"Fehler: {e}", position="top-right")
 
     @requires_admin
-    async def update_user(self, form_data: dict) -> AsyncGenerator[Any, None]:
+    async def update_user(self, form_data: dict) -> AsyncGenerator[Any]:
         self.is_loading = True
         yield
         try:
@@ -207,7 +207,7 @@ class UserState(rx.State):
             yield rx.toast.error(f"Fehler: {e}", position="top-right")
 
     @requires_admin
-    async def delete_user(self, user_id: int) -> AsyncGenerator[Any, None]:
+    async def delete_user(self, user_id: int) -> AsyncGenerator[Any]:
         self.is_loading = True
         yield
         try:
@@ -238,7 +238,7 @@ class UserState(rx.State):
             yield rx.toast.error(f"Fehler: {e}", position="top-right")
 
     @requires_admin
-    async def approve_user(self, user_id: int) -> AsyncGenerator[Any, None]:
+    async def approve_user(self, user_id: int) -> AsyncGenerator[Any]:
         """Grant a pending user access to the app."""
         self.is_loading = True
         yield

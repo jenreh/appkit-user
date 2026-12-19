@@ -1,35 +1,35 @@
+
 [project]
 name = "appkit-user"
 version = "1.24.0"
-description = "Add your description here"
+description = "Login, sessions, access control and user management for Reflex apps"
 readme = "README.md"
+requires-python = ">=3.14"
+license = { text = "MIT" }
 authors = [{ name = "Jens Rehpöhler" }]
-requires-python = ">=3.13"
-keywords = [
-    "reflex",
-    "mantine",
-    "ui",
-    "components",
-    "web",
-]
+keywords = ["reflex", "authentication", "oauth", "sessions", "user-management", "appkit"]
 classifiers = [
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Topic :: Software Development :: User Interfaces",
+    "Typing :: Typed",
 ]
+
 dependencies = [
-    "greenlet>=3.5.6",
     "appkit-commons>=2.0.0",
-    "appkit-mantine",
+    "appkit-mantine>=1.24.0",
+    "cryptography>=51.0.1",
     "fastapi>=0.167.0",
-    "requests_oauthlib>=2.0.0",
-    "urllib3>=2.8.0",
+    "greenlet>=3.5.6",
     "jinja2>=3.1.6",
     "python-dotenv>=1.2.4",
-    "cryptography>=51.0.1",
+    "reflex>=0.12.0",
+    "requests_oauthlib>=2.0.0",
+    "urllib3>=2.8.0",
 ]
 
 [project.optional-dependencies]
@@ -39,47 +39,292 @@ resend = [
     "httpx2>=2.18.1",
 ]
 
+[dependency-groups]
+dev = [
+    "appkit-user[azure,resend]",
+    "aiosqlite==0.22.1",
+    "alembic==1.20.1",
+    "bump-my-version==1.8.8",
+    "faker==40.83.0",
+    "git-cliff==2.14.2",
+    "pre-commit==4.7.0",
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "pytest-cov==7.1.0",
+    "pytest-timeout==2.4.0",
+    "ruff==0.17.8",
+    "ty==1.5.0",
+]
+
 [project.scripts]
 appkit-user = "appkit_user.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/jenreh/appkit"
-Documentation = "https://github.com/jenreh/appkit/tree/main/docs"
-Repository = "https://github.com/jenreh/appkit"
-Issues = "https://github.com/jenreh/appkit/issues"
+Homepage = "https://github.com/jenreh/appkit-user"
+Documentation = "https://github.com/jenreh/appkit-user/tree/main/docs"
+Repository = "https://github.com/jenreh/appkit-user"
+Issues = "https://github.com/jenreh/appkit-user/issues"
 
+[tool.hatch.build.targets.wheel]
+packages = ["appkit_user"]
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.hatch.build.targets.sdist]
+include = ["/appkit_user", "README.md", "pyproject.toml"]
 
-[tool.uv.sources]
-appkit-mantine = { workspace = true }
+[tool.bumpversion]
+commit = false
+current_version = "1.24.0"
+tag = false
+allow-dirty = false
+
+[[tool.bumpversion.files]]
+filename = "pyproject.toml"
+search = '^version = "{current_version}"$'
+replace = 'version = "{new_version}"'
+regex = true
+
+[[tool.bumpversion.files]]
+filename = "pyproject.toml"
+search = 'current_version = "{current_version}"'
+replace = 'current_version = "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "agent-plugin/plugin.json"
+search = '"version": "{current_version}"'
+replace = '"version": "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "agent-plugin/.claude-plugin/plugin.json"
+search = '"version": "{current_version}"'
+replace = '"version": "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "README.md"
+search = '  ![Version](https://img.shields.io/badge/version-{current_version}-blue)'
+replace = '  ![Version](https://img.shields.io/badge/version-{new_version}-blue)'
+[tool.ruff]
+cache-dir = ".cache/ruff"
+indent-width = 4
+line-length = 88
+target-version = "py314"
+extend-exclude = [
+    ".agents",
+    ".cache",
+    ".claude",
+    ".devcontainer",
+    ".github",
+    ".vscode",
+    "build",
+    "dist",
+    "docs",
+]
+
+# CI and users run these with the system Python, which can be older than 3.14.
+[tool.ruff.per-file-target-version]
+"scripts/*.py" = "py310"
+
+[tool.ruff.lint]
+extend-select = ["I"]
+ignore = [
+    "EM101",
+    "EM102",
+    "ISC001",
+    "N811",
+    "N818",
+    "PLR0913",
+    "PLR0917",
+    "PT011",
+    "PT012",
+    "RUF012",
+    "RUF100",
+    "SIM300",
+    "E501",
+    "B008",
+    "ASYNC240",
+    "PYI034",
+    "S101",
+    "PLR0912",
+    "ASYNC109",
+    "ARG001",
+    "PLR2004",
+    "PLW0603",
+    "PLC0415",
+    "SIM105",
+    "PLW2901",
+    "PLR0911",
+    "B017",
+    "RUF001",
+    "RUF002",
+    "RUF003",
+]
+select = [
+    "A",
+    "ANN001",
+    "ANN201",
+    "ARG",
+    "ASYNC",
+    "B",
+    "C4",
+    "DTZ",
+    "E",
+    "EM",
+    "EXE",
+    "F",
+    "FIX",
+    "G",
+    "ICN",
+    "LOG",
+    "N",
+    "PERF",
+    "PIE",
+    "PL",
+    "PT",
+    "PTH",
+    "PYI",
+    "Q",
+    "RET",
+    "RUF",
+    "S",
+    "SIM",
+    "SLF",
+    "SLF001",
+    "T20",
+    "TID",
+    "UP",
+    "W",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401", "I001"]
+"test_**.py" = [
+    "S101",
+    "PLR2004",
+    "ANN001",
+    "S105",
+    "S106",
+    "SLF001",
+    "RET504",
+    "PERF401",
+    "E402",
+    "S501",
+    "S110",
+    "ARG002",
+    "ARG005",
+    "E741",
+    "RUF059",
+]
+# Command line scripts print their output and run tools with fixed arguments.
+"{scripts,terraform}/*.py" = ["T201", "S603", "S607"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "auto"
+docstring-code-format = true
+docstring-code-line-length = "dynamic"
+exclude = ["*.pyi"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["appkit_*"]
 
 [tool.pytest.ini_options]
+cache_dir = ".cache/pytest"
 testpaths = ["tests"]
-norecursedirs = [".cache", "__pycache__"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+# Type checking with `ty` (Astral). Run via `task typecheck` (uv run ty check).
+[tool.ty.environment]
+python-version = "3.14"
+
+[tool.ty.src]
+exclude = [
+    ".agents",
+    ".cache",
+    ".claude",
+    ".venv",
+    "build",
+    "dist",
+]
+
+# Treat unresolved third-party imports as errors-off-by-default like mypy's
+# ignore_missing_imports; ty resolves imports from the project venv instead.
+[tool.ty.rules]
+import-not-found = "warn"
+
+# Reflex Vars are typed as their Python value but behave as Var objects
+# (~, .contains, comparisons), and event handlers and provider overrides are not
+# modelled either, so ty reports false positives.
+[[tool.ty.overrides]]
+include = ["appkit_user/**"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+invalid-assignment = "ignore"
+incompatible-method-override = "ignore"
+incompatible-mutable-override = "ignore"
+invalid-explicit-return = "ignore"
+missing-argument = "ignore"
+missing-attribute = "ignore"
+unsupported-operator = "ignore"
+deprecated = "ignore"
+
+# UI modules read attributes of optional state vars such as `User | None`. These
+# are Var operations, not Python attribute access.
+[[tool.ty.overrides]]
+include = ["appkit_user/**/components/**", "appkit_user/**/templates.py"]
+
+[tool.ty.overrides.rules]
+missing-union-attribute = "ignore"
+
+# Tests use fakes, partial entity construction and monkeypatching.
+[[tool.ty.overrides]]
+include = ["tests/**"]
+
+[tool.ty.overrides.rules]
+missing-union-attribute = "ignore"
+deprecated = "ignore"
+invalid-argument-type = "ignore"
+invalid-assignment = "ignore"
+missing-argument = "ignore"
+no-matching-overload = "ignore"
+missing-attribute = "ignore"
+invalid-type-form = "ignore"
+unsupported-operator = "ignore"
+unknown-argument = "ignore"
+not-iterable = "ignore"
+not-subscriptable = "ignore"
+invalid-explicit-return = "ignore"
+invalid-await = "ignore"
+invalid-attribute-access = "ignore"
+pydantic-discarded-extra-argument = "ignore"
 
 [tool.coverage.run]
+data_file = ".cache/coverage/.coverage"
 branch = true
-source = ["src/appkit_user"]
+source = ["appkit_user"]
 omit = [
-    "*/tests/*",
+    # Reflex UI rendering and route registration, not unit-testable.
     "*/components/*.py",
-    "*/templates/*.py",
     "*/pages.py",
-    "*/roles.py",
+    "*/templates.py",
+    # Test helpers for consumers, exercised by their test suites.
+    "appkit_user/testing.py",
 ]
 
 [tool.coverage.report]
+exclude_lines = ["if TYPE_CHECKING:", "if __name__ == .__main__.:", "pragma: no cover"]
 fail_under = 80
 show_missing = true
+skip_covered = true
 
-[tool.hatch.build.targets.wheel]
-packages = ["src/appkit_user"]
-include = [
-    "/src/appkit_user/authentication/templates/*.html",
-]
+[tool.coverage.xml]
+output = ".cache/coverage/coverage.xml"
+
+[tool.coverage.html]
+directory = ".cache/coverage/html"
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.33.0"]
 build-backend = "hatchling.build"

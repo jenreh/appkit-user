@@ -229,7 +229,7 @@ class SessionFilter(Middleware):
 
     async def preprocess(
         self,
-        app: "App",  # noqa: ARG002 - part of the Middleware contract
+        app: App,  # noqa: ARG002 - part of the Middleware contract
         state: BaseState,
         event: Event,
     ) -> StateUpdate | None:

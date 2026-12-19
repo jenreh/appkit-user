@@ -271,7 +271,7 @@ class OAuthService:
             claims = json.loads(
                 base64.urlsafe_b64decode(payload_segment + padding).decode("utf-8")
             )
-        except (IndexError, ValueError, UnicodeDecodeError):
+        except IndexError, ValueError, UnicodeDecodeError:
             logger.warning("Ignoring an id_token that could not be decoded")
             return {}
         return claims if isinstance(claims, dict) else {}

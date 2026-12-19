@@ -492,9 +492,7 @@ class LoginState(UserSession):
 
     @rx.event
     @public_event
-    async def login_with_password(
-        self, form_data: dict
-    ) -> AsyncGenerator[EventSpec, None]:
+    async def login_with_password(self, form_data: dict) -> AsyncGenerator[EventSpec]:
         """Login with username and password."""
         self.is_loading = True
         self.error_message = ""
@@ -607,9 +605,7 @@ class LoginState(UserSession):
 
     @rx.event
     @public_event
-    async def handle_oauth_callback(
-        self, provider: str
-    ) -> AsyncGenerator[EventSpec, None]:
+    async def handle_oauth_callback(self, provider: str) -> AsyncGenerator[EventSpec]:
         """Generic OAuth callback handler."""
         try:
             params = self.router.url.query_parameters

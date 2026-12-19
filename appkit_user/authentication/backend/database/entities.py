@@ -2,7 +2,6 @@ import functools
 import logging
 import secrets
 from datetime import UTC, datetime
-from typing import Optional
 
 from sqlalchemy import (
     Boolean,
@@ -56,20 +55,20 @@ class UserEntity(Entity, Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
-    oauth_accounts: Mapped[list["OAuthAccountEntity"]] = relationship(
+    oauth_accounts: Mapped[list[OAuthAccountEntity]] = relationship(
         "OAuthAccountEntity",
         back_populates="user",
         lazy="select",
         cascade="all, delete-orphan",
     )
-    oauth_states: Mapped[list["OAuthStateEntity"]] = relationship(
+    oauth_states: Mapped[list[OAuthStateEntity]] = relationship(
         "OAuthStateEntity",
         back_populates="user",
         lazy="select",
         # No delete: oauth_states use SET NULL on foreign key delete
         cascade="save-update, merge",
     )
-    sessions: Mapped[list["UserSessionEntity"]] = relationship(
+    sessions: Mapped[list[UserSessionEntity]] = relationship(
         "UserSessionEntity",
         back_populates="user",
         lazy="selectin",
@@ -124,9 +123,7 @@ class UserSessionEntity(Entity, Base):
     )
 
     # Relationships
-    user: Mapped["UserEntity"] = relationship(
-        back_populates="sessions", lazy="selectin"
-    )
+    user: Mapped[UserEntity] = relationship(back_populates="sessions", lazy="selectin")
 
     def is_expired(self) -> bool:
         """Check if the session is expired."""
@@ -180,7 +177,7 @@ class OAuthAccountEntity(Entity, Base):
     scope: Mapped[str | None] = mapped_column(String(500))
 
     # Relationships
-    user: Mapped["UserEntity"] = relationship(back_populates="oauth_accounts")
+    user: Mapped[UserEntity] = relationship(back_populates="oauth_accounts")
 
     __table_args__ = (
         UniqueConstraint("provider", "account_id", name="uq_oauth_provider_account"),
@@ -208,7 +205,7 @@ class OAuthStateEntity(Entity, Base):
         DateTime(timezone=True), nullable=False
     )  # OAuth state expiration
 
-    user: Mapped[Optional["UserEntity"]] = relationship(
+    user: Mapped[UserEntity | None] = relationship(
         "UserEntity", back_populates="oauth_states", lazy="select"
     )
 

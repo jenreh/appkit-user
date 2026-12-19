@@ -1,0 +1,17 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "appkit-user",
+  "version": "1.24.0",
+  "description": "appkit-user usage patterns: session guard, login and OAuth, protected pages and handlers, database setup and path prefixes.",
+  "author": {
+    "name": "Jens Rehpöhler"
+  },
+  "homepage": "https://github.com/jenreh/appkit-user",
+  "repository": "https://github.com/jenreh/appkit-user",
+  "license": "MIT",
+  "keywords": [
+    "agent-skills",
+    "appkit",
+    "python"
+  ]
+}

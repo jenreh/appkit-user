@@ -298,7 +298,7 @@ class TestCreateUser:
         form_data = {"name": "Carol", "email": "carol@x.com", "password": ""}
 
         @asynccontextmanager
-        async def _real_session() -> AsyncGenerator[AsyncSession, None]:
+        async def _real_session() -> AsyncGenerator[AsyncSession]:
             yield async_session
 
         with patch(f"{_PATCH}.get_asyncdb_session", _real_session):

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 PACKAGE_ROOT = Path(__file__).resolve().parent.parent
-SOURCES = sorted((PACKAGE_ROOT / "src" / "appkit_user").rglob("*.py"))
+SOURCES = sorted((PACKAGE_ROOT / "appkit_user").rglob("*.py"))
 
 
 def _imported_modules(path: Path) -> set[str]:
