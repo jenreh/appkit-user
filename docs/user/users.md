@@ -1,0 +1,85 @@
+# Manage users
+
+![The dialog to edit a user, in front of the user table](../user_manager.png)
+
+## Add the admin page
+
+```python
+import reflex as rx
+from appkit_commons.roles import Role
+from appkit_user.authentication.templates import authenticated_page
+from appkit_user.user_management.components import users_table
+from appkit_user.user_management.states import UserState
+
+ROLES = [
+    Role(name="editor", label="Editor", description="Can change reports", group="Reports"),
+    Role(name="viewer", label="Viewer", description="Can read reports", group="Reports"),
+]
+
+
+@authenticated_page(
+    route="/admin/users",
+    title="Users",
+    admin_only=True,
+    on_load=[UserState.set_available_roles(ROLES), UserState.load_users],
+)
+def users() -> rx.Component:
+    return users_table()
+```
+
+`users_table` has a search field, a switch for users who wait for approval, and
+the dialogs to add and edit users. It loads the first 200 users.
+
+The route has to match `user_admin_route` in the
+[configuration](configuration.md#new-users), because the email about a new user
+links to it.
+
+## Roles
+
+Your app decides which roles there are. `set_available_roles` passes them to the
+dialogs, where they are grouped by `group`. Check a role with
+[`requires_role`](access.md#parts-of-a-page) or with `user.roles` in your code.
+
+An administrator does not need a role. `is_admin` is a property of the user.
+
+## Approve new users
+
+Everyone with a GitHub account can start an OAuth login. A new OAuth user
+therefore gets no access until an administrator approves it.
+
+![A new user signs in and sees only the welcome page. The administrators get an email. After the approval the user has access](../diagrams/approval.svg)
+
+1. The user signs in with OAuth for the first time and sees only the welcome page.
+2. All active administrators get an email, if an
+   [email provider](passwords.md#send-emails) is configured.
+3. An administrator approves the user in the user table. The user gets the role
+   `user`.
+
+For this, your app needs the page from `create_welcome_page`. If you use your own
+user directory, where everyone may enter, you can turn the approval off:
+
+```yaml
+app:
+  authentication:
+    require_admin_approval: false
+```
+
+## Add a user yourself
+
+An administrator can add users with an email address and a first password. Switch
+on "Verifiziert", or the user can't sign in. The user has to set a new password
+at the first login.
+
+## When a user loses access
+
+appkit-user ends all sessions of a user when an administrator
+
+- locks the account,
+- removes the administrator right or a role, or
+- sets a new password.
+
+## User profile
+
+`user_profile_view()` from `appkit_user.user_management.components` shows the data
+of the signed-in user and a form to change the password. Put it on a page of your
+own with `authenticated_page`.

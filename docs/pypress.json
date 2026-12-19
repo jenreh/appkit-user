@@ -1,0 +1,57 @@
+{
+  "title": "appkit-user",
+  "description": "Login, sessions and user management for Reflex apps",
+  "styles": ["custom.css"],
+  "themeConfig": {
+    "nav": [
+      { "text": "User", "link": "/user/", "activeMatch": "^/user/" },
+      { "text": "Developer", "link": "/developer/", "activeMatch": "^/developer/" }
+    ],
+    "sidebar": {
+      "/": [{ "text": "appkit-user", "link": "/" }],
+      "/user/": [
+        {
+          "text": "Start",
+          "items": [
+            { "text": "Get started", "link": "/user/" },
+            { "text": "Configuration", "link": "/user/configuration" },
+            { "text": "Database", "link": "/user/database" }
+          ]
+        },
+        {
+          "text": "Guides",
+          "items": [
+            { "text": "Pages and layouts", "link": "/user/pages" },
+            { "text": "Access rules", "link": "/user/access" },
+            { "text": "OAuth login", "link": "/user/oauth" },
+            { "text": "Manage users", "link": "/user/users" },
+            { "text": "Passwords and emails", "link": "/user/passwords" },
+            { "text": "Sessions", "link": "/user/sessions" },
+            { "text": "Path prefix", "link": "/user/path-prefix" },
+            { "text": "Testing your app", "link": "/user/testing" }
+          ]
+        },
+        {
+          "text": "Reference",
+          "items": [
+            { "text": "appkit-user CLI", "link": "/user/cli" }
+          ]
+        }
+      ],
+      "/developer/": [
+        {
+          "text": "Developer",
+          "items": [
+            { "text": "Overview", "link": "/developer/" },
+            { "text": "Architecture", "link": "/developer/architecture" },
+            { "text": "Release", "link": "/developer/release" }
+          ]
+        }
+      ]
+    },
+    "socialLinks": [
+      { "icon": "github", "link": "https://github.com/jenreh/appkit-user" }
+    ],
+    "footer": { "message": "Released under the MIT License." }
+  }
+}
