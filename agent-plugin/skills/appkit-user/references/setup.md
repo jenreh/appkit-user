@@ -1,13 +1,31 @@
 # Setting up an app
 
+The first half wires a Reflex app. [Database tables](#database-tables) and everything
+after it apply to FastAPI apps too, whose wiring is in
+[fastapi.md](fastapi.md#wiring-without-reflex).
+
 ## Contents
 
-- [Settings before the first import](#settings-before-the-first-import)
-- [Layouts](#layouts)
-- [Wiring](#wiring)
-- [Database tables](#database-tables)
-- [First administrator and encryption key](#first-administrator-and-encryption-key)
-- [Session cleanup](#session-cleanup)
+- [Setting up an app](#setting-up-an-app)
+  - [Contents](#contents)
+  - [Install](#install)
+  - [Settings before the first import](#settings-before-the-first-import)
+  - [Layouts](#layouts)
+  - [Wiring](#wiring)
+  - [Database tables](#database-tables)
+    - [App with Alembic](#app-with-alembic)
+    - [Behavior to know](#behavior-to-know)
+  - [First administrator and encryption key](#first-administrator-and-encryption-key)
+  - [Session cleanup](#session-cleanup)
+
+## Install
+
+```bash
+uv add appkit-user aiosqlite   # or psycopg instead of aiosqlite for PostgreSQL
+```
+
+Emails through Resend or Azure need an extra: `appkit-user[resend]` or
+`appkit-user[azure]`. `appkit-auth` has the same extras.
 
 ## Settings before the first import
 
@@ -18,14 +36,14 @@ cookie and storage names are fixed there. Register them in a module that
 ```yaml
 # configuration/config.yaml
 profile: local
-app:
+app:                                 # version, name and logging are required
   version: "0.1.0"
   name: demo
   logging: logging.yaml
   database:
     type: sqlite
     url: sqlite+aiosqlite:///demo.db   # needs aiosqlite; psycopg for PostgreSQL
-    encryption_key: secret:mn-db-encryption-key
+    encryption_key: secret:app-db-encryption-key
   authentication:
     server_url: http://localhost       # the address users see
     server_port: 3000
@@ -165,14 +183,15 @@ install_session_filter(app)
 ## Database tables
 
 Never write table definitions, migrations of `auth_*` tables, seed scripts or key
-generators in the app. `install_session_filter(app)` creates the tables and
-upgrades them when the app starts. A failed upgrade changes nothing and stops the
+generators in the app. `install_session_filter(app)` in a Reflex app, and
+`user_database_lifespan()` in a [FastAPI app](fastapi.md#wiring-without-reflex), create
+the tables and upgrade them when the app starts. A failed upgrade changes nothing and stops the
 start. `init-db` runs the same upgrade by hand, e.g. before `bootstrap-admin`:
 
 ```bash
-uv run appkit-user init-db-key       # mn-db-encryption-key -> .env, keeps existing
-uv run appkit-user init-db           # creates or upgrades auth_* tables; repeatable
-uv run appkit-user bootstrap-admin   # after the tables exist; safe to repeat
+uv run appkit-auth init-db-key       # app-db-encryption-key -> .env, keeps existing
+uv run appkit-auth init-db           # creates or upgrades auth_* tables; repeatable
+uv run appkit-auth bootstrap-admin   # after the tables exist; safe to repeat
 ```
 
 In code, call `await init_user_database()`
@@ -226,7 +245,8 @@ def downgrade() -> None:
 - Tables without a record are compared first. Missing tables, columns and indexes
   are added. A wrong type or a missing required column raises `UserSchemaError`,
   which lists the differences. Fix those by hand.
-- Register lifespan tasks that use the tables after `install_session_filter(app)`.
+- In a Reflex app, register lifespan tasks that use the tables after
+  `install_session_filter(app)`.
 - `alembic upgrade --sql` works; it writes all tables because it cannot check.
 - `drop_user_tables` also drops tables that existed before the revision, and fails
   while app tables still reference `auth_users`.
@@ -234,15 +254,15 @@ def downgrade() -> None:
 ## First administrator and encryption key
 
 `init-db-key` writes the encryption key (above). `bootstrap-admin` reads
-`mn-admin-email` and `mn-admin-password` and creates an admin only while no active
+`app-admin-email` and `app-admin-password` and creates an admin only while no active
 one exists. The password needs 12 characters with upper case, lower case, a digit
 and a special character, and is changed at first login. In code:
 `appkit_auth.bootstrap.bootstrap_admin()`.
 
 ```sh
 # .env (keep it out of Git)
-mn-admin-email=<email address>
-mn-admin-password=<first password>
+app-admin-email=<email address>
+app-admin-password=<first password>
 ```
 
 ## Session cleanup
@@ -268,4 +288,6 @@ async def lifespan() -> AsyncGenerator[None]:
     await scheduler.shutdown()
 ```
 
-Register it in `app.py` with `app.register_lifespan_task(lifespan)`.
+In a Reflex app, register it with `app.register_lifespan_task(lifespan)`, after
+`install_session_filter(app)`. In a FastAPI app, start the scheduler inside
+`user_database_lifespan()` instead.

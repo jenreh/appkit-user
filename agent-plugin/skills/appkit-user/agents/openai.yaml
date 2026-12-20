@@ -1,6 +1,6 @@
 interface:
   display_name: "AppKit User"
-  short_description: "Login, OAuth, session guards, and roles in appkit"
+  short_description: "Login, sessions, and roles for FastAPI and Reflex apps"
   icon_small: "./assets/jenreh.svg"
   icon_large: "./assets/jenreh.svg"
   brand_color: "#4476AF"

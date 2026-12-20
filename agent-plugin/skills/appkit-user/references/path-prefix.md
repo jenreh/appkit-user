@@ -11,8 +11,10 @@ Read this before writing links, asset URLs, redirects, browser storage keys, or 
 redirect URLs in an app that may run below a `frontend_path`.
 
 Several apps can share one origin (e.g. `https://x/knai`, `https://x/alloq`).
-One setting drives it, `reflex.frontend_path`. Export and backend must use the same
-value.
+In a Reflex app one setting drives it, `reflex.frontend_path`. Export and backend must
+use the same value. A FastAPI app names the prefix itself,
+[see below](#routes-links-and-redirects); the parts about Reflex, `rxconfig.py` and
+browser storage don't concern it.
 
 ```yaml
 # configuration/config.yaml, or config.<profile>.yaml with PROFILES=<profile> set
@@ -68,10 +70,20 @@ hardcode it. Apps sharing one Redis also need distinct `app_name`s or Redis DBs.
 - `self.router.url.path` carries the prefix and is client controlled. Compare
   routes through `strip_public_prefix()`; never authorize on it.
 
-Helpers in `appkit_auth.public_path`. Version 1 has them in `appkit_user.public_path`,
-still older releases in `appkit_commons.public_path`; use the module that the installed
-version provides. Without Reflex, name the prefix with
-`use_public_prefix(lambda: "/knai")` before the settings are loaded.
+The helpers are in `appkit_auth.public_path`. In version 1 they were in
+`appkit_commons.public_path`.
+
+Without Reflex, name the prefix before the settings are loaded. The cookie name and the
+addresses in emails depend on it:
+
+```python
+# demo/configuration.py, above service_registry().configure(...)
+from appkit_auth.public_path import use_public_prefix
+
+use_public_prefix(lambda: "/knai")
+```
+
+In a Reflex app:
 
 ```python
 # app/prefix_examples.py
@@ -147,7 +159,8 @@ Rules:
 
 ## OAuth redirect URLs
 
-- `redirect_url` defaults to `<public_base_url>/oauth/<provider>/callback`.
+- `redirect_url` defaults to `<public_base_url>/oauth/<provider>/callback`, or to the
+  address of `oauth_router` in a FastAPI app.
   **Leave it unset.** An explicit value is used verbatim and skips the prefix;
   the callback then lands outside the app ("The server is configured with a
   public base URL of /knai/ ...").

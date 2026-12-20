@@ -1,9 +1,9 @@
-# Access control
+# Access control in a Reflex app
 
 ## Contents
 
 - [UI gates and handler decorators](#ui-gates-and-handler-decorators)
-- [Current user and roles in a handler](#current-user-and-roles-in-a-handler)
+- [Current user, roles and permissions in a handler](#current-user-roles-and-permissions-in-a-handler)
 - [REST routes](#rest-routes)
 - [Event access markers](#event-access-markers-appkit_userauthenticationaccess)
 - [Admin approval of new users](#admin-approval-of-new-users)
@@ -53,19 +53,22 @@ def report_actions() -> rx.Component:
   that reads or writes protected data checks on the server.
 - Both decorators check the session in the database on every call. They only
   guard `async` handlers; on a synchronous one they raise `TypeError` at import.
+  Handlers with arguments, e.g. `async def archive(self, item_id: int)`, work too.
 - `requires_role` looks only at the roles. An admin without the role doesn't see
   the content.
 
-## Current user and roles in a handler
+## Current user, roles and permissions in a handler
 
-There is no role decorator. Guard the handler with `@is_authenticated`, which also
-refreshes `UserSession.user`, then check the role:
+There is no decorator for a role or a permission. Guard the handler with
+`@is_authenticated`, which also refreshes `UserSession.user`, then ask the policy that
+declares the [roles of the app](fastapi.md#roles-and-permissions):
 
 ```python
 # app/drafts.py
 from typing import Any
 
 import reflex as rx
+from appkit_auth.wiring import get_access_policy
 from appkit_user.authentication.decorators import is_authenticated
 from appkit_user.authentication.states import UserSession
 
@@ -78,10 +81,16 @@ class DraftState(rx.State):
     async def publish(self) -> Any:
         session = await self.get_state(UserSession)
         user = session.user
-        if not (user.is_admin or "editor" in user.roles):
-            return rx.toast.error("You need the editor role")
+        if not get_access_policy().allows(user, "report:write"):
+            return rx.toast.error("You may not publish reports")
         self.published_by = user.user_id  # never take the id from the client
 ```
+
+Administrators hold every declared permission, but no role they weren't given: `requires_role`
+and `require_role` refuse an admin without the role. To show a button to everyone who may
+use it, set a state var from the same `allows` check in `on_load` and use `rx.cond`.
+Import the module with the roles in `app.py`, or nobody holds one. An app without permissions checks
+`user.is_admin or "editor" in user.roles` instead.
 
 ## REST routes
 

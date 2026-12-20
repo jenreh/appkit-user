@@ -1,4 +1,4 @@
-# Pages
+# Pages of a Reflex app
 
 ## Contents
 
@@ -24,13 +24,23 @@ the roles.
 
 ```python
 # app/roles.py
-from appkit_commons.roles import Role
+from appkit_auth.access import AccessPolicy, RoleDefinition
+from appkit_commons.registry import service_registry
 
-EDITOR_ROLE = Role(
-    name="editor", label="Editor", description="Can change reports", group="Reports"
+EDITOR_ROLE = RoleDefinition(
+    name="editor",
+    label="Editor",
+    description="Can change reports",
+    group="Reports",
+    permissions=frozenset({"report:read", "report:write"}),
 )
 ALL_ROLES = [EDITOR_ROLE]
+
+service_registry().register(AccessPolicy(ALL_ROLES))
 ```
+
+Set `authentication.roles_module: app.roles`, so that the [command line](cli.md) knows the
+roles too. What the permissions do: [fastapi.md](fastapi.md#roles-and-permissions).
 
 ```python
 # app/pages/users.py
