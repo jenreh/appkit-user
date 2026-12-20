@@ -6,6 +6,7 @@ the current configuration.
 
 from datetime import timedelta
 
+from appkit_auth.access import AccessPolicy
 from appkit_auth.clock import utc_now
 from appkit_auth.configuration import get_auth_config
 from appkit_auth.login import LoginService, LoginThrottle
@@ -16,8 +17,10 @@ from appkit_auth.passwords import PasswordResetService, ResetTokenIssuer
 from appkit_auth.sessions import SessionIssuer, SessionService, SessionValidator
 from appkit_auth.unit_of_work import sql_unit_of_work
 from appkit_auth.users import ApprovalNotifier, UserService
+from appkit_commons.registry import service_registry
 
 __all__ = [
+    "get_access_policy",
     "get_approval_notifier",
     "get_login_service",
     "get_oauth_login_service",
@@ -29,8 +32,14 @@ __all__ = [
 
 
 def get_user_service() -> UserService:
-    """Administration of users."""
-    return UserService(sql_unit_of_work)
+    """Administration of users. With an access policy, only its roles exist."""
+    policy = _registered_policy()
+    return UserService(sql_unit_of_work, policy.role_names if policy else None)
+
+
+def get_access_policy() -> AccessPolicy:
+    """The roles of the app. Without a registered policy there are none."""
+    return _registered_policy() or AccessPolicy([])
 
 
 def get_approval_notifier() -> ApprovalNotifier:
@@ -88,6 +97,11 @@ def get_password_reset_service() -> PasswordResetService:
         reset_url=f"{config.public_base_url}/password-reset/confirm",
         find_mailer=get_email_service,
     )
+
+
+def _registered_policy() -> AccessPolicy | None:
+    registry = service_registry()
+    return registry.get(AccessPolicy) if registry.has(AccessPolicy) else None
 
 
 def _reset_token_issuer() -> ResetTokenIssuer:

@@ -12,10 +12,12 @@ import pytest
 from _events import run_handler, toast_text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from appkit_auth.access import AccessPolicy, RoleDefinition
 from appkit_auth.database.entities import UserEntity
 from appkit_auth.sessions.domain import SessionStatus, SessionValidationResult
 from appkit_auth.users import User, UserCreate, UserService
 from appkit_auth.wiring import get_user_service
+from appkit_commons.registry import service_registry
 from appkit_commons.roles import Role
 from appkit_commons.testing import TEST_PASSWORD
 from appkit_user.user_management.states.user_states import UserState
@@ -282,6 +284,20 @@ class TestCreateUser:
         assert toast_text(events[-1]) == "Diese E-Mail-Adresse wird bereits verwendet."
         assert state.add_modal_open is True
         assert state.is_loading is False
+
+    async def test_undeclared_role_is_reported(self, service: UserService) -> None:
+        service_registry().register(
+            AccessPolicy([RoleDefinition(name="editor", label="Editor")])
+        )
+        state = _make_state()
+        form = {"name": "B", "email": "b@x.com", "password": "", "role_other": "on"}
+        try:
+            events = await run_handler(state.create_user(form))
+        finally:
+            service_registry().unregister(AccessPolicy)
+
+        assert toast_text(events[-1]) == "Unbekannte Rolle: other"
+        assert await service.list_users() == []
 
 
 class TestUpdateUser:

@@ -6,9 +6,12 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from appkit_auth.access import AccessPolicy, RoleDefinition
 from appkit_auth.database.entities import UserEntity, UserSessionEntity
+from appkit_auth.unit_of_work import sql_unit_of_work
 from appkit_auth.users import (
     EmailAlreadyUsedError,
+    UnknownRoleError,
     UserCreate,
     UserNotFoundError,
     UserUpdate,
@@ -16,6 +19,7 @@ from appkit_auth.users import (
 )
 from appkit_auth.users.services import UserService
 from appkit_auth.wiring import get_user_service
+from appkit_commons.registry import service_registry
 from appkit_commons.testing import TEST_PASSWORD
 
 type Database = async_sessionmaker[AsyncSession]
@@ -251,6 +255,64 @@ class TestApprove:
     async def test_unknown_user(self, service: UserService) -> None:
         with pytest.raises(UserNotFoundError):
             await service.approve(99)
+
+
+class TestKnownRoles:
+    @pytest.fixture
+    def strict(self, auth_database: Database) -> UserService:  # noqa: ARG002
+        """Only these roles can be given."""
+        return UserService(sql_unit_of_work, known_roles=frozenset({"editor"}))
+
+    async def test_create_refuses_an_unknown_role(
+        self, strict: UserService, auth_database: Database
+    ) -> None:
+        with pytest.raises(UnknownRoleError) as refused:
+            await strict.create(UserCreate(email="a@x.de", roles=["editor", "edtor"]))
+
+        assert refused.value.roles == ["edtor"]
+        async with auth_database() as session:
+            query = select(func.count()).select_from(UserEntity)
+            assert (await session.execute(query)).scalar_one() == 0
+
+    @pytest.mark.parametrize("roles", [[], ["user"], ["editor"], ["user", "editor"]])
+    async def test_known_roles(self, strict: UserService, roles: list[str]) -> None:
+        user = await strict.create(UserCreate(email="a@x.de", roles=roles))
+
+        assert user.roles == (roles or ["user"])
+
+    async def test_update_refuses_only_new_unknown_roles(
+        self, strict: UserService, service: UserService
+    ) -> None:
+        """A role that the app has retired must not block other changes."""
+        user = await service.create(UserCreate(email="a@x.de", roles=["retired"]))
+
+        kept = await strict.update(
+            user.user_id, UserUpdate(name="Ada", roles=["retired", "editor"])
+        )
+        assert kept.roles == ["retired", "editor"]
+
+        with pytest.raises(UnknownRoleError):
+            await strict.update(user.user_id, UserUpdate(roles=["other"]))
+        assert (await strict.get(user.user_id)).roles == ["retired", "editor"]
+
+    async def test_registered_policy_decides(self, auth_database: Database) -> None:  # noqa: ARG002
+        service_registry().register(
+            AccessPolicy([RoleDefinition(name="editor", label="Editor")])
+        )
+        try:
+            with pytest.raises(UnknownRoleError):
+                await get_user_service().create(
+                    UserCreate(email="a@x.de", roles=["other"])
+                )
+        finally:
+            service_registry().unregister(AccessPolicy)
+
+    async def test_every_role_is_known_without_a_policy(
+        self, service: UserService
+    ) -> None:
+        user = await service.create(UserCreate(email="a@x.de", roles=["anything"]))
+
+        assert user.roles == ["anything"]
 
 
 @pytest.mark.parametrize(

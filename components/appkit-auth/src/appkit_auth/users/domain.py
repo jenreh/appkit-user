@@ -25,6 +25,14 @@ class EmailAlreadyUsedError(UserError):
         super().__init__("This email address is already in use.")
 
 
+class UnknownRoleError(UserError):
+    """The app does not declare these roles."""
+
+    def __init__(self, roles: list[str]) -> None:
+        super().__init__(f"Unknown roles: {', '.join(roles)}.")
+        self.roles = roles
+
+
 class DefaultUserRoles(StrEnum):
     """Default user roles."""
 

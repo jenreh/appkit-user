@@ -6,6 +6,7 @@ import reflex as rx
 
 from appkit_auth.users import (
     EmailAlreadyUsedError,
+    UnknownRoleError,
     User,
     UserCreate,
     UserNotFoundError,
@@ -22,6 +23,8 @@ logger = logging.getLogger(__name__)
 def _error_text(error: Exception) -> str:
     if isinstance(error, EmailAlreadyUsedError):
         return "Diese E-Mail-Adresse wird bereits verwendet."
+    if isinstance(error, UnknownRoleError):
+        return f"Unbekannte Rolle: {', '.join(error.roles)}"
     return f"Fehler: {error}"
 
 

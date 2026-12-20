@@ -4,6 +4,7 @@ from appkit_auth.users.approval import ApprovalNotifier
 from appkit_auth.users.domain import (
     DefaultUserRoles,
     EmailAlreadyUsedError,
+    UnknownRoleError,
     User,
     UserCreate,
     UserError,
@@ -18,6 +19,7 @@ __all__ = [
     "ApprovalNotifier",
     "DefaultUserRoles",
     "EmailAlreadyUsedError",
+    "UnknownRoleError",
     "User",
     "UserCreate",
     "UserError",

@@ -1,12 +1,14 @@
 """Administration of users."""
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from contextlib import AbstractAsyncContextManager
 from typing import Protocol
 
 from appkit_auth.hashing import hash_password
 from appkit_auth.users.domain import (
+    DefaultUserRoles,
+    UnknownRoleError,
     User,
     UserCreate,
     UserNotFoundError,
@@ -54,9 +56,13 @@ class UserService:
     """
 
     def __init__(
-        self, unit_of_work: Callable[[], AbstractAsyncContextManager[UserUnitOfWork]]
+        self,
+        unit_of_work: Callable[[], AbstractAsyncContextManager[UserUnitOfWork]],
+        known_roles: frozenset[str] | None = None,
     ) -> None:
+        """Without ``known_roles``, every role name can be given to a user."""
         self._unit_of_work = unit_of_work
+        self._known_roles = known_roles
 
     async def list_users(self, limit: int = 200, offset: int = 0) -> list[User]:
         """Users ordered by email address."""
@@ -73,7 +79,9 @@ class UserService:
 
         Raises:
             EmailAlreadyUsedError: If another user has the address.
+            UnknownRoleError: If the app does not declare a role.
         """
+        self._check_roles(user.roles)
         password_hash = await hash_password(user.password) if user.password else None
         async with self._unit_of_work() as work:
             created = await work.users.add(with_defaults(user), password_hash)
@@ -90,12 +98,15 @@ class UserService:
         Raises:
             UserNotFoundError: If there is no such user.
             EmailAlreadyUsedError: If another user has the new address.
+            UnknownRoleError: If the app does not declare a new role. Roles
+                that the user already has may stay.
         """
         password_hash = (
             await hash_password(changes.password) if changes.password else None
         )
         async with self._unit_of_work() as work:
             before = await self._require(work, user_id)
+            self._check_roles(changes.roles or [], already_given=before.roles)
             after = await work.users.save(changes.apply_to(before))
             if password_hash:
                 await work.users.set_password(user_id, password_hash)
@@ -127,6 +138,13 @@ class UserService:
             approved = await work.users.save(approval.apply_to(user))
         logger.info("Approved user_id=%s", user_id)
         return approved
+
+    def _check_roles(self, roles: list[str], already_given: Iterable[str] = ()) -> None:
+        if self._known_roles is None:
+            return
+        allowed = {*self._known_roles, *already_given, DefaultUserRoles.USER}
+        if unknown := [role for role in roles if role not in allowed]:
+            raise UnknownRoleError(unknown)
 
     @staticmethod
     async def _require(work: UserUnitOfWork, user_id: int) -> User:
