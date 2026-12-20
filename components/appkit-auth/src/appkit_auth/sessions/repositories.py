@@ -154,3 +154,13 @@ class UserSessionRepository(BaseRepository[UserSessionEntity, AsyncSession]):
 
 
 session_repo = UserSessionRepository()
+
+
+class SqlSessionStore:
+    """The sessions in one open transaction."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def remove_all(self, user_id: int) -> int:
+        return await session_repo.delete_all_by_user_id(self._session, user_id)

@@ -5,16 +5,17 @@ Covers user CRUD, search filtering, role extraction,
 modal management, pagination, and auth-decorated flows.
 """
 
-from collections.abc import AsyncGenerator, Iterator
-from contextlib import asynccontextmanager
+from collections.abc import Iterator
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from sqlalchemy.ext.asyncio import AsyncSession
+from _events import run_handler, toast_text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from appkit_auth.database.entities import UserEntity
 from appkit_auth.sessions.domain import SessionStatus, SessionValidationResult
-from appkit_auth.users.domain import User
-from appkit_auth.users.repositories import user_repo
+from appkit_auth.users import User, UserCreate, UserService
+from appkit_auth.wiring import get_user_service
 from appkit_commons.roles import Role
 from appkit_commons.testing import TEST_PASSWORD
 from appkit_user.user_management.states.user_states import UserState
@@ -32,22 +33,6 @@ def _unwrap(name: str):
 
 def _user(user_id: int = 1, name: str = "Alice", email: str = "alice@x.com") -> User:
     return User(user_id=user_id, name=name, email=email, is_active=True)
-
-
-def _user_entity(
-    user_id: int = 1, name: str = "Alice", email: str = "alice@x.com"
-) -> MagicMock:
-    entity = MagicMock()
-    entity.id = user_id
-    entity.name = name
-    entity.email = email
-    entity.avatar_url = ""
-    entity.is_active = True
-    entity.is_admin = False
-    entity.is_verified = True
-    entity.needs_password_reset = False
-    entity.roles = []
-    return entity
 
 
 class _StubUserState:
@@ -104,12 +89,15 @@ def _make_state(*, authenticated: bool = True, is_admin: bool = True) -> _StubUs
     return _StubUserState(authenticated=authenticated, is_admin=is_admin)
 
 
-def _db_context():
-    session = AsyncMock()
-    cm = AsyncMock()
-    cm.__aenter__ = AsyncMock(return_value=session)
-    cm.__aexit__ = AsyncMock(return_value=False)
-    return cm
+@pytest.fixture
+def service(
+    auth_database: async_sessionmaker[AsyncSession],  # noqa: ARG001
+) -> UserService:
+    return get_user_service()
+
+
+async def _add(service: UserService, email: str) -> User:
+    return await service.create(UserCreate(email=email))
 
 
 def _caller(user: User | None, status: SessionStatus) -> SessionValidationResult:
@@ -223,210 +211,191 @@ class TestGetSelectedRoles:
         assert state._get_selected_roles({"name": "X"}) == []
 
 
-class TestLoadUsersInternal:
-    @pytest.mark.asyncio
-    async def test_loads(self) -> None:
-        state = _make_state()
-        entities = [_user_entity(1, "Alice"), _user_entity(2, "Bob")]
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session", return_value=_db_context()),
-            patch(f"{_PATCH}.user_repo") as mock_repo,
-        ):
-            mock_repo.find_all_paginated = AsyncMock(return_value=entities)
-            await state._load_users()
-        assert len(state.users) == 2
-
-
 class TestLoadUsers:
-    @pytest.mark.asyncio
-    async def test_loading_flag(self) -> None:
+    async def test_loads_all_users(self, service: UserService) -> None:
+        await _add(service, "alice@x.com")
+        await _add(service, "bob@x.com")
         state = _make_state()
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session", return_value=_db_context()),
-            patch(f"{_PATCH}.user_repo") as mock_repo,
-        ):
-            mock_repo.find_all_paginated = AsyncMock(return_value=[])
-            _ = [c async for c in state.load_users()]
+
+        await run_handler(state.load_users())
+
+        assert [u.email for u in state.users] == ["alice@x.com", "bob@x.com"]
         assert state.is_loading is False
 
 
 class TestCreateUser:
-    @pytest.mark.asyncio
-    async def test_success(self) -> None:
+    async def test_creates_the_user_and_closes_the_dialog(
+        self, service: UserService
+    ) -> None:
         state = _make_state()
         state.add_modal_open = True
-        form_data = {
-            "name": "Bob",
-            "email": "bob@x.com",
-            "password": TEST_PASSWORD,
-            "role_admin": "on",
-        }
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session", return_value=_db_context()),
-            patch(f"{_PATCH}.user_repo") as mock_repo,
-        ):
-            mock_repo.create_new_user = AsyncMock()
-            mock_repo.find_all_paginated = AsyncMock(return_value=[])
-            _ = [c async for c in state.create_user(form_data)]
+
+        events = await run_handler(
+            state.create_user(
+                {
+                    "name": "Bob",
+                    "email": "bob@x.com",
+                    "password": TEST_PASSWORD,
+                    "is_active": "on",
+                    "is_verified": "on",
+                    "role_editor": "on",
+                }
+            )
+        )
+
+        (user,) = await service.list_users()
+        assert (user.name, user.email, user.roles) == ("Bob", "bob@x.com", ["editor"])
+        assert user.is_active
+        assert user.is_verified
+        assert not user.is_admin
+        assert user.needs_password_reset
+        assert state.users == [user]
         assert state.add_modal_open is False
+        assert toast_text(events[-1]) == "Benutzer bob@x.com angelegt."
 
-    @pytest.mark.asyncio
-    async def test_error(self) -> None:
-        state = _make_state()
-        form_data = {"name": "B", "email": "b@x.com", "password": TEST_PASSWORD}
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session", return_value=_db_context()),
-            patch(f"{_PATCH}.user_repo") as mock_repo,
-        ):
-            mock_repo.create_new_user = AsyncMock(side_effect=RuntimeError("dup"))
-            results = [c async for c in state.create_user(form_data)]
-        assert state.is_loading is False
-        assert len(results) > 0
-
-    @pytest.mark.asyncio
     async def test_empty_password_stores_no_usable_password(
-        self, async_session: AsyncSession
+        self,
+        service: UserService,
+        auth_database: async_sessionmaker[AsyncSession],
     ) -> None:
         """Leaving "Initiales Passwort" empty creates the user without a hash."""
+        await run_handler(
+            _make_state().create_user(
+                {"name": "Carol", "email": "carol@x.com", "password": ""}
+            )
+        )
+
+        (user,) = await service.list_users()
+        async with auth_database() as session:
+            entity = await session.get_one(UserEntity, user.user_id)
+        assert entity._password is None
+
+    async def test_address_in_use_is_reported(self, service: UserService) -> None:
+        await _add(service, "bob@x.com")
         state = _make_state()
         state.add_modal_open = True
-        form_data = {"name": "Carol", "email": "carol@x.com", "password": ""}
 
-        @asynccontextmanager
-        async def _real_session() -> AsyncGenerator[AsyncSession]:
-            yield async_session
+        events = await run_handler(
+            state.create_user({"name": "B", "email": "bob@x.com", "password": ""})
+        )
 
-        with patch(f"{_PATCH}.get_asyncdb_session", _real_session):
-            _ = [c async for c in state.create_user(form_data)]
-
-        created = await user_repo.find_by_email(async_session, "carol@x.com")
-        assert state.add_modal_open is False  # creation still succeeds
-        assert created is not None
-        assert created.needs_password_reset is True
-        assert created._password is None
+        assert toast_text(events[-1]) == "Diese E-Mail-Adresse wird bereits verwendet."
+        assert state.add_modal_open is True
+        assert state.is_loading is False
 
 
 class TestUpdateUser:
-    @pytest.mark.asyncio
     async def test_no_selected_user(self) -> None:
         state = _make_state()
-        _ = [c async for c in state.update_user({"email": "x@y.com"})]
+        await run_handler(state.update_user({"email": "x@y.com"}))
         assert state.is_loading is False
 
-    @pytest.mark.asyncio
-    async def test_success(self) -> None:
+    async def test_saves_the_form_and_closes_the_dialog(
+        self, service: UserService
+    ) -> None:
         state = _make_state()
-        state.selected_user = _user()
+        state.selected_user = await _add(service, "bob@x.com")
         state.edit_modal_open = True
-        form_data = {
-            "name": "A",
-            "email": "a@x.com",
-            "password": "",
-            "is_active": True,
-            "is_admin": False,
-            "is_verified": True,
-            "role_admin": "on",
-        }
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session", return_value=_db_context()),
-            patch(f"{_PATCH}.user_repo") as mock_repo,
-        ):
-            mock_repo.update_from_model = AsyncMock()
-            mock_repo.find_all_paginated = AsyncMock(return_value=[])
-            _ = [c async for c in state.update_user(form_data)]
-        assert state.edit_modal_open is False
 
-    @pytest.mark.asyncio
-    async def test_error(self) -> None:
+        events = await run_handler(
+            state.update_user(
+                {
+                    "name": "Robert",
+                    "email": "robert@x.com",
+                    "password": "",
+                    "is_active": "on",
+                    "role_editor": "on",
+                }
+            )
+        )
+
+        (user,) = await service.list_users()
+        assert (user.name, user.email) == ("Robert", "robert@x.com")
+        assert user.roles == ["editor"]
+        assert user.is_active
+        assert not user.is_verified
+        assert state.edit_modal_open is False
+        assert toast_text(events[-1]) == "Benutzer robert@x.com wurde aktualisiert."
+
+    async def test_keeps_what_the_form_does_not_show(
+        self, service: UserService
+    ) -> None:
         state = _make_state()
-        state.selected_user = _user()
-        form_data = {
-            "name": "X",
-            "email": "x@y.com",
-            "password": "",
-            "is_active": True,
-            "is_admin": False,
-            "is_verified": True,
-        }
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session", return_value=_db_context()),
-            patch(f"{_PATCH}.user_repo") as mock_repo,
-        ):
-            mock_repo.update_from_model = AsyncMock(side_effect=RuntimeError("f"))
-            _ = [c async for c in state.update_user(form_data)]
+        state.selected_user = await service.create(
+            UserCreate(
+                email="bob@x.com",
+                avatar_url="https://x.com/bob.png",
+                needs_password_reset=True,
+            )
+        )
+
+        await run_handler(state.update_user({"name": "Bob", "email": "bob@x.com"}))
+
+        (user,) = await service.list_users()
+        assert user.avatar_url == "https://x.com/bob.png"
+        assert user.needs_password_reset
+
+    async def test_error_is_reported(self, service: UserService) -> None:
+        await _add(service, "alice@x.com")
+        state = _make_state()
+        state.selected_user = await _add(service, "bob@x.com")
+        state.edit_modal_open = True
+
+        events = await run_handler(
+            state.update_user({"name": "B", "email": "alice@x.com"})
+        )
+
+        assert toast_text(events[-1]) == "Diese E-Mail-Adresse wird bereits verwendet."
+        assert state.edit_modal_open is True
         assert state.is_loading is False
 
 
 class TestDeleteUser:
-    @pytest.mark.asyncio
-    async def test_not_found(self) -> None:
+    async def test_deletes_and_reloads(self, service: UserService) -> None:
+        bob = await _add(service, "bob@x.com")
         state = _make_state()
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session", return_value=_db_context()),
-            patch(f"{_PATCH}.user_repo") as mock_repo,
-        ):
-            mock_repo.find_by_id = AsyncMock(return_value=None)
-            _ = [c async for c in state.delete_user(99)]
+        state.users = [bob]
+
+        events = await run_handler(state.delete_user(bob.user_id))
+
+        assert await service.list_users() == []
+        assert state.users == []
+        assert toast_text(events[-1]) == "Benutzer wurde gelöscht."
+
+    async def test_not_found(self, service: UserService) -> None:
+        state = _make_state()
+
+        events = await run_handler(state.delete_user(99))
+
+        assert "nicht gefunden" in str(toast_text(events[-1]))
         assert state.is_loading is False
 
-    @pytest.mark.asyncio
-    async def test_delete_fails(self) -> None:
+    async def test_database_error_is_reported(self) -> None:
         state = _make_state()
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session", return_value=_db_context()),
-            patch(f"{_PATCH}.user_repo") as mock_repo,
-        ):
-            mock_repo.find_by_id = AsyncMock(return_value=_user_entity())
-            mock_repo.delete_by_id = AsyncMock(return_value=False)
-            _ = [c async for c in state.delete_user(1)]
-        assert state.is_loading is False
+        with patch(f"{_PATCH}.get_user_service") as get_service:
+            get_service.return_value.delete = AsyncMock(side_effect=RuntimeError("db"))
+            events = await run_handler(state.delete_user(1))
 
-    @pytest.mark.asyncio
-    async def test_success(self) -> None:
-        state = _make_state()
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session", return_value=_db_context()),
-            patch(f"{_PATCH}.user_repo") as mock_repo,
-        ):
-            mock_repo.find_by_id = AsyncMock(return_value=_user_entity())
-            mock_repo.delete_by_id = AsyncMock(return_value=True)
-            mock_repo.find_all_paginated = AsyncMock(return_value=[])
-            _ = [c async for c in state.delete_user(1)]
-        assert state.is_loading is False
-
-    @pytest.mark.asyncio
-    async def test_exception(self) -> None:
-        state = _make_state()
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session", return_value=_db_context()),
-            patch(f"{_PATCH}.user_repo") as mock_repo,
-        ):
-            mock_repo.find_by_id = AsyncMock(side_effect=RuntimeError("db"))
-            _ = [c async for c in state.delete_user(1)]
+        assert toast_text(events[-1]) == "Fehler: db"
         assert state.is_loading is False
 
 
 class TestSelectUser:
-    @pytest.mark.asyncio
-    async def test_found(self) -> None:
+    async def test_found(self, service: UserService) -> None:
+        bob = await _add(service, "bob@x.com")
         state = _make_state()
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session", return_value=_db_context()),
-            patch(f"{_PATCH}.user_repo") as mock_repo,
-        ):
-            mock_repo.find_by_id = AsyncMock(return_value=_user_entity(1, "Alice"))
-            await state.select_user(1)
-        assert state.selected_user is not None
 
-    @pytest.mark.asyncio
-    async def test_not_found(self) -> None:
+        await state.select_user_and_open_edit(bob.user_id)
+
+        assert state.selected_user == bob
+        assert state.edit_modal_open is True
+
+    async def test_not_found(self, service: UserService) -> None:
         state = _make_state()
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session", return_value=_db_context()),
-            patch(f"{_PATCH}.user_repo") as mock_repo,
-        ):
-            mock_repo.find_by_id = AsyncMock(return_value=None)
-            await state.select_user(99)
+        state.selected_user = _user()
+
+        await state.select_user(99)
+
         assert state.selected_user is None
 
 
@@ -444,83 +413,6 @@ class TestUserHasRole:
         )
         assert await state.user_has_role("admin") is True
         assert await state.user_has_role("user") is False
-
-
-class TestSelectUserAndOpenEdit:
-    @pytest.mark.asyncio
-    async def test_opens_modal(self) -> None:
-        state = _make_state()
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session", return_value=_db_context()),
-            patch(f"{_PATCH}.user_repo") as mock_repo,
-        ):
-            mock_repo.find_by_id = AsyncMock(return_value=_user_entity())
-            await state.select_user_and_open_edit(1)
-        assert state.edit_modal_open is True
-        assert state.selected_user is not None
-
-
-class TestAdminAuthorization:
-    """Server-side admin gating: non-admins must never mutate/read user data."""
-
-    @pytest.mark.asyncio
-    async def test_create_user_denied_for_non_admin(self) -> None:
-        state = _make_state(is_admin=False)
-        state.add_modal_open = True
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session", return_value=_db_context()),
-            patch(f"{_PATCH}.user_repo") as mock_repo,
-        ):
-            mock_repo.create_new_user = AsyncMock()
-            results = [
-                c
-                async for c in state.create_user(
-                    {"name": "X", "email": "x@y.com", "password": TEST_PASSWORD}
-                )
-            ]
-        mock_repo.create_new_user.assert_not_called()
-        assert state.add_modal_open is True  # handler body never ran
-        assert len(results) == 1  # only a permission toast
-
-    @pytest.mark.asyncio
-    async def test_update_user_denied_for_non_admin(self) -> None:
-        state = _make_state(is_admin=False)
-        state.selected_user = _user()
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session", return_value=_db_context()),
-            patch(f"{_PATCH}.user_repo") as mock_repo,
-        ):
-            mock_repo.update_from_model = AsyncMock()
-            _ = [
-                c
-                async for c in state.update_user(
-                    {"name": "X", "email": "x@y.com", "password": ""}
-                )
-            ]
-        mock_repo.update_from_model.assert_not_called()
-
-    @pytest.mark.asyncio
-    async def test_delete_user_denied_for_non_admin(self) -> None:
-        state = _make_state(is_admin=False)
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session", return_value=_db_context()),
-            patch(f"{_PATCH}.user_repo") as mock_repo,
-        ):
-            mock_repo.delete_by_id = AsyncMock()
-            _ = [c async for c in state.delete_user(1)]
-        mock_repo.delete_by_id.assert_not_called()
-
-    @pytest.mark.asyncio
-    async def test_select_user_denied_for_non_admin(self) -> None:
-        state = _make_state(is_admin=False)
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session", return_value=_db_context()),
-            patch(f"{_PATCH}.user_repo") as mock_repo,
-        ):
-            mock_repo.find_by_id = AsyncMock(return_value=_user_entity())
-            await state.select_user(1)
-        mock_repo.find_by_id.assert_not_called()
-        assert state.selected_user is None
 
 
 def _pending(user_id: int = 3, name: str = "Neu", email: str = "neu@x.com") -> User:
@@ -562,74 +454,59 @@ class TestPendingFilter:
 
 
 class TestApproveUser:
-    @pytest.mark.asyncio
-    async def test_approves_and_reloads(self) -> None:
+    async def test_approves_and_reloads(self, service: UserService) -> None:
+        bob = await _add(service, "bob@x.com")
         state = _make_state()
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session", return_value=_db_context()),
-            patch(f"{_PATCH}.user_repo") as mock_repo,
-        ):
-            mock_repo.approve = AsyncMock(return_value=_user_entity(3))
-            mock_repo.find_all_paginated = AsyncMock(return_value=[])
-            _ = [c async for c in state.approve_user(3)]
 
-        mock_repo.approve.assert_awaited_once()
-        assert mock_repo.approve.await_args.args[1] == 3
-        mock_repo.find_all_paginated.assert_awaited_once()
-        assert state.is_loading is False
+        events = await run_handler(state.approve_user(bob.user_id))
 
-    @pytest.mark.asyncio
-    async def test_unknown_user(self) -> None:
-        state = _make_state()
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session", return_value=_db_context()),
-            patch(f"{_PATCH}.user_repo") as mock_repo,
-        ):
-            mock_repo.approve = AsyncMock(return_value=None)
-            mock_repo.find_all_paginated = AsyncMock(return_value=[])
-            _ = [c async for c in state.approve_user(99)]
+        assert (await service.get(bob.user_id)).is_verified
+        assert state.users[0].is_verified
+        assert toast_text(events[-1]) == "Benutzer bob@x.com wurde freigegeben."
 
-        mock_repo.find_all_paginated.assert_not_called()
-        assert state.is_loading is False
+    async def test_unknown_user(self, service: UserService) -> None:
+        events = await run_handler(_make_state().approve_user(99))
 
-    @pytest.mark.asyncio
+        assert toast_text(events[-1]) == "Benutzer wurde nicht gefunden."
+
     async def test_error_is_reported(self) -> None:
         state = _make_state()
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session", return_value=_db_context()),
-            patch(f"{_PATCH}.user_repo") as mock_repo,
-        ):
-            mock_repo.approve = AsyncMock(side_effect=RuntimeError("db"))
-            events = [c async for c in state.approve_user(3)]
+        with patch(f"{_PATCH}.get_user_service") as get_service:
+            get_service.return_value.approve = AsyncMock(side_effect=RuntimeError("db"))
+            events = await run_handler(state.approve_user(3))
 
+        assert toast_text(events[-1]) == "Fehler: db"
         assert state.is_loading is False
-        assert events[-1] is not None
 
-    @pytest.mark.asyncio
-    async def test_denied_for_non_admin(self) -> None:
-        state = _make_state(is_admin=False)
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session", return_value=_db_context()),
-            patch(f"{_PATCH}.user_repo") as mock_repo,
-        ):
-            mock_repo.approve = AsyncMock()
-            _ = [c async for c in state.approve_user(3)]
 
-        mock_repo.approve.assert_not_called()
+class TestAdminAuthorization:
+    """Server-side admin gating: non-admins must never read or change users."""
 
-    @pytest.mark.asyncio
-    async def test_denied_when_the_admin_session_was_revoked(
-        self, caller_session: AsyncMock
-    ) -> None:
+    @pytest.fixture(params=["not an admin", "session revoked"])
+    def refused(
+        self, request: pytest.FixtureRequest, caller_session: AsyncMock
+    ) -> _StubUserState:
+        if request.param == "not an admin":
+            return _make_state(is_admin=False)
         # The cached authenticated_user still says admin; the database does not.
-        state = _make_state()
         caller_session.side_effect = None
         caller_session.return_value = _caller(None, SessionStatus.ABSENT)
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session", return_value=_db_context()),
-            patch(f"{_PATCH}.user_repo") as mock_repo,
-        ):
-            mock_repo.approve = AsyncMock()
-            _ = [c async for c in state.approve_user(3)]
+        return _make_state()
 
-        mock_repo.approve.assert_not_called()
+    async def test_nothing_is_changed_or_shown(
+        self, service: UserService, refused: _StubUserState
+    ) -> None:
+        bob = await _add(service, "bob@x.com")
+        form = {"name": "X", "email": "x@y.com", "password": TEST_PASSWORD}
+
+        await run_handler(refused.load_users())
+        await run_handler(refused.create_user(form))
+        await run_handler(refused.delete_user(bob.user_id))
+        await run_handler(refused.approve_user(bob.user_id))
+        await refused.select_user(bob.user_id)
+        assert refused.selected_user is None
+        refused.selected_user = bob
+        await run_handler(refused.update_user(form))
+
+        assert await service.list_users() == [bob]
+        assert refused.users == []

@@ -4,14 +4,25 @@ from typing import Any
 
 import reflex as rx
 
-from appkit_auth.users.domain import User, UserCreate
-from appkit_auth.users.repositories import user_repo
-from appkit_commons.database.session import get_asyncdb_session
+from appkit_auth.users import (
+    EmailAlreadyUsedError,
+    User,
+    UserCreate,
+    UserNotFoundError,
+    UserUpdate,
+)
+from appkit_auth.wiring import get_user_service
 from appkit_commons.roles import Role
 from appkit_user.authentication.access import admin_state
 from appkit_user.authentication.decorators import requires_admin
 
 logger = logging.getLogger(__name__)
+
+
+def _error_text(error: Exception) -> str:
+    if isinstance(error, EmailAlreadyUsedError):
+        return "Diese E-Mail-Adresse wird bereits verwendet."
+    return f"Fehler: {error}"
 
 
 @admin_state
@@ -121,11 +132,7 @@ class UserState(rx.State):
 
     async def _load_users(self, limit: int = 200, offset: int = 0) -> None:
         """Internal load logic."""
-        async with get_asyncdb_session() as session:
-            user_entities = await user_repo.find_all_paginated(
-                session, limit=limit, offset=offset
-            )
-            self.users = [User.model_validate(user) for user in user_entities]
+        self.users = await get_user_service().list_users(limit, offset)
 
     @requires_admin
     async def load_users(
@@ -158,9 +165,7 @@ class UserState(rx.State):
                 roles=roles,
             )
 
-            async with get_asyncdb_session() as session:
-                await user_repo.create_new_user(session, new_user)
-
+            await get_user_service().create(new_user)
             await self._load_users()
             self.close_add_modal()
             self.is_loading = False
@@ -170,7 +175,7 @@ class UserState(rx.State):
             )
         except Exception as e:
             self.is_loading = False
-            yield rx.toast.error(f"Fehler: {e}", position="top-right")
+            yield rx.toast.error(_error_text(e), position="top-right")
 
     @requires_admin
     async def update_user(self, form_data: dict) -> AsyncGenerator[Any]:
@@ -182,18 +187,16 @@ class UserState(rx.State):
                 yield rx.toast.error("Kein Benutzer ausgewählt.", position="top-right")
                 return
 
-            # Handle boolean fields (checkboxes)
-            for field in ["is_active", "is_admin", "is_verified"]:
-                form_data[field] = bool(form_data.get(field))
-
-            form_data["roles"] = self._get_selected_roles(form_data)
-
-            # Create update object and set ID
-            user = UserCreate(**form_data)
-            user.user_id = self.selected_user.user_id
-
-            async with get_asyncdb_session() as session:
-                await user_repo.update_from_model(session, user)
+            changes = UserUpdate(
+                name=form_data.get("name", ""),
+                email=form_data.get("email", ""),
+                password=form_data.get("password", ""),
+                is_active=bool(form_data.get("is_active")),
+                is_verified=bool(form_data.get("is_verified")),
+                is_admin=bool(form_data.get("is_admin")),
+                roles=self._get_selected_roles(form_data),
+            )
+            await get_user_service().update(self.selected_user.user_id, changes)
 
             await self._load_users()
             self.close_edit_modal()
@@ -204,38 +207,26 @@ class UserState(rx.State):
             )
         except Exception as e:
             self.is_loading = False
-            yield rx.toast.error(f"Fehler: {e}", position="top-right")
+            yield rx.toast.error(_error_text(e), position="top-right")
 
     @requires_admin
     async def delete_user(self, user_id: int) -> AsyncGenerator[Any]:
         self.is_loading = True
         yield
         try:
-            async with get_asyncdb_session() as session:
-                user_entity = await user_repo.find_by_id(session, user_id)
-                if not user_entity:
-                    self.is_loading = False
-                    yield rx.toast.error(
-                        "Benutzer kann nicht gelöscht werden, er wurde nicht gefunden.",
-                        position="top-right",
-                    )
-                    return
-
-                deleted = await user_repo.delete_by_id(session, user_id)
-                if not deleted:
-                    self.is_loading = False
-                    yield rx.toast.error(
-                        "Benutzer konnte nicht gelöscht werden.",
-                        position="top-right",
-                    )
-                    return
-
+            await get_user_service().delete(user_id)
             await self._load_users()
             self.is_loading = False
             yield rx.toast.info("Benutzer wurde gelöscht.", position="top-right")
+        except UserNotFoundError:
+            self.is_loading = False
+            yield rx.toast.error(
+                "Benutzer kann nicht gelöscht werden, er wurde nicht gefunden.",
+                position="top-right",
+            )
         except Exception as e:
             self.is_loading = False
-            yield rx.toast.error(f"Fehler: {e}", position="top-right")
+            yield rx.toast.error(_error_text(e), position="top-right")
 
     @requires_admin
     async def approve_user(self, user_id: int) -> AsyncGenerator[Any]:
@@ -243,37 +234,27 @@ class UserState(rx.State):
         self.is_loading = True
         yield
         try:
-            async with get_asyncdb_session() as session:
-                approved = await user_repo.approve(session, user_id)
-                # Read before the commit expires the entity's attributes.
-                email = approved.email if approved else None
-
-            if approved is None:
-                self.is_loading = False
-                yield rx.toast.error(
-                    "Benutzer wurde nicht gefunden.", position="top-right"
-                )
-                return
-
-            logger.info("User user_id=%s approved", user_id)
+            approved = await get_user_service().approve(user_id)
             await self._load_users()
             self.is_loading = False
             yield rx.toast.info(
-                f"Benutzer {email} wurde freigegeben.",
+                f"Benutzer {approved.email} wurde freigegeben.",
                 position="top-right",
             )
+        except UserNotFoundError:
+            self.is_loading = False
+            yield rx.toast.error("Benutzer wurde nicht gefunden.", position="top-right")
         except Exception as e:
             logger.error("Approving user_id=%s failed: %s", user_id, e)
             self.is_loading = False
-            yield rx.toast.error(f"Fehler: {e}", position="top-right")
+            yield rx.toast.error(_error_text(e), position="top-right")
 
     @requires_admin
     async def select_user(self, user_id: int) -> None:
-        async with get_asyncdb_session() as session:
-            user_entity = await user_repo.find_by_id(session, user_id)
-            self.selected_user = (
-                User.model_validate(user_entity) if user_entity else None
-            )
+        try:
+            self.selected_user = await get_user_service().get(user_id)
+        except UserNotFoundError:
+            self.selected_user = None
 
     @requires_admin
     async def user_has_role(self, role_name: str) -> bool:

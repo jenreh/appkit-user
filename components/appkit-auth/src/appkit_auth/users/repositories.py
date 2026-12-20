@@ -3,16 +3,20 @@ import functools
 import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from enum import StrEnum
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from appkit_auth.database.entities import OAuthAccountEntity, UserEntity
-from appkit_auth.sessions.repositories import session_repo
-from appkit_auth.users.domain import UserCreate
+from appkit_auth.users.domain import (
+    DefaultUserRoles,
+    EmailAlreadyUsedError,
+    User,
+    get_name_from_email,
+)
 from appkit_commons.database.base_repository import BaseRepository
 from appkit_commons.security import check_password_hash, generate_password_hash
 
@@ -38,17 +42,6 @@ def normalize_scope(scope_data: Any) -> str | None:
     return None
 
 
-def get_name_from_email(
-    email: str | None, fallback_name: str | None = None
-) -> str | None:
-    """Extract name from email address if name is empty or None."""
-    if fallback_name and fallback_name.strip():
-        return fallback_name
-    if email and "@" in email:
-        return email.split("@")[0]
-    return fallback_name
-
-
 @functools.cache
 def _dummy_password_hash() -> str:
     """Hash of a random password, made with the same method as stored hashes."""
@@ -58,14 +51,6 @@ def _dummy_password_hash() -> str:
 def _check_dummy_password(password: str) -> bool:
     """Spend the same hashing work as a real password check."""
     return check_password_hash(_dummy_password_hash(), password)
-
-
-class DefaultUserRoles(StrEnum):
-    """Default user roles."""
-
-    USER = "user"
-    ADMIN = "admin"
-    GUEST = "guest"
 
 
 @dataclass(frozen=True, slots=True)
@@ -283,22 +268,6 @@ class UserRepository(BaseRepository[UserEntity, AsyncSession]):
         result = await session.execute(stmt)
         return result.scalars().first()
 
-    async def find_by_email_and_password(
-        self, session: AsyncSession, email: str, password: str
-    ) -> UserEntity | None:
-        """Get user by email and password."""
-        stmt = select(UserEntity).where(
-            UserEntity.email == email,
-            UserEntity.is_active.is_(True),
-            UserEntity.is_verified.is_(True),
-        )
-        result = await session.execute(stmt)
-        user = result.scalars().first()
-
-        if user and user.check_password(password):
-            return user
-        return None
-
     async def get_login_status_by_credentials(
         self, session: AsyncSession, email: str, password: str
     ) -> tuple[UserEntity | None, str]:
@@ -337,23 +306,6 @@ class UserRepository(BaseRepository[UserEntity, AsyncSession]):
 
         return user, "success"
 
-    def validate_user_for_login(self, user: UserEntity) -> tuple[bool, str]:
-        """Validate if a user can login.
-
-        Returns:
-            Tuple of (can_login, status_message)
-            - If user can login: (True, "success")
-            - If user is inactive: (False, "inactive")
-            - If user is not verified: (False, "not_verified")
-        """
-        if not user.is_active:
-            return False, "inactive"
-
-        if not user.is_verified:
-            return False, "not_verified"
-
-        return True, "success"
-
     async def _validate_and_raise_for_oauth_login(self, user: UserEntity) -> None:
         """Validate user status for OAuth login and raise appropriate exceptions.
 
@@ -370,110 +322,6 @@ class UserRepository(BaseRepository[UserEntity, AsyncSession]):
             raise ValueError(
                 "Your account has been deactivated. Please contact an administrator."
             )
-
-    async def create_new_user(
-        self, session: AsyncSession, user: UserCreate
-    ) -> UserEntity:
-        """Create a new user."""
-        new_user = UserEntity(
-            email=user.email,
-            name=get_name_from_email(user.email, user.name),
-            avatar_url=user.avatar_url,
-            is_verified=user.is_verified,
-            is_admin=user.is_admin,
-            is_active=user.is_active,
-            needs_password_reset=user.needs_password_reset,
-            roles=user.roles or [DefaultUserRoles.USER],
-            last_login=get_current_utc_time(),
-        )
-        # An empty password means "no password" (no hash stored, like OAuth
-        # users), never a hash of "" that a blank login form would match.
-        if user.password:
-            new_user.password = user.password  # Password will be hashed in UserEntity
-
-        session.add(new_user)
-        await session.flush()
-        await session.refresh(new_user)
-        return new_user
-
-    async def update_from_model(
-        self, session: AsyncSession, user: UserCreate
-    ) -> UserEntity | None:
-        """Update user information from UserCreate model."""
-        user_entity = await self.find_by_id(session, user.user_id)
-        if not user_entity:
-            return None
-
-        # A new password, deactivation or lost rights must not leave existing
-        # (possibly stolen) sessions alive; granting more rights keeps them.
-        # The default "user" role is only a placeholder for "no roles" and
-        # grants nothing, so replacing it is not a lost right.
-        removed_roles = (
-            set(user_entity.roles or [])
-            - set(user.roles or [DefaultUserRoles.USER])
-            - {DefaultUserRoles.USER}
-        )
-        revoke_sessions = (
-            bool(user.password)
-            or (user_entity.is_active and not user.is_active)
-            or (user_entity.is_admin and not user.is_admin)
-            or bool(removed_roles)
-        )
-
-        user_entity.name = get_name_from_email(user.email, user.name)
-        user_entity.email = user.email
-        user_entity.avatar_url = user.avatar_url
-        user_entity.is_verified = user.is_verified
-        user_entity.is_admin = user.is_admin
-        user_entity.is_active = user.is_active
-        user_entity.needs_password_reset = user.needs_password_reset
-        user_entity.roles = user.roles or [DefaultUserRoles.USER]
-        user_entity.last_login = get_current_utc_time()
-
-        if user.password:
-            # Password will be hashed in UserEntity
-            user_entity.password = user.password
-
-        await session.flush()
-        if revoke_sessions:
-            # Same transaction as the change; like _persist_new_password this
-            # forces re-login everywhere, the acting admin's own session included.
-            await session_repo.delete_all_by_user_id(session, user_entity.id)
-        await session.refresh(user_entity)
-        return user_entity
-
-    async def update_password(
-        self, session: AsyncSession, user_id: int, new_password: str, old_password: str
-    ) -> UserEntity | None:
-        """Update user password."""
-        user = await self.find_by_id(session, user_id)
-        if not user:
-            return None
-
-        if not user.check_password(old_password):
-            raise ValueError("Old password is incorrect")
-
-        user.password = new_password  # This will hash the new password
-        await session.flush()
-        await session.refresh(user)
-        return user
-
-    async def approve(self, session: AsyncSession, user_id: int) -> UserEntity | None:
-        """Grant a pending user access: verify it and give it the default role.
-
-        Returns:
-            The approved user, or None if it does not exist.
-        """
-        user = await self.find_by_id(session, user_id)
-        if not user:
-            return None
-
-        user.is_verified = True
-        if not user.roles:
-            user.roles = [DefaultUserRoles.USER]
-        await session.flush()
-        await session.refresh(user)
-        return user
 
     async def find_active_admins(self, session: AsyncSession) -> list[UserEntity]:
         """All active admin users, ordered by email."""
@@ -495,3 +343,56 @@ class UserRepository(BaseRepository[UserEntity, AsyncSession]):
 
 
 user_repo = UserRepository()
+
+
+class SqlUserStore:
+    """The users in one open transaction, as domain models."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def find(self, user_id: int) -> User | None:
+        entity = await user_repo.find_by_id(self._session, user_id)
+        return User.model_validate(entity) if entity else None
+
+    async def find_page(self, limit: int, offset: int) -> list[User]:
+        entities = await user_repo.find_all_paginated(self._session, limit, offset)
+        return [User.model_validate(entity) for entity in entities]
+
+    async def find_active_admins(self) -> list[User]:
+        entities = await user_repo.find_active_admins(self._session)
+        return [User.model_validate(entity) for entity in entities]
+
+    async def add(self, user: User, password_hash: str | None = None) -> User:
+        entity = UserEntity(**self._columns(user))
+        if password_hash:
+            entity._password = password_hash  # noqa: SLF001
+        self._session.add(entity)
+        return await self._flush(entity)
+
+    async def save(self, user: User) -> User:
+        entity = await self._session.get_one(UserEntity, user.user_id)
+        for column, value in self._columns(user).items():
+            setattr(entity, column, value)
+        return await self._flush(entity)
+
+    async def set_password(self, user_id: int, password_hash: str) -> None:
+        entity = await self._session.get_one(UserEntity, user_id)
+        entity._password = password_hash  # noqa: SLF001
+        await self._session.flush()
+
+    async def remove(self, user_id: int) -> bool:
+        return await user_repo.delete_by_id(self._session, user_id)
+
+    @staticmethod
+    def _columns(user: User) -> dict[str, Any]:
+        return user.model_dump(include=set(User.model_fields) - {"user_id"})
+
+    async def _flush(self, entity: UserEntity) -> User:
+        try:
+            await self._session.flush()
+        except IntegrityError as error:
+            # The address is the only unique column of the table.
+            raise EmailAlreadyUsedError from error
+        await self._session.refresh(entity)
+        return User.model_validate(entity)

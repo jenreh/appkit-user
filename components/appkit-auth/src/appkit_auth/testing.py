@@ -5,16 +5,18 @@ Register the fixtures as a pytest plugin, after the one of appkit-commons::
     pytest_plugins = ["appkit_commons.testing", "appkit_auth.testing"]
 """
 
+import contextlib
 import secrets
+from collections.abc import AsyncGenerator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
 import pytest_asyncio
 from faker import Faker
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from appkit_auth import public_path
+from appkit_auth import public_path, unit_of_work
 from appkit_auth.configuration import AuthConfiguration, get_auth_config
 from appkit_auth.database.entities import (
     OAuthAccountEntity,
@@ -43,6 +45,26 @@ except LookupError:
 def set_public_path_prefix(monkeypatch: pytest.MonkeyPatch, prefix: str) -> None:
     """Serve the app below ``prefix`` for one test ("" for the site root)."""
     monkeypatch.setattr(public_path, "_source", lambda: prefix)
+
+
+@pytest.fixture
+def auth_database(
+    async_session_factory: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> async_sessionmaker[AsyncSession]:
+    """Let all services of appkit-auth work on the test database.
+
+    Every unit of work commits or rolls back like in an app. Use the returned
+    factory to prepare rows and to look at them.
+    """
+
+    @contextlib.asynccontextmanager
+    async def session() -> AsyncGenerator[AsyncSession]:
+        async with async_session_factory() as db, db.begin():
+            yield db
+
+    monkeypatch.setattr(unit_of_work, "get_asyncdb_session", session)
+    return async_session_factory
 
 
 class SessionThrottleStore:

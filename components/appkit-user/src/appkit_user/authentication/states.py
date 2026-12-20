@@ -24,9 +24,9 @@ from appkit_auth.public_path import safe_redirect_path, strip_public_prefix
 from appkit_auth.sessions.domain import SessionStatus, SessionValidationResult
 from appkit_auth.sessions.repositories import session_repo
 from appkit_auth.sessions.services import SessionValidator
-from appkit_auth.users.approval import schedule_pending_user_notification
 from appkit_auth.users.domain import User, is_pending_approval
 from appkit_auth.users.repositories import OAuthUserResult, user_repo
+from appkit_auth.wiring import get_approval_notifier
 from appkit_commons.database.session import get_asyncdb_session
 from appkit_user.authentication.access import public_event
 from appkit_user.authentication.route_access import LOGIN_ROUTE, welcome_route
@@ -649,7 +649,7 @@ class LoginState(UserSession):
                 logger.info(
                     "New user_id=%s awaits admin approval", new_pending_user.user_id
                 )
-                schedule_pending_user_notification(new_pending_user)
+                get_approval_notifier().schedule(new_pending_user)
 
             yield LoginState.redir()
 

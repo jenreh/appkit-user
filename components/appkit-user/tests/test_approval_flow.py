@@ -99,7 +99,7 @@ async def _run_callback(
         patch(f"{_PATCH}.session_repo") as mock_s_repo,
         patch(f"{_PATCH}.oauth_state_repo") as mock_o_repo,
         patch(f"{_PATCH}.user_repo") as mock_u_repo,
-        patch(f"{_PATCH}.schedule_pending_user_notification") as mock_notify,
+        patch(f"{_PATCH}.get_approval_notifier") as mock_notifier,
     ):
         session = AsyncMock()
         mock_session.return_value.__aenter__ = AsyncMock(return_value=session)
@@ -118,7 +118,7 @@ async def _run_callback(
 
         events = [e async for e in state.handle_oauth_callback("github")]
 
-    return state, events, mock_notify
+    return state, events, mock_notifier.return_value.schedule
 
 
 class TestOAuthCallback:

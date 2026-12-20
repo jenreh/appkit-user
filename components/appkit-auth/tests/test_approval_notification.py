@@ -1,97 +1,105 @@
 """Tests for the email that tells admins about a user awaiting approval."""
 
-import asyncio
-from unittest.mock import AsyncMock, MagicMock, patch
+from dataclasses import dataclass, field
 
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from appkit_auth import wiring
+from appkit_auth.background import wait_for_background_work
 from appkit_auth.configuration import AuthConfiguration
-from appkit_auth.users import User
-from appkit_auth.users import approval as approval_notification
+from appkit_auth.unit_of_work import sql_unit_of_work
+from appkit_auth.users import ApprovalNotifier, User, UserCreate
+from appkit_auth.wiring import get_approval_notifier, get_user_service
 
-_NOTIFY = "appkit_auth.users.approval"
-
-
-def _admin(email: str | None, name: str | None = "Admin") -> MagicMock:
-    admin = MagicMock()
-    admin.email = email
-    admin.name = name
-    return admin
+_PENDING = User(user_id=9, name="Neu", email="neu@example.com")
+_ADMIN_URL = "https://x/admin/users"
 
 
-class TestNotifyAdmins:
-    _PENDING = User(user_id=9, name="Neu", email="neu@example.com")
+@dataclass
+class _Mailer:
+    """Records the emails; refuses the addresses in ``undeliverable``."""
 
-    @pytest.mark.asyncio
-    async def test_without_email_provider_sends_nothing(self) -> None:
-        with patch(f"{_NOTIFY}.get_email_service", return_value=None):
-            sent = await approval_notification.notify_admins_of_pending_user(
-                self._PENDING
-            )
+    undeliverable: set[str] = field(default_factory=set)
+    sent: list[dict[str, str]] = field(default_factory=list)
 
-        assert sent == 0
+    async def send_new_user_pending_email(self, **email: str) -> bool:
+        self.sent.append(email)
+        return email["to_email"] not in self.undeliverable
 
-    @pytest.mark.asyncio
-    async def test_emails_every_admin_with_an_address(self) -> None:
-        service = MagicMock()
-        service.send_new_user_pending_email = AsyncMock(side_effect=[True, False])
-        admins = [_admin("a@example.com"), _admin(None), _admin("b@example.com", None)]
 
-        with (
-            patch(f"{_NOTIFY}.get_email_service", return_value=service),
-            patch(f"{_NOTIFY}.get_asyncdb_session") as mock_session,
-            patch(f"{_NOTIFY}.user_repo") as mock_repo,
-            patch(f"{_NOTIFY}._admin_url", return_value="http://x/admin/users"),
-        ):
-            mock_session.return_value.__aenter__ = AsyncMock(return_value=AsyncMock())
-            mock_session.return_value.__aexit__ = AsyncMock(return_value=False)
-            mock_repo.find_active_admins = AsyncMock(return_value=admins)
+def _notifier(mailer: _Mailer | None) -> ApprovalNotifier:
+    return ApprovalNotifier(sql_unit_of_work, lambda: mailer, _ADMIN_URL)
 
-            sent = await approval_notification.notify_admins_of_pending_user(
-                self._PENDING
-            )
 
-        assert sent == 1
-        calls = service.send_new_user_pending_email.await_args_list
-        assert [c.kwargs["to_email"] for c in calls] == [
-            "a@example.com",
-            "b@example.com",
-        ]
-        # An admin without a name is greeted by address.
-        assert calls[1].kwargs["admin_name"] == "b@example.com"
-        assert calls[0].kwargs["user_email"] == "neu@example.com"
-        assert calls[0].kwargs["admin_url"] == "http://x/admin/users"
+async def _add_users() -> None:
+    service = get_user_service()
+    for user in (
+        UserCreate(email="a@example.com", name="Ada", is_admin=True),
+        UserCreate(email="b@example.com", is_admin=True),
+        UserCreate(email="gone@example.com", is_admin=True, is_active=False),
+        UserCreate(email="user@example.com"),
+    ):
+        await service.create(user)
 
-    @pytest.mark.asyncio
-    async def test_database_failure_is_swallowed(self) -> None:
-        with (
-            patch(f"{_NOTIFY}.get_email_service", return_value=MagicMock()),
-            patch(f"{_NOTIFY}.get_asyncdb_session", side_effect=RuntimeError("db")),
-        ):
-            sent = await approval_notification.notify_admins_of_pending_user(
-                self._PENDING
-            )
 
-        assert sent == 0
+@pytest.mark.usefixtures("auth_database")
+async def test_emails_every_active_admin() -> None:
+    await _add_users()
+    mailer = _Mailer(undeliverable={"b@example.com"})
 
-    def test_admin_url_uses_public_base_url(self) -> None:
-        config = AuthConfiguration(
-            server_url="https://app.example.com", server_port=443
-        )
-        with patch(f"{_NOTIFY}.get_auth_config", return_value=config):
-            assert (
-                approval_notification._admin_url()
-                == "https://app.example.com/admin/users"
-            )
+    assert await _notifier(mailer).notify(_PENDING) == 1
 
-    @pytest.mark.asyncio
-    async def test_schedule_runs_in_background_and_is_released(self) -> None:
-        notify = AsyncMock(return_value=1)
-        with patch(f"{_NOTIFY}.notify_admins_of_pending_user", notify):
-            approval_notification.schedule_pending_user_notification(self._PENDING)
-            assert len(approval_notification._BACKGROUND_TASKS) == 1
-            await asyncio.gather(*approval_notification._BACKGROUND_TASKS)
-            await asyncio.sleep(0)
+    assert [email["to_email"] for email in mailer.sent] == [
+        "a@example.com",
+        "b@example.com",
+    ]
+    assert mailer.sent[0] == {
+        "to_email": "a@example.com",
+        "admin_name": "Ada",
+        "user_name": "Neu",
+        "user_email": "neu@example.com",
+        "admin_url": _ADMIN_URL,
+    }
 
-        notify.assert_awaited_once_with(self._PENDING)
-        assert not approval_notification._BACKGROUND_TASKS
+
+async def test_without_email_provider_sends_nothing() -> None:
+    assert await _notifier(None).notify(_PENDING) == 0
+
+
+async def test_database_failure_is_swallowed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def unreachable() -> None:
+        raise RuntimeError("db")
+
+    monkeypatch.setattr("appkit_auth.unit_of_work.get_asyncdb_session", unreachable)
+
+    assert await _notifier(_Mailer()).notify(_PENDING) == 0
+
+
+@pytest.mark.usefixtures("auth_database")
+async def test_schedule_runs_in_the_background() -> None:
+    await _add_users()
+    mailer = _Mailer()
+
+    _notifier(mailer).schedule(_PENDING)
+    assert mailer.sent == []
+    await wait_for_background_work()
+
+    assert len(mailer.sent) == 2
+
+
+async def test_link_uses_the_public_base_url(
+    auth_database: async_sessionmaker[AsyncSession],  # noqa: ARG001
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _add_users()
+    mailer = _Mailer()
+    config = AuthConfiguration(server_url="https://app.example.com", server_port=443)
+    monkeypatch.setattr(wiring, "get_auth_config", lambda: config)
+    monkeypatch.setattr(wiring, "get_email_service", lambda: mailer)
+
+    await get_approval_notifier().notify(_PENDING)
+
+    assert mailer.sent[0]["admin_url"] == "https://app.example.com/admin/users"

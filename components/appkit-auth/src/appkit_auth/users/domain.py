@@ -1,8 +1,36 @@
-"""Users as the rest of the app sees them."""
+"""Users as the rest of the app sees them, and the rules about them."""
 
+from enum import StrEnum
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+class UserError(Exception):
+    """A user can't be read or changed as asked."""
+
+
+class UserNotFoundError(UserError):
+    """There is no user with this id."""
+
+    def __init__(self, user_id: int) -> None:
+        super().__init__(f"User {user_id} was not found.")
+        self.user_id = user_id
+
+
+class EmailAlreadyUsedError(UserError):
+    """Another user has this email address."""
+
+    def __init__(self) -> None:
+        super().__init__("This email address is already in use.")
+
+
+class DefaultUserRoles(StrEnum):
+    """Default user roles."""
+
+    USER = "user"
+    ADMIN = "admin"
+    GUEST = "guest"
 
 
 class User(BaseModel):
@@ -39,6 +67,61 @@ class UserCreate(User):
     """Model for creating a new user."""
 
     password: str = ""
+
+
+class UserUpdate(BaseModel):
+    """Changes to a user. A field that is not given, or None, stays as it is."""
+
+    name: str | None = None
+    email: str | None = None
+    avatar_url: str | None = None
+    is_verified: bool | None = None
+    is_admin: bool | None = None
+    is_active: bool | None = None
+    needs_password_reset: bool | None = None
+    roles: list[str] | None = None
+    # An empty password keeps the current one, like an empty form field.
+    password: str = ""
+
+    def apply_to(self, user: User) -> User:
+        """The user after the change, without the password."""
+        changes = self.model_dump(exclude_none=True, exclude={"password"})
+        return with_defaults(user.model_copy(update=changes))
+
+
+def get_name_from_email(
+    email: str | None, fallback_name: str | None = None
+) -> str | None:
+    """Extract name from email address if name is empty or None."""
+    if fallback_name and fallback_name.strip():
+        return fallback_name
+    if email and "@" in email:
+        return email.split("@")[0]
+    return fallback_name
+
+
+def with_defaults(user: User) -> User:
+    """The user with a name and at least the default role."""
+    return user.model_copy(
+        update={
+            "name": get_name_from_email(user.email, user.name) or "",
+            "roles": user.roles or [DefaultUserRoles.USER.value],
+        }
+    )
+
+
+def loses_rights(before: User, after: User) -> bool:
+    """Whether a change takes rights away, so that open sessions have to end.
+
+    The default role is only a placeholder for "no roles" and grants nothing,
+    so losing it does not count.
+    """
+    removed_roles = set(before.roles) - set(after.roles) - {DefaultUserRoles.USER}
+    return (
+        (before.is_active and not after.is_active)
+        or (before.is_admin and not after.is_admin)
+        or bool(removed_roles)
+    )
 
 
 def is_pending_approval(user: User | None) -> bool:

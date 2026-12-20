@@ -1,74 +1,92 @@
-"""Notify admins when a new user awaits approval."""
+"""Tells the administrators when a new user awaits approval."""
 
-import asyncio
 import logging
-from typing import Final
+from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager
+from typing import Protocol
 
-from appkit_auth.configuration import get_auth_config
-from appkit_auth.mail.providers import get_email_service
+from appkit_auth.background import run_in_background
 from appkit_auth.users.domain import User
-from appkit_auth.users.repositories import user_repo
-from appkit_commons.database.session import get_asyncdb_session
 
 logger = logging.getLogger(__name__)
 
-# Strong references to fire-and-forget tasks: the event loop only keeps weak
-# ones, so an unreferenced task may be garbage collected mid-flight.
-_BACKGROUND_TASKS: Final[set[asyncio.Task[int]]] = set()
+
+class ApprovalMailer(Protocol):
+    """Sends the notification."""
+
+    async def send_new_user_pending_email(
+        self,
+        to_email: str,
+        admin_name: str,
+        user_name: str,
+        user_email: str,
+        admin_url: str,
+    ) -> bool: ...
 
 
-def _admin_url() -> str:
-    config = get_auth_config()
-    return f"{config.public_base_url}{config.user_admin_route}"
+class AdminStore(Protocol):
+    """Knows the administrators."""
+
+    async def find_active_admins(self) -> list[User]: ...
 
 
-async def notify_admins_of_pending_user(user: User) -> int:
-    """Email every active admin that ``user`` awaits approval.
+class AdminUnitOfWork(Protocol):
+    """One transaction."""
 
-    Never raises: a missing email provider or a failing send must not affect
-    the login that triggered the notification.
+    @property
+    def users(self) -> AdminStore: ...
 
-    Returns:
-        The number of admins the email was sent to.
-    """
-    email_service = get_email_service()
-    if email_service is None:
-        logger.debug("No email provider, skipping pending-approval notification")
-        return 0
 
-    try:
-        async with get_asyncdb_session() as db:
-            admins = [
-                (admin.email, admin.name or admin.email)
-                for admin in await user_repo.find_active_admins(db)
-                if admin.email
-            ]
-    except Exception as e:
-        logger.warning("Could not load admins for approval notification: %s", e)
-        return 0
+class ApprovalNotifier:
+    """Emails every active administrator about a user who awaits approval."""
 
-    admin_url = _admin_url()
-    sent = 0
-    for email, name in admins:
-        if await email_service.send_new_user_pending_email(
-            to_email=email,
-            admin_name=name,
+    def __init__(
+        self,
+        unit_of_work: Callable[[], AbstractAsyncContextManager[AdminUnitOfWork]],
+        find_mailer: Callable[[], ApprovalMailer | None],
+        admin_url: str,
+    ) -> None:
+        self._unit_of_work = unit_of_work
+        self._find_mailer = find_mailer
+        self._admin_url = admin_url
+
+    def schedule(self, user: User) -> None:
+        """Notify in the background, so that the login does not wait for it."""
+        run_in_background(self.notify(user))
+
+    async def notify(self, user: User) -> int:
+        """Send the emails and return how many administrators got one.
+
+        Never raises: a missing email provider or a failing send must not
+        affect the login that caused the notification.
+        """
+        mailer = self._find_mailer()
+        if mailer is None:
+            logger.debug("No email provider, skipping pending-approval notification")
+            return 0
+
+        try:
+            async with self._unit_of_work() as work:
+                admins = await work.users.find_active_admins()
+            sent = [await self._send(mailer, admin, user) for admin in admins]
+        except Exception as e:
+            logger.warning("Could not notify the admins of a pending user: %s", e)
+            return 0
+
+        logger.info(
+            "Pending-approval notification for user_id=%s sent to %d admin(s)",
+            user.user_id,
+            sum(sent),
+        )
+        return sum(sent)
+
+    async def _send(self, mailer: ApprovalMailer, admin: User, user: User) -> bool:
+        if not admin.email:
+            return False
+        return await mailer.send_new_user_pending_email(
+            to_email=admin.email,
+            admin_name=admin.name or admin.email,
             user_name=user.name,
             user_email=user.email,
-            admin_url=admin_url,
-        ):
-            sent += 1
-
-    logger.info(
-        "Pending-approval notification for user_id=%s sent to %d admin(s)",
-        user.user_id,
-        sent,
-    )
-    return sent
-
-
-def schedule_pending_user_notification(user: User) -> None:
-    """Send the admin notification in the background, off the login path."""
-    task = asyncio.create_task(notify_admins_of_pending_user(user))
-    _BACKGROUND_TASKS.add(task)
-    task.add_done_callback(_BACKGROUND_TASKS.discard)
+            admin_url=self._admin_url,
+        )
