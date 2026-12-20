@@ -143,7 +143,7 @@ Encrypted columns use the key from the database settings:
 ```yaml
 app:
   database:
-    encryption_key: secret:mn-db-encryption-key
+    encryption_key: secret:app-db-encryption-key
 ```
 
 `uv run appkit-user init-db-key` writes a new key to `.env`. It keeps an existing
@@ -153,7 +153,7 @@ and keep a backup.
 
 ## First administrator
 
-There is no default account. Set the secrets `mn-admin-email` and
-`mn-admin-password`, then run `uv run appkit-user bootstrap-admin`. It creates
+There is no default account. Set the secrets `app-admin-email` and
+`app-admin-password`, then run `uv run appkit-user bootstrap-admin`. It creates
 the administrator only if there is no active one, so it can run on every
 deployment. The password has to be changed at the first login.

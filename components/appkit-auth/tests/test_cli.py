@@ -38,7 +38,7 @@ def _run(project: Path, *args: str) -> subprocess.CompletedProcess[str]:
     env = {
         name: value
         for name, value in os.environ.items()
-        if not name.lower().startswith(("mn-", "mn_", "app_"))
+        if not name.lower().startswith(("app-", "app_", "APP_"))
         and name not in ("PROFILES", "SECRET_PROVIDER")
     }
     return subprocess.run(  # noqa: S603
@@ -76,7 +76,7 @@ def test_init_db_key_writes_the_env_file_of_the_current_folder(
     result = _run(tmp_path, "init-db-key")
 
     assert result.returncode == 0, result.stderr
-    Fernet(dotenv_values(tmp_path / ".env")["mn-db-encryption-key"])
+    Fernet(dotenv_values(tmp_path / ".env")["app-db-encryption-key"])
 
 
 def test_init_db_key_accepts_another_env_file(tmp_path: Path) -> None:
@@ -89,7 +89,7 @@ def test_init_db_key_accepts_another_env_file(tmp_path: Path) -> None:
 
 def test_bootstrap_admin_reads_the_project_configuration(project: Path) -> None:
     (project / ".env").write_text(
-        f"mn-admin-email=root@example.com\nmn-admin-password={TEST_PASSWORD}\n"
+        f"app-admin-email=root@example.com\napp-admin-password={TEST_PASSWORD}\n"
     )
 
     result = _run(project, "bootstrap-admin")
@@ -103,13 +103,13 @@ def test_bootstrap_admin_reads_the_project_configuration(project: Path) -> None:
 
 def test_bootstrap_admin_fails_on_a_weak_password(project: Path) -> None:
     (project / ".env").write_text(
-        "mn-admin-email=root@example.com\nmn-admin-password=too-weak\n"
+        "app-admin-email=root@example.com\napp-admin-password=too-weak\n"
     )
 
     result = _run(project, "bootstrap-admin")
 
     assert result.returncode == 1
-    assert "mn-admin-password" in result.stderr
+    assert "app-admin-password" in result.stderr
     assert "too-weak" not in result.stdout + result.stderr
 
 
@@ -124,7 +124,7 @@ def test_init_db_then_bootstrap_admin_sets_up_an_empty_database(
     empty_project: Path,
 ) -> None:
     (empty_project / ".env").write_text(
-        f"mn-admin-email=root@example.com\nmn-admin-password={TEST_PASSWORD}\n"
+        f"app-admin-email=root@example.com\napp-admin-password={TEST_PASSWORD}\n"
     )
 
     for command in ("init-db", "init-db", "bootstrap-admin"):

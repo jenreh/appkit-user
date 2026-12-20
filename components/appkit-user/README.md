@@ -44,7 +44,7 @@ Add the settings to `configuration/config.yaml`:
 ```yaml
 app:
   database:
-    encryption_key: secret:mn-db-encryption-key
+    encryption_key: secret:app-db-encryption-key
   authentication:
     server_url: http://localhost
     server_port: 3000

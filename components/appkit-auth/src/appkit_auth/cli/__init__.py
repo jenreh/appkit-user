@@ -94,7 +94,7 @@ def _parser() -> argparse.ArgumentParser:
 
     admin = commands.add_parser(
         "bootstrap-admin",
-        help="create the first administrator from mn-admin-email and mn-admin-password",
+        help="create the first administrator from app-admin-email and app-admin-password",
     )
     admin.set_defaults(run=_bootstrap_admin)
     return parser

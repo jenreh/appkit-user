@@ -22,8 +22,8 @@ logger = logging.getLogger(__name__)
 # Names of the secret store entries, not secret values. CodeQL takes any value
 # named like a secret or password for one and flags the secret backends,
 # which log the entry name they read.
-_EMAIL_ENTRY = "mn-admin-email"
-_INITIAL_LOGIN_ENTRY = "mn-admin-password"  # noqa: S105
+_EMAIL_ENTRY = "app-admin-email"
+_INITIAL_LOGIN_ENTRY = "app-admin-password"  # noqa: S105
 
 
 class BootstrapError(ValueError):

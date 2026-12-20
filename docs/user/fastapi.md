@@ -31,7 +31,7 @@ app:
   database:
     type: sqlite
     url: sqlite+aiosqlite:///demo.db
-    encryption_key: secret:mn-db-encryption-key
+    encryption_key: secret:app-db-encryption-key
   authentication:
     server_url: http://localhost
     server_port: 8000
@@ -106,8 +106,8 @@ password needs 12 characters with an upper case letter, a lower case letter, a d
 and a special character.
 
 ```sh
-mn-admin-email=<your email address>
-mn-admin-password=<a first password>
+app-admin-email=<your email address>
+app-admin-password=<a first password>
 ```
 
 ```sh

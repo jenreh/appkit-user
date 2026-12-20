@@ -11,7 +11,7 @@ An app without Reflex has the same commands under the name `appkit-auth`.
 
 | Command | What it does |
 | --- | --- |
-| `init-db-key` | Writes a new `mn-db-encryption-key` to `.env`, unless there is one |
+| `init-db-key` | Writes a new `app-db-encryption-key` to `.env`, unless there is one |
 | `init-db` | Creates the [tables](database.md), or upgrades them |
 | `bootstrap-admin` | Creates the first administrator, unless there is an active one |
 
@@ -21,8 +21,8 @@ An app without Reflex has the same commands under the name `appkit-auth`.
 
 | Secret | Content |
 | --- | --- |
-| `mn-admin-email` | Email address of the administrator |
-| `mn-admin-password` | First password. It follows the [password rules](passwords.md#password-rules) |
+| `app-admin-email` | Email address of the administrator |
+| `app-admin-password` | First password. It follows the [password rules](passwords.md#password-rules) |
 
 The command reads them from your
 [secret store](https://github.com/jenreh/appkit-commons/blob/main/docs/user/secrets.md),

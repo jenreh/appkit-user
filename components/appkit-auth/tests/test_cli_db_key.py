@@ -11,7 +11,7 @@ from dotenv import dotenv_values
 
 from appkit_auth.cli.db_key import init_db_key
 
-KEY_NAME = "mn-db-encryption-key"
+KEY_NAME = "app-db-encryption-key"
 
 
 def _assert_valid_key(env_file: Path) -> str:
@@ -40,27 +40,27 @@ def test_creates_a_missing_env_file_readable_by_the_owner_only(
 def test_replaces_a_placeholder_and_keeps_other_lines(
     env_file: Path, value: str
 ) -> None:
-    env_file.write_text(f"# secrets\n{KEY_NAME}={value}\nmn-db-user=app\n")
+    env_file.write_text(f"# secrets\n{KEY_NAME}={value}\napp-db-user=app\n")
 
     assert init_db_key(env_file) is True
 
     lines = env_file.read_text().splitlines()
     assert lines[0] == "# secrets"
-    assert lines[2] == "mn-db-user=app"
+    assert lines[2] == "app-db-user=app"
     _assert_valid_key(env_file)
 
 
 def test_appends_the_key_on_its_own_line(env_file: Path) -> None:
-    env_file.write_text(f"# {KEY_NAME}=commented\nmn-db-user=app")
+    env_file.write_text(f"# {KEY_NAME}=commented\napp-db-user=app")
 
     assert init_db_key(env_file) is True
 
-    assert dotenv_values(env_file)["mn-db-user"] == "app"
+    assert dotenv_values(env_file)["app-db-user"] == "app"
     _assert_valid_key(env_file)
 
 
 @pytest.mark.parametrize(
-    "name", [KEY_NAME, "MN_DB_ENCRYPTION_KEY", "mn_db_encryption_key"]
+    "name", [KEY_NAME, "APP_DB_ENCRYPTION_KEY", "app_db_encryption_key"]
 )
 def test_never_overwrites_an_existing_key(env_file: Path, name: str) -> None:
     content = f"{name}={Fernet.generate_key().decode()}\n"

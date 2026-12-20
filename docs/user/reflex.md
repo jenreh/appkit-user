@@ -49,7 +49,7 @@ app:
   database:
     type: sqlite
     url: sqlite+aiosqlite:///demo.db
-    encryption_key: secret:mn-db-encryption-key
+    encryption_key: secret:app-db-encryption-key
   authentication:
     server_url: http://localhost
     server_port: 3000
@@ -146,8 +146,8 @@ your project folder. The password needs 12 characters with an upper case letter,
 a lower case letter, a digit and a special character.
 
 ```sh
-mn-admin-email=<your email address>
-mn-admin-password=<a first password>
+app-admin-email=<your email address>
+app-admin-password=<a first password>
 ```
 
 Then run the setup commands:
@@ -162,7 +162,7 @@ They create the encryption key in `.env`, the tables and the administrator. You
 can run them again, because they keep what exists.
 
 > [!WARNING]
-> Keep `.env` out of Git, and back up `mn-db-encryption-key`. Nobody can read the
+> Keep `.env` out of Git, and back up `app-db-encryption-key`. Nobody can read the
 > encrypted columns without it.
 
 ## 6. Start the app

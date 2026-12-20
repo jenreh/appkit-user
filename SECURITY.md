@@ -35,7 +35,7 @@ this repository, or contact the maintainers directly.
 - [ ] Check that each route of a FastAPI app has the right dependency.
 - [ ] List only your own frontends in `trusted_origins`, and no development addresses.
 - [ ] If you use JWTs, keep `access_token_minutes` short. An access token can't be revoked.
-- [ ] Back up `mn-db-encryption-key`. OAuth tokens can't be read without it.
+- [ ] Back up `app-db-encryption-key`. OAuth tokens can't be read without it.
 - [ ] Keep production secrets in a secret manager, not in files on the host.
 - [ ] Run the service as an unprivileged user.
 - [ ] Check that the rulesets in [BRANCHING.md](BRANCHING.md#github-rulesets) are active, with

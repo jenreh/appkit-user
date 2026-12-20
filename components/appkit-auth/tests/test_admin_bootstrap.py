@@ -29,7 +29,7 @@ def database(monkeypatch: pytest.MonkeyPatch, async_session: AsyncSession) -> No
 
 @pytest.fixture
 def secrets(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
-    values = {"mn-admin-email": EMAIL, "mn-admin-password": TEST_PASSWORD}
+    values = {"app-admin-email": EMAIL, "app-admin-password": TEST_PASSWORD}
 
     def get_secret(name: str) -> str:
         if name not in values:
@@ -76,7 +76,7 @@ async def test_a_deactivated_admin_does_not_count(
     assert await bootstrap_admin() is True
 
 
-@pytest.mark.parametrize("missing", ["mn-admin-email", "mn-admin-password"])
+@pytest.mark.parametrize("missing", ["app-admin-email", "app-admin-password"])
 async def test_warns_when_a_secret_is_missing(
     async_session: AsyncSession,
     secrets: dict[str, str],
@@ -94,7 +94,7 @@ async def test_warns_when_a_secret_is_missing(
 
 @pytest.mark.parametrize(
     ("name", "value"),
-    [("mn-admin-email", "admin"), ("mn-admin-password", "too-weak")],
+    [("app-admin-email", "admin"), ("app-admin-password", "too-weak")],
 )
 async def test_rejects_invalid_secrets_without_leaking_them(
     async_session: AsyncSession, secrets: dict[str, str], name: str, value: str
