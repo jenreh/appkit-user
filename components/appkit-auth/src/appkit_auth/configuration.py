@@ -2,7 +2,7 @@
 
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit, urlunsplit
 
 from pydantic import Field, SecretStr, ValidationInfo, field_validator
@@ -11,6 +11,7 @@ from pydantic_settings import BaseSettings
 from appkit_auth.origins import DEFAULT_PORTS, exact_origin, origin_of
 from appkit_auth.public_path import default_session_cookie_name, public_url
 from appkit_commons.configuration.base import BaseConfig
+from appkit_commons.configuration.secret_provider import SECRET, get_secret
 from appkit_commons.registry import service_registry
 
 
@@ -175,6 +176,22 @@ class JwtConfig(BaseConfig):
     access_token_minutes: int = Field(default=5, ge=1)
     refresh_token_days: int = Field(default=14, ge=1)
     leeway_seconds: int = Field(default=10, ge=0)
+
+    @field_validator("verification_keys", mode="before")
+    @classmethod
+    def _read_secrets(cls, keys: Any) -> Any:
+        """Look ``secret:`` values up. appkit-commons does so on the top level only.
+
+        Without this, the name of the secret would become the key.
+        """
+        if not isinstance(keys, dict):
+            return keys
+        return {
+            key_id: get_secret(key[len(SECRET) :])
+            if isinstance(key, str) and key.lower().startswith(SECRET)
+            else key
+            for key_id, key in keys.items()
+        }
 
     @field_validator("verification_keys")
     @classmethod

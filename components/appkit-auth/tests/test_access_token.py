@@ -227,6 +227,21 @@ class TestKeyRotation:
 
         assert codec.decode(old.encode(claims, datetime.now(UTC))) == claims
 
+    def test_old_key_comes_from_the_secret_store(
+        self, claims: AccessClaims, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Otherwise the name of the secret would be the key, which is no secret."""
+        monkeypatch.setenv("the-previous-jwt-signing-key", _SECRET)
+        codec = _codec(
+            signing_key=_OTHER_SECRET,
+            key_id="k2",
+            verification_keys={"k1": "secret:the-previous-jwt-signing-key"},
+        )
+
+        assert codec.decode(_codec().encode(claims, datetime.now(UTC))) == claims
+        with pytest.raises(InvalidAccessTokenError):
+            codec.decode(_token(key="secret:the-previous-jwt-signing-key"))
+
     def test_two_keys_with_one_id(self) -> None:
         with pytest.raises(ValidationError, match="k1"):
             _config(verification_keys={"k1": _OTHER_SECRET})
