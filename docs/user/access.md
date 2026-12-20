@@ -133,7 +133,8 @@ requires_role(mn.text("For editors"), role="editor")
 requires_authenticated(mn.text("Welcome back"), fallback=mn.text("Please sign in"))
 ```
 
-They only hide parts of the page and protect no data. Check the same right in the
+Everyone else sees the `fallback`, or nothing if you leave it out. The components
+only hide parts of the page and protect no data. Check the same right in the
 handler or in the REST route.
 
 > [!NOTE]
