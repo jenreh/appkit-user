@@ -242,6 +242,10 @@ class AuthConfiguration(BaseSettings):
     # Linked from the "new user pending approval" email sent to admins.
     user_admin_route: str = "/admin/users"
 
+    # Module of the app that registers the AccessPolicy, e.g. "my_app.roles".
+    # Only the command line reads it, because it does not load the app.
+    roles_module: str | None = None
+
     # Email provider configuration
     email_provider: AnyEmailProviderConfig | None = None
 

@@ -4,10 +4,12 @@ The commands run in a fresh interpreter inside an empty project folder, because
 that is how an app calls them: nothing is configured or registered yet.
 """
 
+import json
 import os
 import sqlite3
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -34,17 +36,26 @@ app:
 """
 
 
-def _run(project: Path, *args: str) -> subprocess.CompletedProcess[str]:
+def _environment(project: Path) -> dict[str, str]:
     env = {
         name: value
         for name, value in os.environ.items()
         if not name.lower().startswith(("app-", "app_", "APP_"))
         and name not in ("PROFILES", "SECRET_PROVIDER")
     }
+    return {
+        **env,
+        # Leave the keyring of the developer alone.
+        "PYTHON_KEYRING_BACKEND": "keyring.backends.fail.Keyring",
+        "XDG_STATE_HOME": str(project / "state"),
+    }
+
+
+def _run(project: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(  # noqa: S603
         [sys.executable, "-m", "appkit_auth.cli", *args],
         cwd=project,
-        env=env,
+        env=_environment(project),
         capture_output=True,
         text=True,
         timeout=60,
@@ -149,6 +160,100 @@ def test_init_db_reports_tables_it_cannot_upgrade(project: Path) -> None:
 
 def test_init_db_needs_the_configuration_folder(tmp_path: Path) -> None:
     result = _run(tmp_path, "init-db")
+
+    assert result.returncode == 1
+    assert "configuration/config.yaml" in result.stderr
+
+
+AUTHENTICATION = """\
+  authentication:
+    server_url: http://localhost
+    server_port: 3000
+    roles_module: demo_roles
+    public_routes: [/login]
+    oauth_providers:
+      - provider: github
+        client_id: demo
+        client_secret: secret:not-on-this-computer
+"""
+
+ROLES = """\
+from appkit_auth.access import AccessPolicy, RoleDefinition
+from appkit_commons.registry import service_registry
+
+service_registry().register(AccessPolicy([RoleDefinition(name="editor", label="E")]))
+"""
+
+
+def _login(project: Path, email: str, password: str) -> tuple[int, str]:
+    """Sign in on a terminal. Returns the exit code and all output."""
+    pty = pytest.importorskip("pty", reason="needs a POSIX terminal")
+    keyboard, terminal = pty.openpty()
+    process = subprocess.Popen(  # noqa: S603
+        [sys.executable, "-m", "appkit_auth.cli", "login", email],
+        cwd=project,
+        env=_environment(project),
+        stdin=terminal,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        # Otherwise getpass would ask on the terminal of the test run.
+        start_new_session=True,
+    )
+    stop = threading.Timer(30, process.kill)
+    stop.start()
+    try:
+        output = b""
+        # getpass forgets what is typed before it asks.
+        while not output.endswith(b"Password: ") and (byte := process.stdout.read(1)):
+            output += byte
+        os.write(keyboard, f"{password}\n".encode())
+        output += process.stdout.read()
+        return process.wait(), output.decode()
+    finally:
+        stop.cancel()
+        process.stdout.close()
+        os.close(keyboard)
+        os.close(terminal)
+
+
+def test_an_administrator_signs_in_and_manages_users(project: Path) -> None:
+    config = project / "configuration" / "config.yaml"
+    config.write_text(config.read_text() + AUTHENTICATION)
+    (project / "demo_roles.py").write_text(ROLES)
+    (project / ".env").write_text(
+        f"app-admin-email=root@example.com\napp-admin-password={TEST_PASSWORD}\n"
+    )
+    assert _run(project, "bootstrap-admin").returncode == 0
+
+    refused = _run(project, "users", "list")
+    assert refused.returncode == 1
+    assert refused.stdout == ""
+    assert "appkit-auth login" in refused.stderr
+
+    with sqlite3.connect(project / "app.db") as database:
+        database.execute("UPDATE auth_users SET needs_password_reset = 0")
+    code, output = _login(project, "root@example.com", TEST_PASSWORD)
+    assert code == 0, output
+    assert TEST_PASSWORD not in output
+
+    created = _run(project, "users", "create", "ada@example.com", "--role", "editor")
+    assert created.returncode == 0, created.stderr
+    assert json.loads(created.stdout)["roles"] == ["editor"]
+
+    assert _run(project, "logout").returncode == 0
+    assert _run(project, "users", "list").returncode == 1
+
+
+def test_users_need_the_authentication_settings(project: Path) -> None:
+    result = _run(project, "users", "list")
+
+    assert result.returncode == 1
+    assert "app.authentication" in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+def test_login_needs_the_configuration_folder(tmp_path: Path) -> None:
+    result = _run(tmp_path, "login", "root@example.com")
 
     assert result.returncode == 1
     assert "configuration/config.yaml" in result.stderr

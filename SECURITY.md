@@ -18,6 +18,9 @@ this repository, or contact the maintainers directly.
 - Failed password logins are limited per email address and per client address.
 - The packages have no default credentials. `bootstrap-admin` creates the
   first administrator from secrets, and the password has to be changed at first login.
+- The command line changes users only with the session of an administrator. It asks for the
+  password on a terminal and never takes one as an argument. The session is in the keyring
+  of the operating system, or in a file that only the owner can read if there is no keyring.
 - Secrets come from the secret provider (environment or `.env` by default). `betterleaks` scans every commit
   and pull request.
 - Dependencies are locked in `uv.lock` and audited by `task audit` and in CI. GitHub

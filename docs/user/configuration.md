@@ -89,6 +89,7 @@ app:
 | `welcome_route` | `/welcome` | Reflex. Page that waiting users see |
 | `user_admin_route` | `/admin/users` | Link in the email to the administrators |
 | `oauth_providers` | `[]` | See [OAuth login](oauth.md) |
+| `roles_module` | none | Module that registers your [roles](roles.md), e.g. `my_app.roles`. Only the [command line](cli.md#manage-roles) reads it |
 
 ## Passwords and emails
 

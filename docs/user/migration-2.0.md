@@ -147,6 +147,8 @@ The command `appkit-user` is gone. `appkit-auth` has the same commands and comes
 uv run appkit-auth init-db
 ```
 
+It can also [manage users and roles](cli.md#manage-users) now.
+
 ## 7. Only for a local checkout
 
 If your project uses a checkout of appkit-user as its source, name both packages. The

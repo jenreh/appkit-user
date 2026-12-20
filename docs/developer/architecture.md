@@ -2,7 +2,7 @@
 
 This repository has two packages, which are always released together with the same version.
 
-![appkit-user has the pages, components, states and guards. appkit-auth has the FastAPI routers, the services and the repositories. appkit-user and the routers call the services](../diagrams/modules.svg)
+![appkit-user has the pages, components, states and guards. appkit-auth has the FastAPI routers, the command line, the services and the repositories. appkit-user, the routers and the command line call the services](../diagrams/modules.svg)
 
 | Package | Content |
 | --- | --- |
@@ -60,6 +60,10 @@ revisions.
 | `authentication/components`, `templates`, `pages` | Forms, `authenticated_page`, OAuth callback pages |
 | `user_management` | User table, user profile and page functions |
 | `testing` | Test helper for apps with a path prefix |
+
+The command line is a third adapter next to FastAPI and Reflex, in `appkit_auth/cli`.
+`cli/admin.py` checks the session of an administrator before it calls a service. Only
+`login` and `logout` run without one.
 
 States hold the variables of a page, call a service and show its result. They contain no
 rules and no database access.

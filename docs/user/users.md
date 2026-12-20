@@ -4,7 +4,8 @@
 
 > [!NOTE]
 > This page is about Reflex apps and `appkit-user`. In a FastAPI app, `users_router` has
-> the [REST routes](fastapi.md#routers) for the same tasks.
+> the [REST routes](fastapi.md#routers) for the same tasks. The
+> [command line](cli.md#manage-users) works in both.
 
 ## Add the admin page
 

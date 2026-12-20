@@ -23,7 +23,7 @@
 - Routers for login, password reset, OAuth and the administration of users
 - Protection against requests from pages of other origins, and a limit for failed logins
 - Password reset emails through Resend or Azure Communication Services
-- The `appkit-auth` command, which creates the tables, the encryption key and the first administrator
+- The `appkit-auth` command, which creates the tables, the encryption key and the first administrator, and manages users and roles
 
 ![A browser sends a cookie, a script a bearer token and another client a JWT. The dependency checks it and runs your route, or answers 401 or 403](https://raw.githubusercontent.com/jenreh/appkit-user/main/docs/diagrams/fastapi.svg)
 

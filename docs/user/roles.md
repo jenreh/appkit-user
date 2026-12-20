@@ -65,7 +65,8 @@ write reports, you only change the declaration and no route.
 ## Give roles to users
 
 Only administrators can change the roles of a user, in the
-[user administration](users.md) or with `PATCH /users/{id}` of `users_router`.
+[user administration](users.md), with `PATCH /users/{id}` of `users_router` or with the
+[command line](cli.md#manage-roles).
 `GET /roles` lists the declared roles with their permissions.
 
 With an `AccessPolicy`, a user can only get roles that it declares, or the role `user`,

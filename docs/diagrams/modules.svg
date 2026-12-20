@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 472" width="760" height="472" role="img" aria-labelledby="title desc">
   <title id="title">The two packages and their layers</title>
-  <desc id="desc">appkit-user has pages and components, states and guards. Pages use the states, and the guards use the states too. appkit-auth has the FastAPI routers and the command line above the services. The services use repositories and adapters. The command line uses the repositories. States, guards and routers call the services.</desc>
+  <desc id="desc">appkit-user has pages and components, states and guards. Pages use the states, and the guards use the states too. appkit-auth has the FastAPI routers and the command line above the services. The services use repositories and adapters. The start of the app and the command line use the repositories. The command line calls the services to manage users and roles. States, guards, routers and the command line call the services.</desc>
   <style>
     .bg { fill: url(#paper); stroke: #e3e6ee; }
     .zone { fill: #ffffff; fill-opacity: .55; stroke: #d5d9e4; stroke-dasharray: 2 4; }
@@ -78,7 +78,7 @@
   <text x="40" y="198" class="zone-name">APPKIT-AUTH</text>
   <rect class="box" x="44" y="208" width="200" height="62" rx="9" filter="url(#lift)"/>
   <text x="144" y="233" class="title code" text-anchor="middle">startup, cli</text>
-  <text x="144" y="252" text-anchor="middle">tables, first administrator</text>
+  <text x="144" y="252" text-anchor="middle">tables, users, roles</text>
   <rect class="box" x="516" y="208" width="200" height="62" rx="9" filter="url(#lift)"/>
   <text x="616" y="233" class="title code" text-anchor="middle">fastapi</text>
   <text x="616" y="252" text-anchor="middle">routers, dependencies</text>
@@ -95,6 +95,7 @@
   <path class="line" d="M380 118 V282" marker-end="url(#tip)"/>
   <path class="line" d="M616 118 V152 H420 V282" marker-end="url(#tip)"/>
   <path class="line" d="M144 270 V368" marker-end="url(#tip)"/>
+  <path class="line" d="M184 270 V313 H280" marker-end="url(#tip)"/>
   <path class="line" d="M616 270 V313 H480" marker-end="url(#tip)"/>
   <path class="line" d="M340 344 V368" marker-end="url(#tip)"/>
   <path class="line" d="M430 344 V368" marker-end="url(#tip)"/>

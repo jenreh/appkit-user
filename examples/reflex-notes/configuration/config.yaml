@@ -14,3 +14,5 @@ app:
     # Writes emails to the log, so you need no mail service.
     email_provider:
       provider: mock
+    # Lets `appkit-auth roles list` find the roles.
+    roles_module: notes_app.roles
