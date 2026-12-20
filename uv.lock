@@ -9,6 +9,7 @@ resolution-markers = [
 
 [manifest]
 members = [
+    "appkit-auth",
     "appkit-user",
     "appkit-user-workspace",
 ]
@@ -68,6 +69,48 @@ wheels = [
 ]
 
 [[package]]
+name = "appkit-auth"
+version = "1.24.0"
+source = { editable = "components/appkit-auth" }
+dependencies = [
+    { name = "alembic" },
+    { name = "appkit-commons" },
+    { name = "cryptography" },
+    { name = "fastapi" },
+    { name = "greenlet" },
+    { name = "jinja2" },
+    { name = "python-dotenv" },
+    { name = "requests-oauthlib" },
+    { name = "urllib3" },
+]
+
+[package.optional-dependencies]
+azure = [
+    { name = "azure-communication-email" },
+]
+resend = [
+    { name = "httpx2" },
+    { name = "resend" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "alembic", specifier = ">=1.20.1" },
+    { name = "appkit-commons", specifier = ">=2.0.0" },
+    { name = "azure-communication-email", marker = "extra == 'azure'", specifier = ">=1.1.0" },
+    { name = "cryptography", specifier = ">=51.0.1" },
+    { name = "fastapi", specifier = ">=0.167.0" },
+    { name = "greenlet", specifier = ">=3.5.6" },
+    { name = "httpx2", marker = "extra == 'resend'", specifier = ">=2.18.1" },
+    { name = "jinja2", specifier = ">=3.1.6" },
+    { name = "python-dotenv", specifier = ">=1.2.4" },
+    { name = "requests-oauthlib", specifier = ">=2.0.0" },
+    { name = "resend", marker = "extra == 'resend'", specifier = ">=2.57.1" },
+    { name = "urllib3", specifier = ">=2.8.0" },
+]
+provides-extras = ["azure", "resend"]
+
+[[package]]
 name = "appkit-commons"
 version = "2.0.0"
 source = { registry = "https://pypi.org/simple" }
@@ -103,44 +146,30 @@ name = "appkit-user"
 version = "1.24.0"
 source = { editable = "components/appkit-user" }
 dependencies = [
-    { name = "alembic" },
+    { name = "appkit-auth" },
     { name = "appkit-commons" },
     { name = "appkit-mantine" },
-    { name = "cryptography" },
     { name = "fastapi" },
-    { name = "greenlet" },
-    { name = "jinja2" },
-    { name = "python-dotenv" },
     { name = "reflex" },
-    { name = "requests-oauthlib" },
-    { name = "urllib3" },
 ]
 
 [package.optional-dependencies]
 azure = [
-    { name = "azure-communication-email" },
+    { name = "appkit-auth", extra = ["azure"] },
 ]
 resend = [
-    { name = "httpx2" },
-    { name = "resend" },
+    { name = "appkit-auth", extra = ["resend"] },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "alembic", specifier = ">=1.20.1" },
+    { name = "appkit-auth", editable = "components/appkit-auth" },
+    { name = "appkit-auth", extras = ["azure"], marker = "extra == 'azure'", editable = "components/appkit-auth" },
+    { name = "appkit-auth", extras = ["resend"], marker = "extra == 'resend'", editable = "components/appkit-auth" },
     { name = "appkit-commons", specifier = ">=2.0.0" },
     { name = "appkit-mantine", specifier = ">=1.24.0" },
-    { name = "azure-communication-email", marker = "extra == 'azure'", specifier = ">=1.1.0" },
-    { name = "cryptography", specifier = ">=51.0.1" },
     { name = "fastapi", specifier = ">=0.167.0" },
-    { name = "greenlet", specifier = ">=3.5.6" },
-    { name = "httpx2", marker = "extra == 'resend'", specifier = ">=2.18.1" },
-    { name = "jinja2", specifier = ">=3.1.6" },
-    { name = "python-dotenv", specifier = ">=1.2.4" },
     { name = "reflex", specifier = ">=0.12.0" },
-    { name = "requests-oauthlib", specifier = ">=2.0.0" },
-    { name = "resend", marker = "extra == 'resend'", specifier = ">=2.57.1" },
-    { name = "urllib3", specifier = ">=2.8.0" },
 ]
 provides-extras = ["azure", "resend"]
 
@@ -152,6 +181,7 @@ source = { virtual = "." }
 [package.dev-dependencies]
 dev = [
     { name = "aiosqlite" },
+    { name = "appkit-auth", extra = ["azure", "resend"] },
     { name = "appkit-user", extra = ["azure", "resend"] },
     { name = "bump-my-version" },
     { name = "faker" },
@@ -171,6 +201,7 @@ dev = [
 [package.metadata.requires-dev]
 dev = [
     { name = "aiosqlite", specifier = "==0.22.1" },
+    { name = "appkit-auth", extras = ["azure", "resend"], editable = "components/appkit-auth" },
     { name = "appkit-user", extras = ["azure", "resend"], editable = "components/appkit-user" },
     { name = "bump-my-version", specifier = "==1.8.8" },
     { name = "faker", specifier = "==40.83.0" },

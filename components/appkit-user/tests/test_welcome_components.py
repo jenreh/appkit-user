@@ -7,7 +7,7 @@ import pytest
 import reflex as rx
 from reflex.config import get_config
 
-from appkit_user.authentication.backend.models import User
+from appkit_auth.users.domain import User
 from appkit_user.authentication.components import logout_button, welcome_pending
 from appkit_user.user_management.components.user import (
     approve_user_button,

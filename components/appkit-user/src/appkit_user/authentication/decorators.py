@@ -17,15 +17,12 @@ from typing import Any, Final
 import reflex as rx
 from reflex.event import EventSpec
 
-from appkit_user.authentication.session_validation import (
-    SessionStatus,
-    SessionValidator,
-    is_pending_approval,
-    safe_redirect_path,
-    welcome_route,
-)
+from appkit_auth.public_path import safe_redirect_path, strip_public_prefix
+from appkit_auth.sessions.domain import SessionStatus
+from appkit_auth.sessions.services import SessionValidator
+from appkit_auth.users.domain import is_pending_approval
+from appkit_user.authentication.route_access import welcome_route
 from appkit_user.authentication.states import LoginState, UserSession
-from appkit_user.public_path import strip_public_prefix
 
 logger = logging.getLogger(__name__)
 

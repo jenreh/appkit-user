@@ -3,7 +3,7 @@ from typing import Any
 import reflex as rx
 
 import appkit_mantine as mn
-from appkit_user.authentication.backend.models import User
+from appkit_auth.users.domain import User
 from appkit_user.user_management.states.user_states import UserState
 
 

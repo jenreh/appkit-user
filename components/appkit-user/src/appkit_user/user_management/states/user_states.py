@@ -4,11 +4,11 @@ from typing import Any
 
 import reflex as rx
 
+from appkit_auth.users.domain import User, UserCreate
+from appkit_auth.users.repositories import user_repo
 from appkit_commons.database.session import get_asyncdb_session
 from appkit_commons.roles import Role
 from appkit_user.authentication.access import admin_state
-from appkit_user.authentication.backend.database import user_repo
-from appkit_user.authentication.backend.models import User, UserCreate
 from appkit_user.authentication.decorators import requires_admin
 
 logger = logging.getLogger(__name__)

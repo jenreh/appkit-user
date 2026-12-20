@@ -11,9 +11,7 @@ from appkit_user.authentication.password_reset_states import (
     PasswordResetConfirmState,
     PasswordResetRequestState,
 )
-from appkit_user.user_management.states.profile_states import (
-    MIN_PASSWORD_LENGTH,
-)
+from appkit_user.user_management.states.profile_states import MIN_PASSWORD_LENGTH
 
 logger = logging.getLogger(__name__)
 

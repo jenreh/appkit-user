@@ -12,10 +12,7 @@ from appkit_user.authentication.components.password import (
     password_reset_confirm_form,
     password_reset_request_form,
 )
-from appkit_user.authentication.components.welcome import (
-    logout_button,
-    welcome_pending,
-)
+from appkit_user.authentication.components.welcome import logout_button, welcome_pending
 
 __all__ = [
     "default_fallback",

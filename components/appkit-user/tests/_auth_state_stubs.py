@@ -14,14 +14,14 @@ from types import SimpleNamespace
 from typing import Any, Final
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from appkit_user.authentication.backend.models import User
+from appkit_auth.users.domain import User
 from appkit_user.authentication.states import LoginState, UserSession
 
 _PATCH = "appkit_user.authentication.states"
 # check_auth no longer queries through ``states``: it delegates to the shared
-# SessionValidator, which opens its own DB session in ``session_validation``.
+# SessionValidator of appkit-auth, which opens its own DB session.
 # Patching only ``_PATCH`` would leave the validator talking to a real database.
-_VPATCH = "appkit_user.authentication.session_validation"
+_VPATCH = "appkit_auth.sessions.services"
 
 # Access computed-var descriptors via __dict__.
 _US_CV = UserSession.__dict__

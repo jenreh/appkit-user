@@ -10,22 +10,16 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-from fastapi import FastAPI, HTTPException
 from reflex.config import get_config
-from starlette.requests import Request
-from starlette.testclient import TestClient
 from starlette.types import Receive, Scope, Send
 
+from appkit_auth.sessions.domain import SessionStatus, SessionValidationResult
+from appkit_auth.users.domain import User
 from appkit_user.authentication import http_guard
-from appkit_user.authentication.backend.models import User
-from appkit_user.authentication.session_validation import (
-    SessionStatus,
-    SessionValidationResult,
-)
 from appkit_user.configuration import AuthenticationConfiguration
 from appkit_user.testing import set_public_path_prefix
 
-_VALIDATION = "appkit_user.authentication.session_validation"
+_VALIDATION = "appkit_user.authentication.route_access"
 
 _COOKIE = "reflex_session"
 _PAGE_PATH = "/profile"
@@ -143,11 +137,11 @@ def _valid_result(
 
 @pytest.fixture(autouse=True)
 def auth_config() -> Iterator[AuthenticationConfiguration]:
-    """Pin the configuration the guard resolves through ``_auth_config``."""
+    """Pin the configuration the guard resolves through ``get_user_config``."""
     config = AuthenticationConfiguration(
         server_url="http://localhost", server_port=3031
     )
-    with patch(f"{_VALIDATION}._auth_config", return_value=config):
+    with patch(f"{_VALIDATION}.get_user_config", return_value=config):
         yield config
 
 
@@ -440,107 +434,6 @@ def test_add_session_guard_wraps_the_app(inner: _StubApp) -> None:
 
 
 # ---------------------------------------------------------------------------
-# require_session
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.asyncio
-async def test_require_session_returns_the_user(validator: _StubValidator) -> None:
-    validator.result = _valid_result(user_id=7)
-    request = Request(_http_scope("/api/me", cookie=f"{_COOKIE}=tok"))
-
-    user = await http_guard.require_session(request)
-
-    assert user.user_id == 7
-    assert user.email == "ada@example.com"
-    assert validator.calls == ["tok"]
-
-
-@pytest.mark.asyncio
-async def test_require_session_decodes_percent_encoded_cookie(
-    validator: _StubValidator,
-) -> None:
-    validator.result = _valid_result()
-    request = Request(_http_scope("/api/me", cookie=f"{_COOKIE}={_ENCODED_TOKEN}"))
-
-    await http_guard.require_session(request)
-
-    assert validator.calls == [_RAW_TOKEN]
-
-
-@pytest.mark.asyncio
-async def test_require_session_without_cookie_raises_401(
-    validator: _StubValidator,
-) -> None:
-    request = Request(_http_scope("/api/me"))
-
-    with pytest.raises(HTTPException) as exc_info:
-        await http_guard.require_session(request)
-
-    assert exc_info.value.status_code == 401
-    assert exc_info.value.detail == "Missing or invalid session."
-    # Cookie auth, so no browser-triggering challenge header.
-    assert exc_info.value.headers is None
-    assert validator.calls == [""]
-
-
-@pytest.mark.parametrize(
-    "status", [SessionStatus.EXPIRED, SessionStatus.ERROR, SessionStatus.ABSENT]
-)
-@pytest.mark.asyncio
-async def test_require_session_with_unusable_session_raises_401(
-    status: SessionStatus, validator: _StubValidator
-) -> None:
-    validator.result = SessionValidationResult(status)
-    request = Request(_http_scope("/api/me", cookie=f"{_COOKIE}=stale"))
-
-    with pytest.raises(HTTPException) as exc_info:
-        await http_guard.require_session(request)
-
-    assert exc_info.value.status_code == 401
-
-
-@pytest.mark.asyncio
-async def test_require_session_rejects_valid_status_without_user(
-    validator: _StubValidator,
-) -> None:
-    """A VALID result carrying no user must still be refused, not returned."""
-    validator.result = SessionValidationResult(SessionStatus.VALID, user=None)
-    request = Request(_http_scope("/api/me", cookie=f"{_COOKIE}=tok"))
-
-    with pytest.raises(HTTPException) as exc_info:
-        await http_guard.require_session(request)
-
-    assert exc_info.value.status_code == 401
-
-
-def test_required_session_resolves_through_fastapi(
-    validator: _StubValidator,
-) -> None:
-    """``RequiredSession`` must really wire the dependency into the route."""
-    api = FastAPI()
-
-    @api.get("/me")
-    async def me(current: http_guard.RequiredSession) -> dict[str, Any]:
-        return {"user_id": current.user_id, "name": current.name}
-
-    client = TestClient(api)
-    client.cookies.set(_COOKIE, "tok")
-
-    validator.result = _valid_result(user_id=7)
-    ok = client.get("/me")
-    assert ok.status_code == 200
-    assert ok.json() == {"user_id": 7, "name": "Ada"}
-
-    validator.result = SessionValidationResult(SessionStatus.ABSENT)
-    client.cookies.clear()
-    denied = client.get("/me")
-    assert denied.status_code == 401
-    assert denied.json()["detail"] == "Missing or invalid session."
-    assert "www-authenticate" not in {k.lower() for k in denied.headers}
-
-
-# ---------------------------------------------------------------------------
 # Users awaiting admin approval
 # ---------------------------------------------------------------------------
 
@@ -587,16 +480,3 @@ async def test_pending_user_welcome_redirect_carries_public_prefix(
     sent = await _drive(guard, _http_scope("/knai/profile", cookie=f"{_COOKIE}=tok"))
 
     assert _headers(sent)["location"] == "/knai/welcome"
-
-
-@pytest.mark.asyncio
-async def test_require_session_pending_user_raises_403(
-    validator: _StubValidator,
-) -> None:
-    validator.result = _valid_result(is_verified=False)
-    request = Request(_http_scope("/api/me", cookie=f"{_COOKIE}=tok"))
-
-    with pytest.raises(HTTPException) as exc_info:
-        await http_guard.require_session(request)
-
-    assert exc_info.value.status_code == 403

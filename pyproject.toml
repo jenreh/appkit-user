@@ -8,6 +8,7 @@ dependencies = []
 
 [dependency-groups]
 dev = [
+    "appkit-auth[azure,resend]",
     "appkit-user[azure,resend]",
     "aiosqlite==0.22.1",
     "bump-my-version==1.8.8",
@@ -30,6 +31,7 @@ package = false
 members = ["components/*"]
 
 [tool.uv.sources]
+appkit-auth = { workspace = true }
 appkit-user = { workspace = true }
 
 [tool.bumpversion]
@@ -48,6 +50,17 @@ regex = true
 filename = "pyproject.toml"
 search = 'current_version = "{current_version}"'
 replace = 'current_version = "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "components/appkit-auth/pyproject.toml"
+search = '^version = "{current_version}"$'
+replace = 'version = "{new_version}"'
+regex = true
+
+[[tool.bumpversion.files]]
+filename = "components/appkit-user/pyproject.toml"
+search = '"appkit-auth=={current_version}"'
+replace = '"appkit-auth=={new_version}"'
 
 [[tool.bumpversion.files]]
 filename = "components/appkit-user/pyproject.toml"
@@ -274,13 +287,14 @@ pydantic-discarded-extra-argument = "ignore"
 [tool.coverage.run]
 data_file = ".cache/coverage/.coverage"
 branch = true
-source = ["appkit_user"]
+source = ["appkit_auth", "appkit_user"]
 omit = [
     # Reflex UI rendering and route registration, not unit-testable.
     "*/components/*.py",
     "*/pages.py",
     "*/templates.py",
     # Test helpers for consumers, exercised by their test suites.
+    "*/appkit_auth/testing.py",
     "*/appkit_user/testing.py",
 ]
 

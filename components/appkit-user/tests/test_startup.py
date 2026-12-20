@@ -9,9 +9,10 @@ import reflex as rx
 from reflex_base.registry import RegistrationContext
 from starlette.applications import Starlette
 
+from appkit_auth import startup
+from appkit_auth.database.schema import UserSchemaError
 from appkit_commons.registry import service_registry
-from appkit_user.authentication import install_session_filter, startup
-from appkit_user.authentication.backend.database import UserSchemaError
+from appkit_user.authentication import install_session_filter
 from appkit_user.configuration import AuthenticationConfiguration
 
 

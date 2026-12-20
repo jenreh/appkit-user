@@ -1,10 +1,10 @@
-"""Session guards for the HTTP transports: page loads and REST routes.
+"""Session guard for page loads.
 
 ``SessionGuardMiddleware`` is a plain ASGI middleware that redirects anonymous
-page loads to the login route before the app shell is served.
-``require_session`` is the FastAPI dependency for REST routes.
+page loads to the login route before the app shell is served. REST routes use
+the ``RequiredSession`` dependency of ``appkit_auth.fastapi``.
 
-Two caveats about the ASGI middleware:
+Two caveats:
 
 * PROD-ONLY. In development Vite serves the pages on port 8080 and this
   middleware never sees them; only the single-port production deployment
@@ -14,37 +14,29 @@ Two caveats about the ASGI middleware:
 * FRONT DOOR ONLY. ``StaticFiles(html=True)`` serves the same ``index.html``
   for every route, so this middleware cannot make per-route decisions about
   the response body. All it can do is redirect before the shell goes out.
-
-``appkit_mcp_user.authentication.service.authenticate_user`` performs the same
-check synchronously for the MCP mounts and goes live as soon as the session
-cookie exists. It is not imported here: appkit-user must not depend on
-appkit-mcp-user (wrong direction). ``SessionValidator`` is the shared
-implementation on this side.
 """
 
 import logging
 from pathlib import PurePosixPath
-from typing import Annotated, Final
-from urllib.parse import unquote
+from typing import Final
 
-from fastapi import Depends, HTTPException, status
 from reflex.config import get_config
+from starlette import status
 from starlette.requests import Request
 from starlette.responses import RedirectResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from appkit_user.authentication.backend.models import User
-from appkit_user.authentication.session_validation import (
+from appkit_auth.fastapi import session_cookie_token
+from appkit_auth.public_path import public_path, strip_public_prefix
+from appkit_auth.sessions import SessionValidator
+from appkit_auth.users import is_pending_approval
+from appkit_user.authentication.route_access import (
     LOGIN_ROUTE,
-    SessionValidator,
-    is_pending_approval,
     is_public_route,
     is_route_allowed_for_pending,
     is_session_filter_enabled,
-    session_cookie_name,
     welcome_route,
 )
-from appkit_user.public_path import public_path, strip_public_prefix
 
 logger = logging.getLogger(__name__)
 
@@ -147,7 +139,7 @@ class SessionGuardMiddleware:
             return
 
         path = _app_relative_path(scope.get("path", "/"))
-        result = await _VALIDATOR.validate(_session_id(Request(scope)))
+        result = await _VALIDATOR.validate(session_cookie_token(Request(scope)))
         if result.is_valid:
             if is_pending_approval(result.user) and not is_route_allowed_for_pending(
                 path
@@ -171,55 +163,6 @@ def _redirect(route: str) -> RedirectResponse:
     )
 
 
-def _session_id(request: Request) -> str:
-    """The session token from the cookie, percent-decoded.
-
-    The frontend cookie library percent-encodes the value (tokens contain
-    ``;``, ``%`` and the like) and Starlette does not decode cookies.
-    """
-    return unquote(request.cookies.get(session_cookie_name(), ""))
-
-
 def add_session_guard(asgi_app: ASGIApp) -> ASGIApp:
     """Wrap an ASGI app with the page-load session guard."""
     return SessionGuardMiddleware(asgi_app)
-
-
-async def require_session(request: Request) -> User:
-    """Resolve the session cookie of a REST request to its user.
-
-    Args:
-        request: The incoming request carrying the session cookie.
-
-    Returns:
-        The authenticated user.
-
-    Raises:
-        HTTPException: 401 when the session is missing, expired or
-            unverifiable. Cookie auth, so no ``WWW-Authenticate`` challenge.
-            403 when the user still awaits admin approval.
-    """
-    result = await _VALIDATOR.validate(_session_id(request))
-    if result.is_valid and result.user is not None:
-        if is_pending_approval(result.user):
-            logger.warning(
-                "REST request of pending user_id=%s denied: path=%s",
-                result.user.user_id,
-                request.url.path,
-            )
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Access not granted.",
-            )
-        return result.user
-
-    logger.warning(
-        "REST request denied: path=%s status=%s", request.url.path, result.status
-    )
-    raise HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Missing or invalid session.",
-    )
-
-
-type RequiredSession = Annotated[User, Depends(require_session)]

@@ -1,5 +1,4 @@
 import asyncio
-import functools
 import logging
 import secrets
 from collections.abc import AsyncGenerator, Callable, Iterator
@@ -11,55 +10,39 @@ from reflex.event import EventSpec
 from reflex.state import BaseState
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from appkit_commons.database.session import get_asyncdb_session
-from appkit_commons.registry import service_registry
-from appkit_user.authentication.access import public_event
-from appkit_user.authentication.backend.database import (
+from appkit_auth.database.entities import (
     OAuthStateEntity,
-    OAuthUserResult,
     UserEntity,
     UserSessionEntity,
-    oauth_state_repo,
-    password_reset_token_repo,
-    session_repo,
-    user_repo,
 )
-from appkit_user.authentication.backend.models import User
-from appkit_user.authentication.backend.services import (
-    OAuthService,
-    schedule_pending_user_notification,
-)
-from appkit_user.authentication.backend.types import PasswordResetType
-from appkit_user.authentication.login_throttle import get_login_throttle
-from appkit_user.authentication.session_validation import (
-    LOGIN_ROUTE,
-    SessionStatus,
-    SessionValidationResult,
-    SessionValidator,
-    is_pending_approval,
-    safe_redirect_path,
-    welcome_route,
-)
-from appkit_user.configuration import AuthenticationConfiguration
-from appkit_user.public_path import strip_public_prefix
+from appkit_auth.login.throttle import get_login_throttle
+from appkit_auth.oauth.provider import OAuthService
+from appkit_auth.oauth.repositories import oauth_state_repo
+from appkit_auth.passwords.domain import PasswordResetType
+from appkit_auth.passwords.repositories import password_reset_token_repo
+from appkit_auth.public_path import safe_redirect_path, strip_public_prefix
+from appkit_auth.sessions.domain import SessionStatus, SessionValidationResult
+from appkit_auth.sessions.repositories import session_repo
+from appkit_auth.sessions.services import SessionValidator
+from appkit_auth.users.approval import schedule_pending_user_notification
+from appkit_auth.users.domain import User, is_pending_approval
+from appkit_auth.users.repositories import OAuthUserResult, user_repo
+from appkit_commons.database.session import get_asyncdb_session
+from appkit_user.authentication.access import public_event
+from appkit_user.authentication.route_access import LOGIN_ROUTE, welcome_route
+from appkit_user.configuration import get_user_config
 
 logger = logging.getLogger(__name__)
 
 
-@functools.lru_cache(maxsize=1)
-def _auth_config() -> AuthenticationConfiguration:
-    """Resolve the authentication configuration lazily and cache it."""
-    return service_registry().get(AuthenticationConfiguration)
-
-
 def _session_timeout() -> timedelta:
     """Session lifetime, resolved lazily from configuration."""
-    return timedelta(minutes=_auth_config().session_timeout)
+    return timedelta(minutes=get_user_config().session_timeout)
 
 
 def _session_monitor_interval() -> timedelta:
     """How long a validated session may be trusted without re-reading the DB."""
-    return timedelta(seconds=_auth_config().session_monitor_interval_seconds)
+    return timedelta(seconds=get_user_config().session_monitor_interval_seconds)
 
 
 PASSWORD_RESET_CONFIRM_ROUTE = "/password-reset/confirm"  # noqa: S105
@@ -80,7 +63,7 @@ async def _forced_reset_url(db: AsyncSession, user_entity: UserEntity) -> str:
     Used when the password is right but must be replaced before a session is
     created (``needs_password_reset``).
     """
-    expiry = _auth_config().password_reset.token_expiry_minutes
+    expiry = get_user_config().password_reset.token_expiry_minutes
     _, raw_token = await password_reset_token_repo.create_token(
         db,
         user_id=user_entity.id,
@@ -107,15 +90,15 @@ def app_storage_key(name: str) -> str:
     return storage_key(name, _STORAGE_KEY_PREFIX)
 
 
-_STORAGE_KEY_PREFIX: Final = _auth_config().effective_storage_key_prefix
+_STORAGE_KEY_PREFIX: Final = get_user_config().effective_storage_key_prefix
 _SESSION_VALIDATOR: Final = SessionValidator()
 
 AUTH_TOKEN_REFRESH_DELTA: Final = timedelta(
-    minutes=_auth_config().auth_token_refresh_delta
+    minutes=get_user_config().auth_token_refresh_delta
 )
 
-SESSION_COOKIE_NAME: Final = _auth_config().effective_session_cookie_name
-SESSION_COOKIE_SECURE: Final = _auth_config().session_cookie_secure
+SESSION_COOKIE_NAME: Final = get_user_config().effective_session_cookie_name
+SESSION_COOKIE_SECURE: Final = get_user_config().session_cookie_secure
 
 AUTH_TOKEN_LOCAL_STORAGE_KEY: Final = app_storage_key("_auth_token")
 OAUTH_STATE_LOCAL_STORAGE_KEY: Final = app_storage_key("_oauth_state")
@@ -709,7 +692,7 @@ class LoginState(UserSession):
             user_info,
             provider,
             token,
-            require_approval=_auth_config().require_admin_approval,
+            require_approval=get_user_config().require_admin_approval,
         )
 
     @rx.event

@@ -9,14 +9,14 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from appkit_commons.testing import TEST_PASSWORD
-from appkit_user.authentication.backend.services import (
+from appkit_auth.passwords.services import (
+    EMAIL_REGEX,
     ConfirmResetOutcome,
     ConfirmResetResult,
     RequestResetOutcome,
 )
+from appkit_commons.testing import TEST_PASSWORD
 from appkit_user.authentication.password_reset_states import (
-    EMAIL_REGEX,
     MIN_PASSWORD_LENGTH,
     PASSWORD_REGEX,
     PasswordResetConfirmState,

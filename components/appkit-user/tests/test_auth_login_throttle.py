@@ -7,16 +7,16 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from _auth_state_stubs import _PATCH, _StubLoginState, _unwrap, _user_entity
-from _throttle_store import SessionThrottleStore
 
+from appkit_auth.configuration import LoginRateLimitConfig
+from appkit_auth.login.throttle import LoginThrottle
+from appkit_auth.testing import SessionThrottleStore
 from appkit_commons.testing import TEST_PASSWORD
-from appkit_user.authentication.login_throttle import LoginThrottle
 from appkit_user.authentication.states import (
     FORCED_RESET_MESSAGE,
     PASSWORD_RESET_CONFIRM_ROUTE,
     LoginState,
 )
-from appkit_user.configuration import LoginRateLimitConfig
 
 _login = _unwrap(LoginState, "login_with_password")
 _FORM = {"username": "Alice@Example.com", "password": TEST_PASSWORD}
@@ -29,7 +29,7 @@ def _db(status: str, entity: MagicMock | None = None) -> Iterator[MagicMock]:
         patch(f"{_PATCH}.session_repo") as mock_s_repo,
         patch(f"{_PATCH}.user_repo") as mock_u_repo,
         patch(f"{_PATCH}.password_reset_token_repo") as mock_t_repo,
-        patch(f"{_PATCH}._auth_config") as mock_config,
+        patch(f"{_PATCH}.get_user_config") as mock_config,
     ):
         db = AsyncMock()
         mock_session.return_value.__aenter__ = AsyncMock(return_value=db)

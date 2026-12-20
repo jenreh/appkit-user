@@ -1,3 +1,3 @@
-"""Fixtures of appkit-commons (database, registry) for all packages."""
+"""Plugins for the tests of all packages."""
 
-pytest_plugins = ["appkit_commons.testing"]
+pytest_plugins = ["appkit_commons.testing", "appkit_auth.testing"]

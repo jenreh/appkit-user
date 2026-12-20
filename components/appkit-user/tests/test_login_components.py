@@ -5,8 +5,8 @@ import re
 import pytest
 from reflex.config import get_config
 
+from appkit_auth.configuration import OAuthProvider
 from appkit_user.authentication.components.login import login_form, oauth_login_splash
-from appkit_user.configuration import OAuthProvider
 from appkit_user.user_management.pages import (
     create_login_page,
     create_password_reset_confirm_page,

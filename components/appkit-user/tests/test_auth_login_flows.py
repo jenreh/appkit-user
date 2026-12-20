@@ -20,12 +20,9 @@ from _auth_state_stubs import (
 )
 from reflex.utils.format import format_event
 
+from appkit_auth.sessions.domain import SessionStatus, SessionValidationResult
+from appkit_auth.users.repositories import OAuthUserResult
 from appkit_commons.testing import TEST_PASSWORD
-from appkit_user.authentication.backend.database import OAuthUserResult
-from appkit_user.authentication.session_validation import (
-    SessionStatus,
-    SessionValidationResult,
-)
 from appkit_user.authentication.states import (
     _OAUTH_ERROR_FALLBACK,
     _OAUTH_ERROR_MESSAGES,

@@ -20,32 +20,27 @@ from reflex.state import (
     UpdateVarsInternalState,
 )
 
+from appkit_auth.sessions.domain import SessionStatus, SessionValidationResult
+from appkit_auth.sessions.services import SessionValidator
+from appkit_auth.startup import user_database_lifespan
+from appkit_auth.users.domain import User
 from appkit_mantine.states import LoadingState
-from appkit_user.authentication.backend.models import User
-from appkit_user.authentication.password_reset_states import (
-    PasswordResetRequestState,
-)
+from appkit_user.authentication.password_reset_states import PasswordResetRequestState
 from appkit_user.authentication.session_filter import (
     SessionFilter,
     install_session_filter,
 )
-from appkit_user.authentication.session_validation import (
-    SessionStatus,
-    SessionValidationResult,
-    SessionValidator,
-    _auth_config,
-)
-from appkit_user.authentication.startup import user_database_lifespan
 from appkit_user.authentication.states import (
     LoginState,
     UserSession,
     _session_monitor_interval,
 )
+from appkit_user.configuration import get_user_config
 from appkit_user.testing import set_public_path_prefix
 from appkit_user.user_management.states.profile_states import ProfileState
 from appkit_user.user_management.states.user_states import UserState
 
-_VALIDATION_PATCH = "appkit_user.authentication.session_validation"
+_VALIDATION_PATCH = "appkit_auth.sessions.services"
 
 # Derived from the classes exactly the way the implementation derives them.
 # Hardcoding the strings would not catch a Reflex rename — which is precisely
@@ -195,7 +190,7 @@ def _assert_denied(
 @pytest.fixture
 def state_gating_off() -> Iterator[None]:
     """Fall back to the route check of older releases."""
-    config = _auth_config()
+    config = get_user_config()
     config.session_filter_state = False
     try:
         yield
@@ -220,7 +215,7 @@ _ADMIN = User(user_id=1, is_admin=True, is_verified=True)
 @pytest.fixture
 def filter_disabled() -> Iterator[None]:
     """Flip the real kill switch on the registered configuration."""
-    config = _auth_config()
+    config = get_user_config()
     config.session_filter_enabled = False
     try:
         yield
@@ -755,7 +750,7 @@ class TestStateGating:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setattr(
-            _auth_config(),
+            get_user_config(),
             "public_states",
             ["appkit_user.user_management.states.profile_states.*"],
         )

@@ -1,4 +1,4 @@
-"""Public API of the appkit-user authentication package.
+"""Public API of the session guard for Reflex apps.
 
 A consuming app wires the whole session guard with a single import::
 
@@ -9,10 +9,10 @@ A consuming app wires the whole session guard with a single import::
 
 Symbols are resolved lazily (:pep:`562`) on first attribute access. The
 submodules of this package are imported directly from several hundred call
-sites; eager re-exports would drag the Reflex middleware stack, FastAPI and the
-full state tree into every one of them and force configuration resolution at
-import time. ``from appkit_user.authentication import X`` still works exactly
-as if the imports were eager.
+sites; eager re-exports would drag the Reflex middleware stack and the full
+state tree into every one of them and force configuration resolution at import
+time. ``from appkit_user.authentication import X`` still works exactly as if
+the imports were eager.
 """
 
 import importlib
@@ -20,55 +20,37 @@ from typing import TYPE_CHECKING, Any, Final
 
 if TYPE_CHECKING:
     from appkit_user.authentication.http_guard import (
-        RequiredSession,
         SessionGuardMiddleware,
         add_session_guard,
-        require_session,
     )
+    from appkit_user.authentication.route_access import LOGIN_ROUTE, is_public_route
     from appkit_user.authentication.session_filter import (
         SessionFilter,
         install_session_filter,
-    )
-    from appkit_user.authentication.session_validation import (
-        LOGIN_ROUTE,
-        SessionStatus,
-        SessionValidationResult,
-        SessionValidator,
-        is_public_route,
     )
     from appkit_user.authentication.states import LoginState, UserSession
 
 # Exported name -> submodule that defines it.
 _EXPORTS: Final[dict[str, str]] = {
-    "LOGIN_ROUTE": "session_validation",
+    "LOGIN_ROUTE": "route_access",
     "LoginState": "states",
-    "RequiredSession": "http_guard",
     "SessionFilter": "session_filter",
     "SessionGuardMiddleware": "http_guard",
-    "SessionStatus": "session_validation",
-    "SessionValidationResult": "session_validation",
-    "SessionValidator": "session_validation",
     "UserSession": "states",
     "add_session_guard": "http_guard",
     "install_session_filter": "session_filter",
-    "is_public_route": "session_validation",
-    "require_session": "http_guard",
+    "is_public_route": "route_access",
 }
 
 __all__ = [
     "LOGIN_ROUTE",
     "LoginState",
-    "RequiredSession",
     "SessionFilter",
     "SessionGuardMiddleware",
-    "SessionStatus",
-    "SessionValidationResult",
-    "SessionValidator",
     "UserSession",
     "add_session_guard",
     "install_session_filter",
     "is_public_route",
-    "require_session",
 ]
 
 

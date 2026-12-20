@@ -1,14 +1,14 @@
 import reflex as rx
 
-from appkit_user.authentication.backend.services.password_reset_service import (
-    ChangePasswordOutcome,
-    get_password_reset_service,
-)
-from appkit_user.authentication.password_policy import (
+from appkit_auth.passwords.policy import (
     MIN_PASSWORD_LENGTH,
     PASSWORD_MISMATCH_MESSAGE,
     PASSWORD_REGEX,
     calculate_password_strength,
+)
+from appkit_auth.passwords.services import (
+    ChangePasswordOutcome,
+    get_password_reset_service,
 )
 from appkit_user.authentication.states import UserSession
 

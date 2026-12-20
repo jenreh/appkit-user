@@ -10,31 +10,24 @@ from collections.abc import AsyncGenerator
 
 import reflex as rx
 
-from appkit_commons.database.session import get_asyncdb_session
-from appkit_user.authentication.access import public_state
-from appkit_user.authentication.backend.database import (
-    password_reset_token_repo,
-    user_repo,
-)
-from appkit_user.authentication.backend.database.user_repository import (
-    get_name_from_email,
-)
-from appkit_user.authentication.backend.services import (
-    ConfirmResetOutcome,
-    RequestResetOutcome,
-    get_password_reset_service,
-)
-
-# Re-exported for backwards compatibility with existing imports/tests.
-from appkit_user.authentication.backend.services.password_reset_service import (  # noqa: E501
-    EMAIL_REGEX,
-)
-from appkit_user.authentication.password_policy import (
+from appkit_auth.passwords.policy import (
     MIN_PASSWORD_LENGTH,
     PASSWORD_MISMATCH_MESSAGE,
     PASSWORD_REGEX,
     calculate_password_strength,
 )
+from appkit_auth.passwords.repositories import password_reset_token_repo
+
+# Re-exported for backwards compatibility with existing imports/tests.
+from appkit_auth.passwords.services import (
+    EMAIL_REGEX,
+    ConfirmResetOutcome,
+    RequestResetOutcome,
+    get_password_reset_service,
+)
+from appkit_auth.users.repositories import get_name_from_email, user_repo
+from appkit_commons.database.session import get_asyncdb_session
+from appkit_user.authentication.access import public_state
 
 logger = logging.getLogger(__name__)
 

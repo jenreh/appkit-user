@@ -68,28 +68,27 @@ from reflex_base.constants import CompileVars
 from reflex_base.event import Event
 from reflex_base.registry import RegisteredEventHandler, RegistrationContext
 
+from appkit_auth.public_path import safe_redirect_path, strip_public_prefix
+from appkit_auth.sessions.domain import SessionStatus
+from appkit_auth.sessions.services import SessionValidator
+from appkit_auth.startup import user_database_lifespan
+from appkit_auth.users.domain import is_pending_approval
 from appkit_user.authentication.access import is_admin_state, is_public_handler
-from appkit_user.authentication.session_validation import (
+from appkit_user.authentication.route_access import (
     LOGIN_ROUTE,
-    SessionStatus,
-    SessionValidator,
-    is_pending_approval,
     is_public_route,
     is_route_allowed_for_pending,
     is_session_filter_enabled,
     is_state_gating_enabled,
     public_state_patterns,
-    safe_redirect_path,
     welcome_route,
 )
-from appkit_user.authentication.startup import user_database_lifespan
 from appkit_user.authentication.states import (
     AUTH_TOKEN_LOCAL_STORAGE_KEY,
     SESSION_COOKIE_NAME,
     LoginState,
     UserSession,
 )
-from appkit_user.public_path import strip_public_prefix
 
 if TYPE_CHECKING:
     from reflex.app import App

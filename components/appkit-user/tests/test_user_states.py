@@ -12,14 +12,11 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from appkit_auth.sessions.domain import SessionStatus, SessionValidationResult
+from appkit_auth.users.domain import User
+from appkit_auth.users.repositories import user_repo
 from appkit_commons.roles import Role
 from appkit_commons.testing import TEST_PASSWORD
-from appkit_user.authentication.backend.database import user_repo
-from appkit_user.authentication.backend.models import User
-from appkit_user.authentication.session_validation import (
-    SessionStatus,
-    SessionValidationResult,
-)
 from appkit_user.user_management.states.user_states import UserState
 
 _PATCH = "appkit_user.user_management.states.user_states"

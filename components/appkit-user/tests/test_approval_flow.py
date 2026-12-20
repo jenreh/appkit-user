@@ -2,11 +2,10 @@
 """Tests for the admin approval gate of new OAuth users.
 
 Covers the post-login redirect to the welcome page, the welcome page guard,
-the handler decorators, the shared pending helpers, the admin notification
-and the configuration defaults.
+the handler decorators, the shared pending helpers and the configuration
+defaults.
 """
 
-import asyncio
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -18,20 +17,14 @@ import reflex as rx
 from _auth_state_stubs import _PATCH, _StubLoginState, _user, _user_entity
 from reflex_base.event import EventSpec
 
+from appkit_auth.sessions.domain import SessionStatus, SessionValidationResult
+from appkit_auth.users.domain import User, is_pending_approval
+from appkit_auth.users.repositories import OAuthUserResult
 from appkit_user.authentication import decorators
-from appkit_user.authentication.backend.database import OAuthUserResult
-from appkit_user.authentication.backend.models import User
-from appkit_user.authentication.backend.services import approval_notification
-from appkit_user.authentication.session_validation import (
-    SessionStatus,
-    SessionValidationResult,
-    is_pending_approval,
-    is_route_allowed_for_pending,
-)
+from appkit_user.authentication.route_access import is_route_allowed_for_pending
 from appkit_user.authentication.states import UserSession
 from appkit_user.configuration import AuthenticationConfiguration
 
-_NOTIFY = "appkit_user.authentication.backend.services.approval_notification"
 _DECORATORS = "appkit_user.authentication.decorators"
 
 
@@ -482,95 +475,3 @@ class TestDecorators:
             assert await decorators._check(stub, "start", admin=False) == (True, None)
 
         denial.assert_awaited_once_with(stub, "start", admin=False)
-
-
-# ============================================================================
-# Admin notification
-# ============================================================================
-
-
-def _admin(email: str | None, name: str | None = "Admin") -> MagicMock:
-    admin = MagicMock()
-    admin.email = email
-    admin.name = name
-    return admin
-
-
-class TestNotifyAdmins:
-    _PENDING = User(user_id=9, name="Neu", email="neu@example.com")
-
-    @pytest.mark.asyncio
-    async def test_without_email_provider_sends_nothing(self) -> None:
-        with patch(f"{_NOTIFY}.get_email_service", return_value=None):
-            sent = await approval_notification.notify_admins_of_pending_user(
-                self._PENDING
-            )
-
-        assert sent == 0
-
-    @pytest.mark.asyncio
-    async def test_emails_every_admin_with_an_address(self) -> None:
-        service = MagicMock()
-        service.send_new_user_pending_email = AsyncMock(side_effect=[True, False])
-        admins = [_admin("a@example.com"), _admin(None), _admin("b@example.com", None)]
-
-        with (
-            patch(f"{_NOTIFY}.get_email_service", return_value=service),
-            patch(f"{_NOTIFY}.get_asyncdb_session") as mock_session,
-            patch(f"{_NOTIFY}.user_repo") as mock_repo,
-            patch(f"{_NOTIFY}._admin_url", return_value="http://x/admin/users"),
-        ):
-            mock_session.return_value.__aenter__ = AsyncMock(return_value=AsyncMock())
-            mock_session.return_value.__aexit__ = AsyncMock(return_value=False)
-            mock_repo.find_active_admins = AsyncMock(return_value=admins)
-
-            sent = await approval_notification.notify_admins_of_pending_user(
-                self._PENDING
-            )
-
-        assert sent == 1
-        calls = service.send_new_user_pending_email.await_args_list
-        assert [c.kwargs["to_email"] for c in calls] == [
-            "a@example.com",
-            "b@example.com",
-        ]
-        # An admin without a name is greeted by address.
-        assert calls[1].kwargs["admin_name"] == "b@example.com"
-        assert calls[0].kwargs["user_email"] == "neu@example.com"
-        assert calls[0].kwargs["admin_url"] == "http://x/admin/users"
-
-    @pytest.mark.asyncio
-    async def test_database_failure_is_swallowed(self) -> None:
-        with (
-            patch(f"{_NOTIFY}.get_email_service", return_value=MagicMock()),
-            patch(f"{_NOTIFY}.get_asyncdb_session", side_effect=RuntimeError("db")),
-        ):
-            sent = await approval_notification.notify_admins_of_pending_user(
-                self._PENDING
-            )
-
-        assert sent == 0
-
-    def test_admin_url_uses_public_base_url(self) -> None:
-        config = AuthenticationConfiguration(
-            server_url="https://app.example.com", server_port=443
-        )
-        registry = MagicMock()
-        registry.get.return_value = config
-        with patch(f"{_NOTIFY}.service_registry", return_value=registry):
-            assert (
-                approval_notification._admin_url()
-                == "https://app.example.com/admin/users"
-            )
-
-    @pytest.mark.asyncio
-    async def test_schedule_runs_in_background_and_is_released(self) -> None:
-        notify = AsyncMock(return_value=1)
-        with patch(f"{_NOTIFY}.notify_admins_of_pending_user", notify):
-            approval_notification.schedule_pending_user_notification(self._PENDING)
-            assert len(approval_notification._BACKGROUND_TASKS) == 1
-            await asyncio.gather(*approval_notification._BACKGROUND_TASKS)
-            await asyncio.sleep(0)
-
-        notify.assert_awaited_once_with(self._PENDING)
-        assert not approval_notification._BACKGROUND_TASKS

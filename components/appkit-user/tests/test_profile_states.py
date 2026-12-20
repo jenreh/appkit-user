@@ -9,8 +9,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from appkit_auth.passwords.services import ChangePasswordOutcome
 from appkit_commons.testing import TEST_PASSWORD
-from appkit_user.authentication.backend.services import ChangePasswordOutcome
 from appkit_user.user_management.states.profile_states import (
     MIN_PASSWORD_LENGTH,
     PASSWORD_REGEX,

@@ -1,8 +1,8 @@
 import reflex as rx
 
+from appkit_auth.configuration import OAuthProvider
 from appkit_user.authentication.components import oauth_login_splash
 from appkit_user.authentication.states import LoginState
-from appkit_user.configuration import OAuthProvider
 
 
 def page(provider: OAuthProvider) -> rx.Component:
