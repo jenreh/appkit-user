@@ -1,6 +1,6 @@
 # Manage users
 
-![The dialog to edit a user, in front of the user table](https://raw.githubusercontent.com/jenreh/appkit-user/main/docs/user_manager.png)
+![The dialog to edit a user, in front of the user table](../user_manager.png)
 
 > [!NOTE]
 > This page is about Reflex apps and `appkit-user`. In a FastAPI app, `users_router` has
@@ -53,7 +53,7 @@ An administrator does not need a role. `is_admin` is a property of the user.
 Everyone with a GitHub account can start an OAuth login. A new OAuth user
 therefore gets no access until an administrator approves it.
 
-![A new user signs in and sees only the welcome page. The administrators get an email. After the approval the user has access](https://raw.githubusercontent.com/jenreh/appkit-user/main/docs/diagrams/approval.svg)
+![A new user signs in and sees only the welcome page. The administrators get an email. After the approval the user has access](../diagrams/approval.svg)
 
 1. The user signs in with OAuth for the first time and sees only the welcome page.
 2. All active administrators get an email, if an

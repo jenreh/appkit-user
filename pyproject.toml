@@ -313,7 +313,7 @@ docstring-code-line-length = "dynamic"
 exclude = ["*.pyi"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["appkit_*"]
+known-first-party = ["appkit_*", "notes_*"]
 
 [tool.pytest.ini_options]
 cache_dir = ".cache/pytest"
@@ -344,7 +344,7 @@ import-not-found = "warn"
 # (~, .contains, comparisons), and event handlers and provider overrides are not
 # modelled either, so ty reports false positives.
 [[tool.ty.overrides]]
-include = ["components/*/src/**"]
+include = ["components/*/src/**", "examples/reflex-notes/notes_app/**"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
@@ -363,6 +363,7 @@ deprecated = "ignore"
 include = [
     "components/appkit-user/src/**/components/**",
     "components/appkit-user/src/**/templates.py",
+    "examples/reflex-notes/notes_app/layout.py",
 ]
 
 [tool.ty.overrides.rules]
@@ -370,7 +371,7 @@ missing-union-attribute = "ignore"
 
 # Tests use fakes, partial entity construction and monkeypatching.
 [[tool.ty.overrides]]
-include = ["tests/**", "components/*/tests/**"]
+include = ["tests/**", "components/*/tests/**", "examples/*/tests/**"]
 
 [tool.ty.overrides.rules]
 missing-union-attribute = "ignore"

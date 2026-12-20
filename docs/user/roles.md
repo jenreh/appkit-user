@@ -3,6 +3,8 @@
 Your app declares its roles in code. A role can have permissions, which say what its
 users may do. Both belong to appkit-auth, so they work in FastAPI and in Reflex apps.
 
+![Ada has the role editor with the permissions report:write and report:read. Ben has the role viewer with only report:read. So Ada may read and change a report, and Ben may only read it](../diagrams/roles.svg)
+
 ## Declare the roles
 
 ```python

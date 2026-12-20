@@ -1,0 +1,178 @@
+# FastAPI example with a JavaScript frontend
+
+This app has a REST API made with [FastAPI](https://fastapi.tiangolo.com) and a frontend
+made with plain JavaScript. The frontend shows nothing before the login. The login, the
+sessions and the user administration come from `appkit-auth`. The source code is in
+[examples/fastapi-notes](https://github.com/jenreh/appkit-user/tree/main/examples/fastapi-notes).
+
+## Start the app
+
+You need [uv](https://docs.astral.sh/uv/). It installs Python 3.14 or newer if you don't
+have it.
+
+```sh
+git clone https://github.com/jenreh/appkit-user.git
+cd appkit-user/examples/fastapi-notes
+uv run appkit-auth init-db-key
+uv run python -m notes_api.seed
+uv run uvicorn notes_api.main:app
+```
+
+1. `init-db-key` creates the key that encrypts some columns of the database. It writes the
+   key to `.env`.
+2. `notes_api.seed` creates the database `notes.db` with four users and three notes. It
+   writes the password of the users to `.env` as `demo-password`.
+3. `uvicorn` starts the app.
+
+Open <http://localhost:8000>. Sign in with `erin@example.com` and the value of
+`demo-password`. The API has its own documentation at <http://localhost:8000/docs>.
+
+To start again with fresh data, stop the app, delete `notes.db` and run `notes_api.seed`
+again.
+
+## Things to try
+
+| Sign in as | What you see |
+| --- | --- |
+| `erin@example.com` | There is a form to add notes. Only Erin's own notes have a delete button. |
+| `vic@example.com` | The notes are there, but no form to add one. |
+| `nora@example.com` | The login is refused, because nobody has approved the account. |
+| `ada@example.com` | All notes have a delete button. Below them is the list of users, where Ada can approve Nora. |
+
+The frontend hides what a user can't do, but the API decides. To see this, sign in as Vic,
+open the console of the browser and send a note without the form:
+
+```js
+await fetch("/api/notes", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ text: "Hello" }),
+}).then((response) => response.json());
+```
+
+The answer has the code `permission_denied`, and no note is added.
+
+## How it is built
+
+![The browser calls auth_router, users_router and routes.py with a cookie. The two routers use the services of appkit-auth. routes.py first asks require_permission, then notes.py reads or writes the notes. The services and notes.py use the same SQLite file](../diagrams/example-fastapi-parts.svg)
+
+The blue parts come from `appkit-auth`. Everything else belongs to this example. `main.py` also
+sends the files of the frontend to the browser, so the page and the API have the same
+address.
+
+| File | What it does |
+| --- | --- |
+| [configuration/config.yaml](https://github.com/jenreh/appkit-user/blob/main/examples/fastapi-notes/configuration/config.yaml) | The settings, e.g. the address of the app and the database |
+| [notes_api/configuration.py](https://github.com/jenreh/appkit-user/blob/main/examples/fastapi-notes/notes_api/configuration.py) | Loads the settings |
+| [notes_api/roles.py](https://github.com/jenreh/appkit-user/blob/main/examples/fastapi-notes/notes_api/roles.py) | Declares the roles and their permissions |
+| [notes_api/notes.py](https://github.com/jenreh/appkit-user/blob/main/examples/fastapi-notes/notes_api/notes.py) | The table of the notes, and the rule who may delete one |
+| [notes_api/routes.py](https://github.com/jenreh/appkit-user/blob/main/examples/fastapi-notes/notes_api/routes.py) | The routes of the notes, each with the permission it needs |
+| [notes_api/main.py](https://github.com/jenreh/appkit-user/blob/main/examples/fastapi-notes/notes_api/main.py) | Puts the parts together |
+| [notes_api/seed.py](https://github.com/jenreh/appkit-user/blob/main/examples/fastapi-notes/notes_api/seed.py) | Creates the dummy data |
+| [frontend/api.js](https://github.com/jenreh/appkit-user/blob/main/examples/fastapi-notes/frontend/api.js) | One function for all calls, and how it handles errors |
+| [frontend/app.js](https://github.com/jenreh/appkit-user/blob/main/examples/fastapi-notes/frontend/app.js) | The login form, the notes and the list of users |
+
+## How it works
+
+### The login
+
+![BPMN diagram of the login. The API looks up the session. If it is valid, the frontend loads the notes. Otherwise the user enters email and password, and the API checks them. It creates the session and sets the cookie, or the frontend shows the error](../diagrams/example-fastapi-login.svg)
+
+The frontend asks `/api/auth/me` first, because the cookie of an earlier login may still
+belong to a valid session. This is why you stay signed in after a reload.
+
+The session is in a cookie with the attribute `HttpOnly`. The browser sends it with each
+request, but scripts can't read it. So a script that an attacker brings into the page can't
+steal the session.
+
+### A protected request
+
+This is what happens before a note is deleted.
+
+![BPMN diagram of the checks before a note is deleted. appkit-auth checks the origin, the session and the permission. The app finds the note and checks the author. A failed check ends with 403, 401 or 404](../diagrams/example-fastapi-request.svg)
+
+`appkit-auth` does the first three checks. One parameter of the route is enough for
+them:
+
+```python
+type NoteWriter = Annotated[User, Depends(require_permission(WRITE_NOTES))]
+
+
+@router.delete("/{note_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_note(note_id: int, user: NoteWriter) -> None: ...
+```
+
+The last two checks are about your own data, so only your app can do them. This example
+does it in `notes.py`.
+
+### The end of a session
+
+A session ends 25 minutes after it was last prolonged. While the user works with the page,
+the frontend calls `/api/auth/session/prolong` every 10 minutes. If the session has ended,
+the next call gets the code `not_authenticated`, and `api.js` shows the login again.
+
+"Sign out" deletes the row in `auth_sessions` and the cookie. A copy of the cookie is then
+useless too.
+
+### A new user
+
+![BPMN diagram of the approval. The login of a new user is refused with not_verified. An administrator approves the user. The API checks the administrator and sets is_verified. Then the user can sign in](../diagrams/example-fastapi-approval.svg)
+
+The approval is for users who sign up by themselves with
+[OAuth](../user/oauth.md). If an administrator creates a user, the user can be
+approved from the start.
+
+### The start of the app
+
+`main.py` gives FastAPI a `lifespan`, which runs before the first request is answered:
+
+1. Importing `notes_api.configuration` loads the settings, and `notes_api.roles` registers
+   the roles.
+2. `user_database_lifespan` creates the tables of `appkit-auth` or upgrades them to the
+   installed version.
+3. `create_note_table` creates the table of the notes. It comes second, because the notes
+   refer to the users.
+
+## Use it in your own project
+
+1. Add the packages. `aiosqlite` is the driver for SQLite. The example gets `appkit-auth`
+   from this checkout, so leave out the section `[tool.uv.sources]` of its
+   `pyproject.toml`.
+
+   ```sh
+   uv add appkit-auth aiosqlite uvicorn
+   ```
+
+2. Copy `configuration/config.yaml` and `notes_api/configuration.py`. Set the name of your
+   app and the address that your users type into the browser.
+3. Copy `roles.py` and write your own roles into it. Name a permission after what it
+   allows, e.g. `invoice:approve`. [Roles and permissions](../user/roles.md) has
+   more about this.
+4. Copy the `lifespan` and the calls of `include_router` from `main.py`.
+5. Add `Depends(require_permission(...))` to each of your routes. FastAPI does not protect
+   a route on its own, so a route without it is open to everyone.
+6. Copy `api.js`, and keep the upper half of it. If the frontend has another address than
+   the API, read [Single-page apps](../user/spa.md) for the settings.
+7. Leave out `seed.py`. Create the first administrator
+   [with the command line](../user/fastapi.md#4-create-the-administrator-and-start-the-app).
+   This user has to choose a new password at the first login, so your app also needs the
+   `password_router` and [a form for it](../user/fastapi.md#the-first-login). This
+   example has neither, because the demo users can keep their password.
+
+Before other people use your app, do these things too:
+
+- Go through the checklist in [SECURITY.md](https://github.com/jenreh/appkit-user/blob/main/SECURITY.md).
+- Use [Alembic](../user/database.md) for your own tables. `create_note_table`
+  creates a missing table, but it can't change one that exists.
+- Keep `.env` out of Git and back up `app-db-encryption-key`.
+
+## If something does not work
+
+| Problem | Reason |
+| --- | --- |
+| The app or `notes_api.seed` stops and misses `app-db-encryption-key` | Run `uv run appkit-auth init-db-key` first, in the folder of the example. |
+| The login works, but the next call answers `401` | Open the app under `localhost`. A browser may refuse the cookie on another address without HTTPS. |
+| A call answers `403` with `origin_refused` | The page has another address than `server_url` and `server_port`. Add it to [`trusted_origins`](../user/configuration.md#address). |
+| The login answers `429` | There were too many failed logins. Wait for the time that the page shows. |
+| The database can't be read after you deleted `.env` | The key is gone. Delete `notes.db`, then run `init-db-key` and `notes_api.seed` again. |
+| Port 8000 is in use | Start `uvicorn` with `--port 8001` and change `server_port` in `config.yaml`. |

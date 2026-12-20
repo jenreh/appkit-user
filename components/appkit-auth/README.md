@@ -27,6 +27,14 @@
 
 ![A browser sends a cookie, a script a bearer token and another client a JWT. The dependency checks it and runs your route, or answers 401 or 403](https://raw.githubusercontent.com/jenreh/appkit-user/main/docs/diagrams/fastapi.svg)
 
+In a single-page app, the session is in a cookie that scripts can't read:
+
+![The browser signs in and gets a cookie. It sends the cookie with each request, and the API looks up the session in the database. The app prolongs the session while the user works. The logout deletes the session and the cookie](https://raw.githubusercontent.com/jenreh/appkit-user/main/docs/diagrams/spa.svg)
+
+You declare the roles in code, and a route asks for a permission:
+
+![Ada has the role editor with the permissions report:write and report:read. Ben has the role viewer with only report:read. So Ada may read and change a report, and Ben may only read it](https://raw.githubusercontent.com/jenreh/appkit-user/main/docs/diagrams/roles.svg)
+
 ## Is your app made with Reflex?
 
 Then use [appkit-user](https://pypi.org/project/appkit-user/). It adds pages, components and

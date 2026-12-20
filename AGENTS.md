@@ -58,6 +58,14 @@ it when the public API changes, then run `task skill:sync` to copy it into the
   `docs/pypress.json`, because pypress doesn't do it for you.
 - Link to files outside `docs/` with their full GitHub URL, because pypress
   serves only `docs/`.
+- In `docs/`, link to images with a relative path, e.g. `../diagrams/spa.svg`, so that
+  pypress shows the files of the checkout. In a README, link to images and other
+  embedded files with their full GitHub URL, or pypi.org doesn't show them.
+- Write every diagram as an SVG file in `docs/diagrams/`, in the style of the other
+  files there. Don't use Mermaid or other diagram code in Markdown.
+- Always draw a flow in BPMN notation, e.g. a login, a request or a release. Use
+  events, tasks and gateways, and a lane for each one who acts. Diagrams that show no
+  flow, e.g. an architecture, don't need BPMN.
 - Use `> [!NOTE]` alerts, not `:::` containers, which GitHub shows as plain
   text. Put `<name>` placeholders in backticks, or they disappear.
 

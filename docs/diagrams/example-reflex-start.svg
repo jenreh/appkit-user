@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 248" width="920" height="248" role="img" aria-labelledby="title desc">
+  <title id="title">Start of the Reflex example</title>
+  <desc id="desc">The app loads the settings and registers the roles and pages. appkit-user switches on the guards and upgrades its tables. Then the app creates the table of the notes.</desc>
+  <style>
+    .bg { fill: url(#paper); stroke: #e3e6ee; }
+    .pool { fill: #ffffff; fill-opacity: .55; stroke: #a9b1c4; }
+    .task { fill: #ffffff; stroke: #7c859b; }
+    .shape { fill: #ffffff; stroke: #7c859b; stroke-width: 1.4; }
+    .end { stroke-width: 3; }
+    .fail { fill: #fdf5f4; stroke: #b8574e; }
+    .bolt { fill: #b8574e; }
+    .line { fill: none; stroke: #7c859b; stroke-width: 1.3; }
+    .bad { stroke: #b8574e; }
+    .mark { stroke: #7c859b; stroke-width: 2.4; }
+    .tip { fill: #7c859b; }
+    .tip-bad { fill: #b8574e; }
+    text { font: 12px Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #454e65; }
+    .name { font-weight: 500; fill: #182036; }
+    .lane { font-size: 12px; font-weight: 600; fill: #866a2e; }
+    @media (prefers-color-scheme: dark) {
+      .bg { stroke: #2b3040; }
+      .p1 { stop-color: #1b1f2b; }
+      .p2 { stop-color: #14171f; }
+      .pool { fill-opacity: .025; stroke: #4a5269; }
+      .task, .shape { fill: #232836; stroke: #8d97b0; }
+      .fail { fill: #35252a; stroke: #de8a82; }
+      .bolt, .tip-bad { fill: #de8a82; }
+      .line, .mark { stroke: #8d97b0; }
+      .bad { stroke: #de8a82; }
+      .tip { fill: #8d97b0; }
+      text { fill: #c3cade; }
+      .name { fill: #eef0f7; }
+      .lane { fill: #d9b978; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop class="p1" offset="0" stop-color="#fcfdfe"/><stop class="p2" offset="1" stop-color="#f3f5f9"/></linearGradient>
+    <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0 1 L10 5 L0 9 z"/></marker>
+    <marker id="tip-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip-bad" d="M0 1 L10 5 L0 9 z"/></marker>
+  </defs>
+  <rect class="bg" x=".5" y=".5" width="919" height="247" rx="14"/>
+  <rect class="pool" x="16" y="20" width="888" height="104"/>
+  <path class="pool" d="M44 20 V124"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 72) rotate(-90)">Your app</text>
+  <rect class="pool" x="16" y="124" width="888" height="104"/>
+  <path class="pool" d="M44 124 V228"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 176) rotate(-90)">appkit-user</text>
+  <path class="line" d="M90 72 H120" marker-end="url(#tip)"/>
+  <path class="line" d="M224 72 H264" marker-end="url(#tip)"/>
+  <path class="line" d="M368 72 H460 V148" marker-end="url(#tip)"/>
+  <path class="line" d="M512 176 H552" marker-end="url(#tip)"/>
+  <path class="line" d="M656 176 H748 V100" marker-end="url(#tip)"/>
+  <path class="line" d="M800 72 H866" marker-end="url(#tip)"/>
+  <circle class="shape" cx="78" cy="72" r="12"/>
+  <text x="78" y="101" text-anchor="middle">reflex</text>
+  <text x="78" y="116" text-anchor="middle">run</text>
+  <rect class="task" x="120" y="44" width="104" height="56" rx="9"/>
+  <text x="172" y="68.5" class="name" text-anchor="middle">Load the</text>
+  <text x="172" y="83.5" class="name" text-anchor="middle">settings</text>
+  <rect class="task" x="264" y="44" width="104" height="56" rx="9"/>
+  <text x="316" y="68.5" class="name" text-anchor="middle">Register roles</text>
+  <text x="316" y="83.5" class="name" text-anchor="middle">and pages</text>
+  <rect class="task" x="408" y="148" width="104" height="56" rx="9"/>
+  <text x="460" y="172.5" class="name" text-anchor="middle">Switch on the</text>
+  <text x="460" y="187.5" class="name" text-anchor="middle">guards</text>
+  <rect class="task" x="552" y="148" width="104" height="56" rx="9"/>
+  <text x="604" y="172.5" class="name" text-anchor="middle">Upgrade the</text>
+  <text x="604" y="187.5" class="name" text-anchor="middle">auth_* tables</text>
+  <rect class="task" x="696" y="44" width="104" height="56" rx="9"/>
+  <text x="748" y="68.5" class="name" text-anchor="middle">Create the table</text>
+  <text x="748" y="83.5" class="name" text-anchor="middle">notes</text>
+  <circle class="shape end" cx="878" cy="72" r="12"/>
+  <text x="878" y="101" text-anchor="middle">App is</text>
+  <text x="878" y="116" text-anchor="middle">ready</text>
+</svg>

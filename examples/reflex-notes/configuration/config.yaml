@@ -1,0 +1,16 @@
+profile: local
+app:
+  version: "0.1.0"
+  name: reflex-notes
+  logging: logging.yaml
+  database:
+    type: sqlite
+    url: sqlite+aiosqlite:///notes.db
+    encryption_key: secret:app-db-encryption-key
+  authentication:
+    # The address that users type into the browser.
+    server_url: http://localhost
+    server_port: 3000
+    # Writes emails to the log, so you need no mail service.
+    email_provider:
+      provider: mock

@@ -8,6 +8,8 @@ The session is in a cookie that scripts can't read. So a script that an attacker
 into your page can't steal it. Don't use the bearer tokens or JWTs for an SPA, because
 you would have to store them where scripts can read them.
 
+![The browser signs in and gets a cookie. It sends the cookie with each request, and the API looks up the session in the database. The app prolongs the session while the user works. The logout deletes the session and the cookie](../diagrams/spa.svg)
+
 ## Where the SPA may run
 
 | SPA | API | Works |

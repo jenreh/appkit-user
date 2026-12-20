@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 360" width="920" height="360" role="img" aria-labelledby="title desc">
+  <title id="title">How a client uses a JWT</title>
+  <desc id="desc">The client signs in and gets an access token and a refresh token. The API checks the access token without the database. After 5 minutes the token has expired, and the client exchanges the refresh token for two new tokens.</desc>
+  <style>
+    .bg { fill: url(#paper); stroke: #e3e6ee; }
+    .pool { fill: #ffffff; fill-opacity: .55; stroke: #a9b1c4; }
+    .task { fill: #ffffff; stroke: #7c859b; }
+    .shape { fill: #ffffff; stroke: #7c859b; stroke-width: 1.4; }
+    .end { stroke-width: 3; }
+    .fail { fill: #fdf5f4; stroke: #b8574e; }
+    .bolt { fill: #b8574e; }
+    .line { fill: none; stroke: #7c859b; stroke-width: 1.3; }
+    .bad { stroke: #b8574e; }
+    .mark { stroke: #7c859b; stroke-width: 2.4; }
+    .tip { fill: #7c859b; }
+    .tip-bad { fill: #b8574e; }
+    text { font: 12px Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #454e65; }
+    .name { font-weight: 500; fill: #182036; }
+    .lane { font-size: 12px; font-weight: 600; fill: #866a2e; }
+    @media (prefers-color-scheme: dark) {
+      .bg { stroke: #2b3040; }
+      .p1 { stop-color: #1b1f2b; }
+      .p2 { stop-color: #14171f; }
+      .pool { fill-opacity: .025; stroke: #4a5269; }
+      .task, .shape { fill: #232836; stroke: #8d97b0; }
+      .fail { fill: #35252a; stroke: #de8a82; }
+      .bolt, .tip-bad { fill: #de8a82; }
+      .line, .mark { stroke: #8d97b0; }
+      .bad { stroke: #de8a82; }
+      .tip { fill: #8d97b0; }
+      text { fill: #c3cade; }
+      .name { fill: #eef0f7; }
+      .lane { fill: #d9b978; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop class="p1" offset="0" stop-color="#fcfdfe"/><stop class="p2" offset="1" stop-color="#f3f5f9"/></linearGradient>
+    <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0 1 L10 5 L0 9 z"/></marker>
+    <marker id="tip-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip-bad" d="M0 1 L10 5 L0 9 z"/></marker>
+  </defs>
+  <rect class="bg" x=".5" y=".5" width="919" height="359" rx="14"/>
+  <rect class="pool" x="16" y="20" width="888" height="140"/>
+  <path class="pool" d="M44 20 V160"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 90) rotate(-90)">Client</text>
+  <rect class="pool" x="16" y="160" width="888" height="180"/>
+  <path class="pool" d="M44 160 V340"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 250) rotate(-90)">Your API</text>
+  <path class="line" d="M90 94 H124" marker-end="url(#tip)"/>
+  <path class="line" d="M176 122 V180" marker-end="url(#tip)"/>
+  <path class="line bad" d="M176 246 V270" marker-end="url(#tip-bad)"/>
+  <path class="line" d="M228 208 H250 V94 H278" marker-end="url(#tip)"/>
+  <path class="line" d="M330 122 V180" marker-end="url(#tip)"/>
+  <path class="line" d="M382 208 H430" marker-end="url(#tip)"/>
+  <path class="line" d="M470 208 H520" marker-end="url(#tip)"/>
+  <path class="line" d="M624 208 H668" marker-end="url(#tip)"/>
+  <path class="line" d="M450 188 V94 H520" marker-end="url(#tip)"/>
+  <path class="line" d="M624 94 H790 V180" marker-end="url(#tip)"/>
+  <path class="line bad" d="M790 246 V270" marker-end="url(#tip-bad)"/>
+  <path class="line" d="M842 208 H872 V40 H330 V66" marker-end="url(#tip)"/>
+  <circle class="shape" cx="78" cy="94" r="12"/>
+  <text x="78" y="123" text-anchor="middle">Start</text>
+  <rect class="task" x="124" y="66" width="104" height="56" rx="9"/>
+  <text x="176" y="90.5" class="name" text-anchor="middle">Sign in with</text>
+  <text x="176" y="105.5" class="name" text-anchor="middle">a password</text>
+  <rect class="task" x="124" y="180" width="104" height="56" rx="9"/>
+  <text x="176" y="204.5" class="name" text-anchor="middle">Issue access and</text>
+  <text x="176" y="219.5" class="name" text-anchor="middle">refresh token</text>
+  <circle class="shape fail" cx="176" cy="236" r="10"/><circle class="shape fail" cx="176" cy="236" r="7.5"/>
+  <path class="bolt" transform="translate(176 236) scale(.75)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <circle class="shape end fail" cx="176" cy="284.0" r="12"/>
+  <path class="bolt" transform="translate(176 284.0)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <text x="176" y="313" text-anchor="middle">Login</text>
+  <text x="176" y="328" text-anchor="middle">refused</text>
+  <rect class="task" x="278" y="66" width="104" height="56" rx="9"/>
+  <text x="330" y="90.5" class="name" text-anchor="middle">Send request,</text>
+  <text x="330" y="105.5" class="name" text-anchor="middle">access token</text>
+  <rect class="task" x="278" y="180" width="104" height="56" rx="9"/>
+  <text x="330" y="204.5" class="name" text-anchor="middle">Check token, no</text>
+  <text x="330" y="219.5" class="name" text-anchor="middle">database</text>
+  <path class="shape" d="M450 188 L470 208 L450 228 L430 208 z"/>
+  <path class="mark" d="M444.5 202.5 L455.5 213.5 M455.5 202.5 L444.5 213.5"/>
+  <text x="450" y="241.5" text-anchor="middle">Token still</text>
+  <text x="450" y="256.5" text-anchor="middle">valid?</text>
+  <text x="478" y="203" text-anchor="start">yes</text>
+  <rect class="task" x="520" y="180" width="104" height="56" rx="9"/>
+  <text x="572" y="212" class="name" text-anchor="middle">Run the route</text>
+  <circle class="shape end" cx="680" cy="208" r="12"/>
+  <text x="680" y="237" text-anchor="middle">Client has</text>
+  <text x="680" y="252" text-anchor="middle">the data</text>
+  <text x="458" y="174" text-anchor="start">no, after 5 minutes</text>
+  <rect class="task" x="520" y="66" width="104" height="56" rx="9"/>
+  <text x="572" y="90.5" class="name" text-anchor="middle">Send the</text>
+  <text x="572" y="105.5" class="name" text-anchor="middle">refresh token</text>
+  <rect class="task" x="738" y="180" width="104" height="56" rx="9"/>
+  <text x="790" y="204.5" class="name" text-anchor="middle">Replace both</text>
+  <text x="790" y="219.5" class="name" text-anchor="middle">tokens</text>
+  <circle class="shape fail" cx="790" cy="236" r="10"/><circle class="shape fail" cx="790" cy="236" r="7.5"/>
+  <path class="bolt" transform="translate(790 236) scale(.75)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <circle class="shape end fail" cx="790" cy="284.0" r="12"/>
+  <path class="bolt" transform="translate(790 284.0)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <text x="790" y="313" text-anchor="middle">401, sign in</text>
+  <text x="790" y="328" text-anchor="middle">again</text>
+  <text x="600" y="37" text-anchor="middle">with the new tokens</text>
+</svg>

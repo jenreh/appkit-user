@@ -8,7 +8,7 @@ task release:suggest
 task release:build
 ```
 
-![release:build creates a GitHub release, which starts the workflow that tests, builds and publishes to PyPI](https://raw.githubusercontent.com/jenreh/appkit-user/main/docs/diagrams/release.svg)
+![release:build creates a GitHub release, which starts the workflow that tests, builds and publishes to PyPI](../diagrams/release.svg)
 
 `release:build` asks you to confirm the suggested version. Then it bumps the
 version, commits, pushes and creates a GitHub release. The workflow

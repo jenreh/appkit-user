@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Team notes</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <main id="login" hidden>
+      <h1>Team notes</h1>
+      <form id="login-form" class="card">
+        <label for="email">Email address</label>
+        <input id="email" type="email" autocomplete="username" required>
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+        <p id="login-error" class="error" role="alert"></p>
+        <button type="submit">Sign in</button>
+      </form>
+    </main>
+
+    <main id="app" hidden>
+      <header>
+        <h1>Team notes</h1>
+        <p><strong id="user-name"></strong> <small id="user-rights"></small></p>
+        <button id="logout" type="button" class="quiet">Sign out</button>
+      </header>
+      <p id="message" class="error" role="alert"></p>
+
+      <section class="card">
+        <form id="note-form" hidden>
+          <label for="note-text">New note</label>
+          <div class="row">
+            <input id="note-text" maxlength="500" autocomplete="off" required>
+            <button type="submit">Add</button>
+          </div>
+        </form>
+        <ul id="notes"></ul>
+        <p id="no-notes" hidden>There are no notes yet.</p>
+      </section>
+
+      <section id="admin" class="card" hidden>
+        <h2>Users</h2>
+        <ul id="users"></ul>
+      </section>
+    </main>
+  </body>
+</html>

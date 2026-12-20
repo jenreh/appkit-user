@@ -5,6 +5,7 @@
   "themeConfig": {
     "nav": [
       { "text": "User", "link": "/user/", "activeMatch": "^/user/" },
+      { "text": "Examples", "link": "/examples/", "activeMatch": "^/examples/" },
       { "text": "Developer", "link": "/developer/", "activeMatch": "^/developer/" }
     ],
     "sidebar": {
@@ -45,6 +46,16 @@
             { "text": "Path prefix", "link": "/user/path-prefix" },
             { "text": "Testing your app", "link": "/user/testing" },
             { "text": "Command line", "link": "/user/cli" }
+          ]
+        }
+      ],
+      "/examples/": [
+        {
+          "text": "Examples",
+          "items": [
+            { "text": "Overview", "link": "/examples/" },
+            { "text": "FastAPI and JavaScript", "link": "/examples/fastapi" },
+            { "text": "Reflex", "link": "/examples/reflex" }
           ]
         }
       ],

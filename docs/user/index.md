@@ -2,13 +2,15 @@
 
 This project has two packages. The framework of your app decides which one you install.
 
-![A FastAPI app uses appkit-auth. A Reflex app uses appkit-user, which uses appkit-auth. appkit-auth stores the users and sessions in your database](https://raw.githubusercontent.com/jenreh/appkit-user/main/docs/diagrams/packages.svg)
+![A FastAPI app uses appkit-auth. A Reflex app uses appkit-user, which uses appkit-auth. appkit-auth stores the users and sessions in your database](../diagrams/packages.svg)
 
 | Your app | Install | Start with |
 | --- | --- | --- |
 | A REST API made with [FastAPI](https://fastapi.tiangolo.com) | `appkit-auth` | [FastAPI apps](fastapi.md) |
 | A single-page app, e.g. made with React, with a FastAPI backend | `appkit-auth` in the backend | [FastAPI apps](fastapi.md), then [Single-page apps](spa.md) |
 | A web app made with [Reflex](https://reflex.dev) | `appkit-user` | [Reflex apps](reflex.md) |
+
+To see a finished app first, start one of the [example apps](../examples/index.md).
 
 ## What each package has
 

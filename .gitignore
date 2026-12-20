@@ -156,6 +156,12 @@ backend.prod.hcl
 .states
 assets/external/
 
+# ─── Examples ─────────────────────────────────────────────────────────────────
+# They use the packages of this checkout, whose version changes with every release.
+examples/*/uv.lock
+# Reflex writes it at every start.
+examples/*/reflex.lock/
+
 # ─── App data / uploads ──────────────────────────────────────────────────────
 stores/
 uploaded_files/

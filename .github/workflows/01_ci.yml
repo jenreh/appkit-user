@@ -82,6 +82,14 @@ jobs:
       - name: Pytest
         run: uv run pytest -q --cov
 
+      - name: Pytest of the FastAPI example
+        working-directory: examples/fastapi-notes
+        run: uv run --project ../.. pytest -q
+
+      - name: Pytest of the Reflex example
+        working-directory: examples/reflex-notes
+        run: uv run --project ../.. pytest -q
+
   auth-without-reflex:
     # appkit-user is missing here too, so only what appkit-auth declares is installed.
     name: appkit-auth alone

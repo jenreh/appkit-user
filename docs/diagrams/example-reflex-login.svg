@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 420" width="920" height="420" role="img" aria-labelledby="title desc">
+  <title id="title">Login of the Reflex example</title>
+  <desc id="desc">appkit-user asks appkit-auth for the session. With a valid session it loads the notes page. Otherwise the user enters email and password. If appkit-auth accepts them, it creates a session.</desc>
+  <style>
+    .bg { fill: url(#paper); stroke: #e3e6ee; }
+    .pool { fill: #ffffff; fill-opacity: .55; stroke: #a9b1c4; }
+    .task { fill: #ffffff; stroke: #7c859b; }
+    .shape { fill: #ffffff; stroke: #7c859b; stroke-width: 1.4; }
+    .end { stroke-width: 3; }
+    .fail { fill: #fdf5f4; stroke: #b8574e; }
+    .bolt { fill: #b8574e; }
+    .line { fill: none; stroke: #7c859b; stroke-width: 1.3; }
+    .bad { stroke: #b8574e; }
+    .mark { stroke: #7c859b; stroke-width: 2.4; }
+    .tip { fill: #7c859b; }
+    .tip-bad { fill: #b8574e; }
+    text { font: 12px Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #454e65; }
+    .name { font-weight: 500; fill: #182036; }
+    .lane { font-size: 12px; font-weight: 600; fill: #866a2e; }
+    @media (prefers-color-scheme: dark) {
+      .bg { stroke: #2b3040; }
+      .p1 { stop-color: #1b1f2b; }
+      .p2 { stop-color: #14171f; }
+      .pool { fill-opacity: .025; stroke: #4a5269; }
+      .task, .shape { fill: #232836; stroke: #8d97b0; }
+      .fail { fill: #35252a; stroke: #de8a82; }
+      .bolt, .tip-bad { fill: #de8a82; }
+      .line, .mark { stroke: #8d97b0; }
+      .bad { stroke: #de8a82; }
+      .tip { fill: #8d97b0; }
+      text { fill: #c3cade; }
+      .name { fill: #eef0f7; }
+      .lane { fill: #d9b978; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop class="p1" offset="0" stop-color="#fcfdfe"/><stop class="p2" offset="1" stop-color="#f3f5f9"/></linearGradient>
+    <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0 1 L10 5 L0 9 z"/></marker>
+    <marker id="tip-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip-bad" d="M0 1 L10 5 L0 9 z"/></marker>
+  </defs>
+  <rect class="bg" x=".5" y=".5" width="919" height="419" rx="14"/>
+  <rect class="pool" x="16" y="20" width="888" height="110"/>
+  <path class="pool" d="M44 20 V130"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 75) rotate(-90)">User</text>
+  <rect class="pool" x="16" y="130" width="888" height="120"/>
+  <path class="pool" d="M44 130 V250"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 190) rotate(-90)">appkit-user</text>
+  <rect class="pool" x="16" y="250" width="888" height="150"/>
+  <path class="pool" d="M44 250 V400"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 325) rotate(-90)">appkit-auth</text>
+  <path class="line" d="M88 190 H168 V282" marker-end="url(#tip)"/>
+  <path class="line" d="M220 310 H250" marker-end="url(#tip)"/>
+  <path class="line" d="M270 290 V190 H318" marker-end="url(#tip)"/>
+  <path class="line" d="M370 162 V113" marker-end="url(#tip)"/>
+  <path class="line" d="M422 85 H446 V310 H466" marker-end="url(#tip)"/>
+  <path class="line" d="M570 310 H594" marker-end="url(#tip)"/>
+  <path class="line" d="M614 290 V218" marker-end="url(#tip)"/>
+  <path class="line" d="M614 162 V38 H370 V57" marker-end="url(#tip)"/>
+  <path class="line" d="M634 310 H670" marker-end="url(#tip)"/>
+  <path class="line" d="M722 282 V190 H776" marker-end="url(#tip)"/>
+  <path class="line" d="M270 330 V368 H828 V218" marker-end="url(#tip)"/>
+  <path class="line" d="M828 162 V97" marker-end="url(#tip)"/>
+  <circle class="shape" cx="76" cy="190" r="12"/>
+  <text x="76" y="219" text-anchor="middle">Page</text>
+  <text x="76" y="234" text-anchor="middle">opens</text>
+  <rect class="task" x="116" y="282" width="104" height="56" rx="9"/>
+  <text x="168" y="306.5" class="name" text-anchor="middle">Look up the</text>
+  <text x="168" y="321.5" class="name" text-anchor="middle">session</text>
+  <path class="shape" d="M270 290 L290 310 L270 330 L250 310 z"/>
+  <path class="mark" d="M264.5 304.5 L275.5 315.5 M275.5 304.5 L264.5 315.5"/>
+  <text x="284" y="331.5" text-anchor="start">Session</text>
+  <text x="284" y="346.5" text-anchor="start">valid?</text>
+  <text x="276" y="272" text-anchor="start">no</text>
+  <rect class="task" x="318" y="162" width="104" height="56" rx="9"/>
+  <text x="370" y="186.5" class="name" text-anchor="middle">Show the login</text>
+  <text x="370" y="201.5" class="name" text-anchor="middle">page</text>
+  <rect class="task" x="318" y="57" width="104" height="56" rx="9"/>
+  <text x="370" y="81.5" class="name" text-anchor="middle">Enter email and</text>
+  <text x="370" y="96.5" class="name" text-anchor="middle">password</text>
+  <rect class="task" x="466" y="282" width="104" height="56" rx="9"/>
+  <text x="518" y="306.5" class="name" text-anchor="middle">Check password</text>
+  <text x="518" y="321.5" class="name" text-anchor="middle">and user</text>
+  <path class="shape" d="M614 290 L634 310 L614 330 L594 310 z"/>
+  <path class="mark" d="M608.5 304.5 L619.5 315.5 M619.5 304.5 L608.5 315.5"/>
+  <text x="614" y="343.5" text-anchor="middle">Login</text>
+  <text x="614" y="358.5" text-anchor="middle">correct?</text>
+  <text x="620" y="272" text-anchor="start">no</text>
+  <rect class="task" x="562" y="162" width="104" height="56" rx="9"/>
+  <text x="614" y="194" class="name" text-anchor="middle">Show the error</text>
+  <text x="640" y="305" text-anchor="start">yes</text>
+  <rect class="task" x="670" y="282" width="104" height="56" rx="9"/>
+  <text x="722" y="306.5" class="name" text-anchor="middle">Create the</text>
+  <text x="722" y="321.5" class="name" text-anchor="middle">session</text>
+  <text x="276" y="363" text-anchor="start">yes</text>
+  <rect class="task" x="776" y="162" width="104" height="56" rx="9"/>
+  <text x="828" y="186.5" class="name" text-anchor="middle">Open the notes</text>
+  <text x="828" y="201.5" class="name" text-anchor="middle">page</text>
+  <circle class="shape end" cx="828" cy="85" r="12"/>
+  <text x="828" y="64" text-anchor="middle">Notes are shown</text>
+</svg>

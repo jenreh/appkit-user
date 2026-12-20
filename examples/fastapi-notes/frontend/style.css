@@ -1,0 +1,151 @@
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f3f5f9, #14171f);
+  --card: light-dark(#ffffff, #232836);
+  --line: light-dark(#dde1ea, #394056);
+  --text: light-dark(#182036, #eef0f7);
+  --muted: light-dark(#5b6479, #a3acc2);
+  --accent: light-dark(#2a3558, #c9d3f5);
+  --on-accent: light-dark(#ffffff, #182036);
+  --error: light-dark(#9c3f37, #f0a7a0);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 16px/1.5 system-ui, sans-serif;
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+#login {
+  max-width: 24rem;
+  padding-top: 12vh;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 1.5rem;
+}
+
+h2 {
+  font-size: 1.1rem;
+}
+
+small {
+  color: var(--muted);
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+header h1 {
+  margin-right: auto;
+}
+
+.card {
+  margin-top: 1rem;
+  padding: 1.25rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+
+label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+}
+
+input {
+  width: 100%;
+  margin-bottom: 1rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--page);
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  font: inherit;
+}
+
+.row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: start;
+}
+
+button {
+  padding: 0.5rem 1rem;
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 1px solid var(--accent);
+  border-radius: 0.5rem;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button.quiet {
+  background: none;
+  color: var(--accent);
+  border-color: var(--line);
+  font-weight: 400;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+li:last-child {
+  border-bottom: 0;
+}
+
+li p {
+  overflow-wrap: anywhere;
+}
+
+.error {
+  color: var(--error);
+}
+
+#login-error:not(:empty) {
+  margin-bottom: 1rem;
+}

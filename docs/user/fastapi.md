@@ -4,6 +4,8 @@ The package `appkit-auth` gives a [FastAPI](https://fastapi.tiangolo.com) app a 
 sessions, roles and a user administration. It does not need Reflex. For a Reflex app, use
 [`appkit-user`](reflex.md).
 
+The [FastAPI example](../examples/fastapi.md) is a finished app with a JavaScript frontend.
+
 ## 1. Install
 
 ```sh
@@ -120,7 +122,7 @@ password at the first login, see [The first login](#the-first-login).
 
 ## Protect your routes
 
-![A browser sends a cookie, a script a bearer token and another client a JWT. The dependency checks it and runs your route, or answers 401 or 403](https://raw.githubusercontent.com/jenreh/appkit-user/main/docs/diagrams/fastapi.svg)
+![A browser sends a cookie, a script a bearer token and another client a JWT. The dependency checks it and runs your route, or answers 401 or 403](../diagrams/fastapi.svg)
 
 Add one of these parameters to a route. Each one is the signed-in user.
 
@@ -196,7 +198,11 @@ curl -d "username=ada@example.com" --data-urlencode "password=$PASSWORD" \
 ### JWT
 
 A JWT is a signed text that names the user and the roles. Your app accepts it without a
-look into the database. Include `jwt_router` and add the settings:
+look into the database.
+
+![A client signs in and gets an access token and a refresh token. The API checks the access token without the database. After 5 minutes the client exchanges the refresh token for two new tokens](../diagrams/jwt.svg)
+
+Include `jwt_router` and add the settings:
 
 ```yaml
 app:

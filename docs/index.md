@@ -50,25 +50,6 @@ features:
 <div class="home-row">
 <div>
 
-## Two packages
-
-A FastAPI app uses `appkit-auth`. A Reflex app uses `appkit-user`, which installs
-`appkit-auth` too.
-
-Both store the users and sessions in your database. When you delete a session, the user is
-signed out.
-
-[Choose your package](user/index.md)
-
-</div>
-
-![A FastAPI app uses appkit-auth. A Reflex app uses appkit-user, which uses appkit-auth. appkit-auth stores the users and sessions in your database](https://raw.githubusercontent.com/jenreh/appkit-user/main/docs/diagrams/packages.svg)
-
-</div>
-
-<div class="home-row">
-<div>
-
 ## In a FastAPI app
 
 You add a dependency to each route that needs a login. The route gets the signed-in user,
@@ -80,7 +61,7 @@ Browsers send a cookie. Other clients send a bearer token or a JWT.
 
 </div>
 
-![A browser sends a cookie, a script a bearer token and another client a JWT. The dependency checks it and runs your route, or answers 401 or 403](https://raw.githubusercontent.com/jenreh/appkit-user/main/docs/diagrams/fastapi.svg)
+![A browser sends a cookie, a script a bearer token and another client a JWT. The dependency checks it and runs your route, or answers 401 or 403](diagrams/fastapi.svg)
 
 </div>
 
@@ -99,6 +80,6 @@ A browser reaches a Reflex app in three ways. `appkit-user` guards each of them.
 
 </div>
 
-![The browser loads pages, sends events and calls REST routes. Each way has its own guard, and all guards check the session in the database](https://raw.githubusercontent.com/jenreh/appkit-user/main/docs/diagrams/overview.svg)
+![The browser loads pages, sends events and calls REST routes. Each way has its own guard, and all guards check the session in the database](diagrams/overview.svg)
 
 </div>

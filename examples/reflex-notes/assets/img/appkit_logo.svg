@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 60" width="220" height="60" role="img" aria-label="Team notes">
+  <rect x="4" y="8" width="36" height="44" rx="6" fill="none" stroke="#2a3558" stroke-width="4"/>
+  <path d="M13 22h18M13 31h18M13 40h10" stroke="#2a3558" stroke-width="4" stroke-linecap="round"/>
+  <text x="54" y="39" font-family="system-ui, sans-serif" font-size="26" font-weight="700" fill="#182036">Team notes</text>
+</svg>

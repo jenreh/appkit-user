@@ -1,0 +1,27 @@
+[project]
+name = "reflex-notes"
+version = "0.1.0"
+description = "Example: a Reflex app with a login and a user administration from appkit-user"
+requires-python = ">=3.14"
+dependencies = [
+    "aiosqlite>=0.22.1",
+    "appkit-user",
+]
+
+[dependency-groups]
+dev = ["pytest>=9.2.0", "pytest-asyncio>=1.5.0"]
+
+[tool.uv]
+package = false
+
+# Use the packages of this checkout. Remove this section in your own project, so that uv
+# installs the packages from PyPI.
+[tool.uv.sources]
+appkit-auth = { path = "../../components/appkit-auth", editable = true }
+appkit-user = { path = "../../components/appkit-user", editable = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

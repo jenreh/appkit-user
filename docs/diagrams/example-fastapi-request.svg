@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 396" width="920" height="396" role="img" aria-labelledby="title desc">
+  <title id="title">Checks before a note is deleted in the FastAPI example</title>
+  <desc id="desc">appkit-auth checks the origin, the session and the permission. Then the app finds the note and checks the author. Each failed check ends with an error.</desc>
+  <style>
+    .bg { fill: url(#paper); stroke: #e3e6ee; }
+    .pool { fill: #ffffff; fill-opacity: .55; stroke: #a9b1c4; }
+    .task { fill: #ffffff; stroke: #7c859b; }
+    .shape { fill: #ffffff; stroke: #7c859b; stroke-width: 1.4; }
+    .end { stroke-width: 3; }
+    .fail { fill: #fdf5f4; stroke: #b8574e; }
+    .bolt { fill: #b8574e; }
+    .line { fill: none; stroke: #7c859b; stroke-width: 1.3; }
+    .bad { stroke: #b8574e; }
+    .mark { stroke: #7c859b; stroke-width: 2.4; }
+    .tip { fill: #7c859b; }
+    .tip-bad { fill: #b8574e; }
+    text { font: 12px Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #454e65; }
+    .name { font-weight: 500; fill: #182036; }
+    .lane { font-size: 12px; font-weight: 600; fill: #866a2e; }
+    @media (prefers-color-scheme: dark) {
+      .bg { stroke: #2b3040; }
+      .p1 { stop-color: #1b1f2b; }
+      .p2 { stop-color: #14171f; }
+      .pool { fill-opacity: .025; stroke: #4a5269; }
+      .task, .shape { fill: #232836; stroke: #8d97b0; }
+      .fail { fill: #35252a; stroke: #de8a82; }
+      .bolt, .tip-bad { fill: #de8a82; }
+      .line, .mark { stroke: #8d97b0; }
+      .bad { stroke: #de8a82; }
+      .tip { fill: #8d97b0; }
+      text { fill: #c3cade; }
+      .name { fill: #eef0f7; }
+      .lane { fill: #d9b978; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop class="p1" offset="0" stop-color="#fcfdfe"/><stop class="p2" offset="1" stop-color="#f3f5f9"/></linearGradient>
+    <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0 1 L10 5 L0 9 z"/></marker>
+    <marker id="tip-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip-bad" d="M0 1 L10 5 L0 9 z"/></marker>
+  </defs>
+  <rect class="bg" x=".5" y=".5" width="919" height="395" rx="14"/>
+  <rect class="pool" x="16" y="20" width="888" height="178"/>
+  <path class="pool" d="M44 20 V198"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 109) rotate(-90)">appkit-auth</text>
+  <rect class="pool" x="16" y="198" width="888" height="178"/>
+  <path class="pool" d="M44 198 V376"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 287) rotate(-90)">Your app</text>
+  <path class="line" d="M92 64 H132" marker-end="url(#tip)"/>
+  <path class="line bad" d="M184 102 V126" marker-end="url(#tip-bad)"/>
+  <path class="line" d="M236 64 H254" marker-end="url(#tip)"/>
+  <path class="line bad" d="M306 102 V126" marker-end="url(#tip-bad)"/>
+  <path class="line" d="M358 64 H376" marker-end="url(#tip)"/>
+  <path class="line bad" d="M428 102 V126" marker-end="url(#tip-bad)"/>
+  <path class="line" d="M480 64 H550 V214" marker-end="url(#tip)"/>
+  <path class="line bad" d="M550 280 V304" marker-end="url(#tip-bad)"/>
+  <path class="line" d="M602 242 H620" marker-end="url(#tip)"/>
+  <path class="line bad" d="M672 280 V304" marker-end="url(#tip-bad)"/>
+  <path class="line" d="M724 242 H742" marker-end="url(#tip)"/>
+  <path class="line" d="M846 242 H868" marker-end="url(#tip)"/>
+  <circle class="shape" cx="80" cy="64" r="12"/>
+  <text x="80" y="93" text-anchor="middle">DELETE</text>
+  <text x="80" y="108" text-anchor="middle">request</text>
+  <rect class="task" x="132" y="36" width="104" height="56" rx="9"/>
+  <text x="184" y="68" class="name" text-anchor="middle">Check the origin</text>
+  <circle class="shape fail" cx="184" cy="92" r="10"/><circle class="shape fail" cx="184" cy="92" r="7.5"/>
+  <path class="bolt" transform="translate(184 92) scale(.75)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <circle class="shape end fail" cx="184" cy="140.0" r="12"/>
+  <path class="bolt" transform="translate(184 140.0)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <text x="184" y="169" text-anchor="middle">403</text>
+  <text x="184" y="184" text-anchor="middle">origin_refused</text>
+  <rect class="task" x="254" y="36" width="104" height="56" rx="9"/>
+  <text x="306" y="60.5" class="name" text-anchor="middle">Look up the</text>
+  <text x="306" y="75.5" class="name" text-anchor="middle">session</text>
+  <circle class="shape fail" cx="306" cy="92" r="10"/><circle class="shape fail" cx="306" cy="92" r="7.5"/>
+  <path class="bolt" transform="translate(306 92) scale(.75)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <circle class="shape end fail" cx="306" cy="140.0" r="12"/>
+  <path class="bolt" transform="translate(306 140.0)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <text x="306" y="169" text-anchor="middle">401</text>
+  <text x="306" y="184" text-anchor="middle">not_authenticated</text>
+  <rect class="task" x="376" y="36" width="104" height="56" rx="9"/>
+  <text x="428" y="60.5" class="name" text-anchor="middle">Check the</text>
+  <text x="428" y="75.5" class="name" text-anchor="middle">permission</text>
+  <circle class="shape fail" cx="428" cy="92" r="10"/><circle class="shape fail" cx="428" cy="92" r="7.5"/>
+  <path class="bolt" transform="translate(428 92) scale(.75)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <circle class="shape end fail" cx="428" cy="140.0" r="12"/>
+  <path class="bolt" transform="translate(428 140.0)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <text x="428" y="169" text-anchor="middle">403</text>
+  <text x="428" y="184" text-anchor="middle">permission_denied</text>
+  <rect class="task" x="498" y="214" width="104" height="56" rx="9"/>
+  <text x="550" y="246" class="name" text-anchor="middle">Find the note</text>
+  <circle class="shape fail" cx="550" cy="270" r="10"/><circle class="shape fail" cx="550" cy="270" r="7.5"/>
+  <path class="bolt" transform="translate(550 270) scale(.75)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <circle class="shape end fail" cx="550" cy="318.0" r="12"/>
+  <path class="bolt" transform="translate(550 318.0)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <text x="550" y="347" text-anchor="middle">404</text>
+  <text x="550" y="362" text-anchor="middle">note_not_found</text>
+  <rect class="task" x="620" y="214" width="104" height="56" rx="9"/>
+  <text x="672" y="238.5" class="name" text-anchor="middle">Check the</text>
+  <text x="672" y="253.5" class="name" text-anchor="middle">author</text>
+  <circle class="shape fail" cx="672" cy="270" r="10"/><circle class="shape fail" cx="672" cy="270" r="7.5"/>
+  <path class="bolt" transform="translate(672 270) scale(.75)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <circle class="shape end fail" cx="672" cy="318.0" r="12"/>
+  <path class="bolt" transform="translate(672 318.0)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <text x="672" y="347" text-anchor="middle">403</text>
+  <text x="672" y="362" text-anchor="middle">not_your_note</text>
+  <rect class="task" x="742" y="214" width="104" height="56" rx="9"/>
+  <text x="794" y="246" class="name" text-anchor="middle">Delete the note</text>
+  <circle class="shape end" cx="880" cy="242" r="12"/>
+  <text x="880" y="271" text-anchor="middle">204</text>
+</svg>

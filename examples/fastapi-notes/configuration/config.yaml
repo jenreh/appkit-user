@@ -1,0 +1,16 @@
+profile: local
+app:
+  version: "0.1.0"
+  name: fastapi-notes
+  logging: logging.yaml
+  database:
+    type: sqlite
+    url: sqlite+aiosqlite:///notes.db
+    encryption_key: secret:app-db-encryption-key
+  authentication:
+    # The address that users type into the browser.
+    server_url: http://localhost
+    server_port: 8000
+    # Browsers share cookies between all ports of a host. With a name of its own, the
+    # cookie is not overwritten by another app on localhost.
+    session_cookie_name: fastapi_notes_session

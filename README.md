@@ -134,6 +134,14 @@ This is only an excerpt. [Reflex apps](https://github.com/jenreh/appkit-user/blo
 > [!NOTE]
 > The texts of the pages, components and emails are in German.
 
+## Examples
+
+Two small apps show the packages in use. Each has an SQLite database with dummy data, and a
+page with diagrams that explains how it works.
+
+- [fastapi-notes](https://github.com/jenreh/appkit-user/blob/main/docs/examples/fastapi.md) is a FastAPI app with a JavaScript frontend that needs a login.
+- [reflex-notes](https://github.com/jenreh/appkit-user/blob/main/docs/examples/reflex.md) is a Reflex app with roles and a user administration.
+
 ## Agent skill
 
 This repository is a plugin marketplace with one plugin, `appkit-user`, which teaches
@@ -151,6 +159,7 @@ coding agents how to use the package. The plugin lives in `agent-plugin/` and fo
 - [Reflex apps](https://github.com/jenreh/appkit-user/blob/main/docs/user/reflex.md) is the guide for appkit-user.
 - The [user guide](https://github.com/jenreh/appkit-user/blob/main/docs/user/index.md) lists all pages, e.g. about the configuration, OAuth, emails and testing.
 - [Migrate to 2.0](https://github.com/jenreh/appkit-user/blob/main/docs/user/migration-2.0.md) lists what to change in an app that uses an earlier version.
+- The [examples](https://github.com/jenreh/appkit-user/blob/main/docs/examples/index.md) are two finished apps that you can start.
 - The [developer guide](https://github.com/jenreh/appkit-user/blob/main/docs/developer/index.md) covers the checkout, the architecture and releases.
 
 ## Security

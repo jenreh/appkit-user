@@ -6,7 +6,7 @@ silent: true
 
 vars:
   RUNNER: uv run
-  SRC_DIRS: components scripts tests
+  SRC_DIRS: components examples scripts tests
 
 tasks:
   # ----------------------------------------------------------------------------
@@ -16,6 +16,14 @@ tasks:
   test:
     desc: Run pytest with coverage
     cmd: "{{.RUNNER}} pytest --cov"
+
+  test:examples:
+    desc: Run the tests of the examples
+    # With the environment of this checkout. Each example has a configuration of its
+    # own, so it needs its own process and folder.
+    cmds:
+      - for: [fastapi-notes, reflex-notes]
+        cmd: cd examples/{{.ITEM}} && {{.RUNNER}} --project ../.. pytest
 
   lint:
     desc: Run linting with ruff, type checking with ty and the import contracts

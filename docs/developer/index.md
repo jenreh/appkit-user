@@ -8,8 +8,14 @@ The dev container has both.
 ```sh
 task init
 task test
+task test:examples
 task lint
 ```
+
+`task test:examples` runs the tests of the apps in
+[examples](https://github.com/jenreh/appkit-user/tree/main/examples). The examples use the
+packages of this checkout, so these tests fail if a change breaks an app. Update the page
+of an [example](../examples/index.md) when you change its code.
 
 The tests of the database upgrade also run on PostgreSQL if you give them a server.
 They are skipped without it, but not in CI. Each test creates its own database and
@@ -54,8 +60,12 @@ as described in its repository, then run `pypress docs`. Update
 `docs/pypress.json` when you add a page.
 
 The diagrams are plain SVG files in `docs/diagrams/`. Edit them by hand, and check
-them in light and dark mode. The pages load them from the `main` branch on GitHub, so
-open the changed file itself in a browser. When you change the code they show, update them too.
+them in light and dark mode. When you change the code they show, update them too. The pages
+in `docs/` link to them with a relative path, so `pypress docs` shows your changes. The
+READMEs load them from the `main` branch on GitHub, because PyPI needs a full URL.
+
+Draw a flow in BPMN notation. `docs/diagrams/example-fastapi-login.svg` is an example to copy
+from.
 
 ## History
 

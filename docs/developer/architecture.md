@@ -2,7 +2,7 @@
 
 This repository has two packages, which are always released together with the same version.
 
-![appkit-user has the pages, components, states and guards. appkit-auth has the FastAPI routers, the services and the repositories. appkit-user and the routers call the services](https://raw.githubusercontent.com/jenreh/appkit-user/main/docs/diagrams/modules.svg)
+![appkit-user has the pages, components, states and guards. appkit-auth has the FastAPI routers, the services and the repositories. appkit-user and the routers call the services](../diagrams/modules.svg)
 
 | Package | Content |
 | --- | --- |
