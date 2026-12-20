@@ -11,6 +11,8 @@ along. You have to change some imports. Your configuration file, your database a
 sessions of your users stay valid. The pages, events, components and decorators of
 `appkit_user` keep their names.
 
+Version 2.0 needs appkit-commons 2.0 or newer.
+
 ## 1. Change the imports
 
 The old paths are gone, so a path that you miss raises an `ImportError`.
@@ -49,6 +51,11 @@ These names stay in `appkit_user` but have another module:
 | `authentication.session_validation`: `LOGIN_ROUTE`, `is_public_route`, `is_route_allowed_for_pending`, `is_session_filter_enabled`, `is_state_gating_enabled`, `public_state_patterns`, `welcome_route` | `authentication.route_access` |
 
 `AuthenticationConfiguration` stays in `appkit_user.configuration`. Register it as before.
+
+In 1.24.0, the functions of `public_path` were in `appkit_commons.public_path`. They are in
+`appkit_auth.public_path` now.
+
+Search for the old paths in your tests too, because `patch("appkit_user…")` has them as text.
 
 ## 2. Replace the repository for users
 
@@ -106,7 +113,8 @@ ones. Alembic imports all revisions, so one old import stops every command:
 from appkit_auth.database import create_user_tables, drop_user_tables, is_app_object
 ```
 
-You need no new revision, because the tables are the same.
+You need no new revision, because the tables are the same. At the first start, the app
+adds the table `auth_schema_version`, where it notes the version of the tables.
 
 ## 4. Check your REST routes
 
