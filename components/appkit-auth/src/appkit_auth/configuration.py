@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import urlsplit, urlunsplit
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings
 
 from appkit_auth.origins import DEFAULT_PORTS, exact_origin, origin_of
@@ -150,6 +150,42 @@ class LoginRateLimitConfig(BaseConfig):
     lockout_minutes: int = Field(default=15, ge=1)
 
 
+class JwtConfig(BaseConfig):
+    """Settings for JWT access tokens.
+
+    The keys are checked when they are used first, not here: pydantic would
+    repeat an unusable key in its error message.
+    """
+
+    # HS256 signs with a shared secret of at least 32 bytes, ES256 with a
+    # private P-256 key in PEM format. With ES256, other services can verify
+    # the tokens with the public key.
+    algorithm: Literal["HS256", "ES256"] = "HS256"
+    signing_key: SecretStr
+    # Name of the signing key. Change it together with the key.
+    key_id: str = Field(default="1", min_length=1)
+    # Older keys by their key_id, until their last tokens have expired. For
+    # ES256 the public keys.
+    verification_keys: dict[str, SecretStr] = {}
+    # Who issues the tokens. By default the origin of the app.
+    issuer: str = ""
+    # The API for which the tokens are meant.
+    audience: str = Field(min_length=1)
+    # A revoked access token works until it expires, so keep this short.
+    access_token_minutes: int = Field(default=5, ge=1)
+    refresh_token_days: int = Field(default=14, ge=1)
+    leeway_seconds: int = Field(default=10, ge=0)
+
+    @field_validator("verification_keys")
+    @classmethod
+    def _check_key_ids(
+        cls, keys: dict[str, SecretStr], info: ValidationInfo
+    ) -> dict[str, SecretStr]:
+        if info.data.get("key_id") in keys:
+            raise ValueError(f"{info.data['key_id']!r} is the id of the signing key")
+        return keys
+
+
 class AuthConfiguration(BaseSettings):
     """Settings of the authentication backend.
 
@@ -197,6 +233,9 @@ class AuthConfiguration(BaseSettings):
 
     # Throttle for failed password logins
     login_rate_limit: LoginRateLimitConfig = LoginRateLimitConfig()
+
+    # JWT access tokens. Without these settings every JWT is refused.
+    jwt: JwtConfig | None = None
 
     @field_validator("trusted_origins")
     @classmethod

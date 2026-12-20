@@ -39,6 +39,10 @@ class PasswordChangeRequest(_Request):
     new_password: str
 
 
+class RefreshRequest(_Request):
+    refresh_token: str
+
+
 class UserCreateRequest(_Request):
     """A new user. Without a password it can only sign in with OAuth."""
 
@@ -115,6 +119,13 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"  # noqa: S105
     expires_in: int
+
+
+class JwtResponse(TokenResponse):
+    """An access token and the refresh token that gets the next one."""
+
+    refresh_token: str
+    refresh_expires_in: int
 
 
 class RoleResponse(BaseModel):

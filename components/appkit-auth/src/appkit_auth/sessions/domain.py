@@ -3,8 +3,17 @@
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
+from typing import Final
 
 from appkit_auth.users import User
+
+# Refresh tokens share the table of the sessions. The prefix tells them apart.
+REFRESH_TOKEN_PREFIX: Final = "rt."  # noqa: S105
+
+
+def is_refresh_token(token: str) -> bool:
+    """Whether the token can only be exchanged and is no session token."""
+    return token.startswith(REFRESH_TOKEN_PREFIX)
 
 
 class SessionStatus(StrEnum):
@@ -51,6 +60,7 @@ class StoredSession:
 class IssuedSession:
     """A new session. This is the only time when its token is known."""
 
+    session_id: int
     token: str = field(repr=False)
     expires_at: datetime
     user: User

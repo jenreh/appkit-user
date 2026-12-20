@@ -14,6 +14,7 @@ from appkit_auth.fastapi.dependencies import (
     require_session,
 )
 from appkit_auth.fastapi.errors import ErrorDetail, ErrorResponse
+from appkit_auth.fastapi.jwt_routes import jwt_router
 from appkit_auth.fastapi.login_routes import auth_router, token_router
 from appkit_auth.fastapi.oauth_routes import oauth_router
 from appkit_auth.fastapi.password_routes import password_router
@@ -29,6 +30,7 @@ __all__ = [
     "add_cors",
     "auth_router",
     "current_session",
+    "jwt_router",
     "oauth_router",
     "password_router",
     "require_admin",

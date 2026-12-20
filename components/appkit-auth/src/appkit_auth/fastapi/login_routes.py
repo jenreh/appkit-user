@@ -23,7 +23,12 @@ from appkit_auth.fastapi.schemas import (
 )
 from appkit_auth.login import LoginOutcome, LoginResult
 from appkit_auth.sessions import IssuedSession
-from appkit_auth.wiring import get_access_policy, get_login_service, get_session_service
+from appkit_auth.wiring import (
+    get_access_policy,
+    get_jwt_service,
+    get_login_service,
+    get_session_service,
+)
 
 __all__ = ["auth_router", "token_router"]
 
@@ -65,6 +70,10 @@ async def login(
 )
 async def logout(credential: SentCredential, response: Response) -> None:
     """End the session. An ended or unknown session is not an error."""
+    if credential.kind is CredentialKind.JWT:
+        if service := get_jwt_service():
+            await service.end_session(credential.token)
+        return
     await get_session_service().revoke(credential.token)
     if credential.kind is CredentialKind.COOKIE:
         clear_session_cookie(response)
@@ -77,12 +86,18 @@ async def me(current: CurrentSession) -> SessionResponse:
 
 
 @auth_router.post(
-    "/session/prolong", operation_id="auth_prolong", responses=documented(401, 403)
+    "/session/prolong", operation_id="auth_prolong", responses=documented(400, 401, 403)
 )
 async def prolong(
     credential: SentCredential, request: Request, response: Response
 ) -> ProlongedResponse:
     """Give the session its full lifetime again."""
+    if credential.kind is CredentialKind.JWT:
+        raise api_error(
+            status.HTTP_400_BAD_REQUEST,
+            "use_refresh",
+            "An access token can't be prolonged. Use the refresh token.",
+        )
     expires_at = await get_session_service().prolong(credential.token)
     if expires_at is None:
         raise not_authenticated(request, credential, "nothing to prolong")

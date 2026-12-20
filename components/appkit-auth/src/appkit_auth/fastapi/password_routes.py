@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from appkit_auth.fastapi.cookies import clear_session_cookie
 from appkit_auth.fastapi.credentials import CredentialKind, SentCredential
-from appkit_auth.fastapi.dependencies import RequiredSession
+from appkit_auth.fastapi.dependencies import CheckedSession
 from appkit_auth.fastapi.errors import api_error, documented, no_store
 from appkit_auth.fastapi.schemas import (
     PasswordChangeRequest,
@@ -69,7 +69,7 @@ async def reset_confirm(body: ResetConfirmRequest) -> None:
 )
 async def change(
     body: PasswordChangeRequest,
-    user: RequiredSession,
+    user: CheckedSession,
     credential: SentCredential,
     response: Response,
 ) -> None:

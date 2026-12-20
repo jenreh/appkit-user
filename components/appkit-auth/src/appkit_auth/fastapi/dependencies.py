@@ -15,8 +15,13 @@ from appkit_auth.fastapi.credentials import (
     SentCredential,
 )
 from appkit_auth.fastapi.errors import api_error
+from appkit_auth.sessions import SessionStatus, SessionValidationResult
 from appkit_auth.users import User, is_pending_approval
-from appkit_auth.wiring import get_access_policy, get_session_validator
+from appkit_auth.wiring import (
+    get_access_policy,
+    get_jwt_service,
+    get_session_validator,
+)
 
 __all__ = [
     "CurrentSession",
@@ -50,9 +55,7 @@ async def current_session(credential: SentCredential, request: Request) -> Sessi
         HTTPException: 401 if there is no valid session, 403 if a page of a
             foreign origin writes with the cookie.
     """
-    if credential.kind in {CredentialKind.NONE, CredentialKind.JWT}:
-        raise not_authenticated(request, credential, "no usable credential")
-    result = await _VALIDATOR.validate(credential.token)
+    result = await _check_in_database(credential)
     if not result.is_valid or result.user is None:
         raise not_authenticated(request, credential, result.status)
     return SessionInfo(result.user, result.expires_at)
@@ -61,32 +64,41 @@ async def current_session(credential: SentCredential, request: Request) -> Sessi
 type CurrentSession = Annotated[SessionInfo, Depends(current_session)]
 
 
-async def require_session(current: CurrentSession, request: Request) -> User:
+async def require_session(credential: SentCredential, request: Request) -> User:
     """The user of a request, whom an administrator has approved.
+
+    A JWT is checked without the database. So it works until it expires, even
+    if the user has signed out or lost rights in the meantime.
 
     Raises:
         HTTPException: 401 if there is no valid session, 403 if the user still
             awaits approval or a foreign page writes with the cookie.
     """
-    if is_pending_approval(current.user):
-        logger.warning(
-            "Request of pending user_id=%s denied: path=%s",
-            current.user.user_id,
-            request.url.path,
-        )
-        raise api_error(
-            status.HTTP_403_FORBIDDEN,
-            "approval_pending",
-            "An administrator has to approve this account first.",
-        )
-    return current.user
+    if credential.kind is not CredentialKind.JWT:
+        return _approved((await current_session(credential, request)).user, request)
+    service = get_jwt_service()
+    user = service.verify(credential.token) if service else None
+    if user is None:
+        raise not_authenticated(request, credential, "invalid access token")
+    return _approved(user, request)
 
 
 type RequiredSession = Annotated[User, Depends(require_session)]
 
 
-async def require_admin(user: RequiredSession, request: Request) -> User:
-    """The user of a request, who is an administrator. Otherwise 403."""
+async def require_checked_session(current: CurrentSession, request: Request) -> User:
+    """Like ``require_session``, but it asks the database for a JWT too."""
+    return _approved(current.user, request)
+
+
+type CheckedSession = Annotated[User, Depends(require_checked_session)]
+
+
+async def require_admin(user: CheckedSession, request: Request) -> User:
+    """The user of a request, who is an administrator. Otherwise 403.
+
+    It always asks the database, so lost rights count at once.
+    """
     if not user.is_admin:
         raise _permission_denied(request, user, "administrator")
     return user
@@ -126,6 +138,32 @@ def require_permission(name: str) -> Callable[..., Awaitable[User]]:
         return user
 
     return check
+
+
+async def _check_in_database(credential: Credential) -> SessionValidationResult:
+    match credential.kind:
+        case CredentialKind.NONE:
+            return SessionValidationResult(SessionStatus.ABSENT)
+        case CredentialKind.JWT:
+            service = get_jwt_service()
+            if service is None:
+                return SessionValidationResult(SessionStatus.ABSENT)
+            return await service.check(credential.token)
+        case _:
+            return await _VALIDATOR.validate(credential.token)
+
+
+def _approved(user: User, request: Request) -> User:
+    if not is_pending_approval(user):
+        return user
+    logger.warning(
+        "Request of pending user_id=%s denied: path=%s", user.user_id, request.url.path
+    )
+    raise api_error(
+        status.HTTP_403_FORBIDDEN,
+        "approval_pending",
+        "An administrator has to approve this account first.",
+    )
 
 
 def not_authenticated(

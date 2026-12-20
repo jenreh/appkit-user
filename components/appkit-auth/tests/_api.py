@@ -11,6 +11,7 @@ from appkit_auth.fastapi import (
     RequiredSession,
     add_cors,
     auth_router,
+    jwt_router,
     oauth_router,
     password_router,
     require_permission,
@@ -35,6 +36,7 @@ def build_app() -> FastAPI:
     for router in (
         auth_router,
         token_router,
+        jwt_router,
         password_router,
         oauth_router,
         users_router,

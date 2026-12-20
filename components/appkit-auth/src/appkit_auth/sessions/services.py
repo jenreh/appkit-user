@@ -9,6 +9,7 @@ import logging
 import secrets
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
+from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Final, Protocol
 
@@ -18,6 +19,7 @@ from appkit_auth.sessions.domain import (
     SessionStatus,
     SessionValidationResult,
     StoredSession,
+    is_refresh_token,
 )
 from appkit_auth.users import User
 
@@ -37,7 +39,9 @@ class SessionReader(Protocol):
 class SessionAdder(Protocol):
     """Saves a new session."""
 
-    async def add(self, user_id: int, token: str, expires_at: datetime) -> None: ...
+    async def add(self, user_id: int, token: str, expires_at: datetime) -> int:
+        """Returns the id of the new row."""
+        ...
 
 
 class SessionStore(SessionReader, SessionAdder, Protocol):
@@ -68,23 +72,30 @@ class SessionIssuer:
     Login services use it to create the session in their own transaction.
     """
 
-    def __init__(self, lifetime: timedelta, clock: Clock) -> None:
+    def __init__(self, lifetime: timedelta, clock: Clock, prefix: str = "") -> None:
         self._lifetime = lifetime
         self._clock = clock
+        self._prefix = prefix
 
     def expiry(self) -> datetime:
         """When a session ends that starts or is prolonged now."""
         return self._clock() + self._lifetime
 
     async def issue(self, sessions: SessionAdder, user: User) -> IssuedSession:
-        issued = IssuedSession(
+        """Create a session and save it."""
+        new = self.renew(0, user)
+        session_id = await sessions.add(user.user_id, new.token, new.expires_at)
+        return replace(new, session_id=session_id)
+
+    def renew(self, session_id: int, user: User) -> IssuedSession:
+        """A new token and expiry for a saved session. Nothing is saved yet."""
+        return IssuedSession(
+            session_id=session_id,
             # URL-safe, so it survives cookie encoding.
-            token=secrets.token_urlsafe(_TOKEN_BYTES),
+            token=f"{self._prefix}{secrets.token_urlsafe(_TOKEN_BYTES)}",
             expires_at=self.expiry(),
             user=user,
         )
-        await sessions.add(user.user_id, issued.token, issued.expires_at)
-        return issued
 
 
 class SessionService:
@@ -112,7 +123,7 @@ class SessionService:
 
     async def current_user(self, token: str, user_id: int = 0) -> User | None:
         """The user of a valid session. Users who await approval count too."""
-        if not token.strip():
+        if not _is_session_token(token):
             return None
 
         async def read(sessions: SessionStore) -> User | None:
@@ -127,7 +138,7 @@ class SessionService:
         Returns:
             The new expiry, or None if there is no valid session.
         """
-        if not token.strip():
+        if not _is_session_token(token):
             return None
 
         async def extend(sessions: SessionStore) -> datetime | None:
@@ -142,7 +153,7 @@ class SessionService:
 
     async def revoke(self, token: str, user_id: int = 0) -> None:
         """End one session. An unknown token is not an error."""
-        if token.strip():
+        if _is_session_token(token):
             await self._transaction(lambda sessions: sessions.remove(token, user_id))
 
     async def revoke_all(self, user_id: int) -> int:
@@ -173,6 +184,10 @@ class SessionService:
             return await operation(work.sessions)
 
 
+def _is_session_token(token: str) -> bool:
+    return bool(token and token.strip()) and not is_refresh_token(token)
+
+
 class SessionValidator:
     """Answers "is this session token still good?" without changing anything."""
 
@@ -200,7 +215,7 @@ class SessionValidator:
             The validation result; ``user`` and ``expires_at`` are only set for
             a VALID session.
         """
-        if not session_id or not session_id.strip():
+        if not _is_session_token(session_id):
             return SessionValidationResult(SessionStatus.ABSENT)
 
         try:

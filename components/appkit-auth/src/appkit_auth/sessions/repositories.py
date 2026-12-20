@@ -2,7 +2,7 @@ import re
 from datetime import UTC, datetime
 from typing import Any, Final, cast
 
-from sqlalchemy import CursorResult, delete, select
+from sqlalchemy import CursorResult, delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from appkit_auth.database.entities import UserSessionEntity
@@ -167,6 +167,14 @@ def _to_aware_utc(value: datetime) -> datetime:
     return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
 
 
+def _stored(row: UserSessionEntity) -> StoredSession:
+    return StoredSession(
+        session_id=row.id,
+        user=User.model_validate(row.user) if row.user else None,
+        expires_at=_to_aware_utc(row.expires_at),
+    )
+
+
 class SqlSessionStore:
     """The sessions in one open transaction."""
 
@@ -177,14 +185,14 @@ class SqlSessionStore:
         row = await self._row(token, user_id)
         if row is None:
             return None
-        return StoredSession(
-            session_id=row.id,
-            user=User.model_validate(row.user) if row.user else None,
-            expires_at=_to_aware_utc(row.expires_at),
-        )
+        return _stored(row)
 
-    async def add(self, user_id: int, token: str, expires_at: datetime) -> None:
-        await session_repo.create(
+    async def find_by_id(self, session_id: int, user_id: int) -> StoredSession | None:
+        row = await self._owned_row(session_id, user_id)
+        return _stored(row) if row is not None else None
+
+    async def add(self, user_id: int, token: str, expires_at: datetime) -> int:
+        row = await session_repo.create(
             self._session,
             UserSessionEntity(
                 user_id=user_id,
@@ -192,6 +200,22 @@ class SqlSessionStore:
                 expires_at=_to_naive_utc(expires_at),
             ),
         )
+        return row.id
+
+    async def replace(
+        self, session_id: int, old: str, new: str, expires_at: datetime
+    ) -> bool:
+        """One statement, so only one of two parallel requests succeeds."""
+        result = await self._session.execute(
+            update(UserSessionEntity)
+            .where(
+                UserSessionEntity.id == session_id,
+                UserSessionEntity.session_id == hash_token(old),
+            )
+            .values(session_id=hash_token(new), expires_at=_to_naive_utc(expires_at))
+            .execution_options(synchronize_session=False)
+        )
+        return cast("CursorResult[Any]", result).rowcount == 1
 
     async def extend(self, session_id: int, expires_at: datetime) -> None:
         row = await session_repo.find_by_id(self._session, session_id)
@@ -203,8 +227,19 @@ class SqlSessionStore:
         if row is not None:
             await self._session.delete(row)
 
+    async def remove_by_id(self, session_id: int, user_id: int) -> None:
+        row = await self._owned_row(session_id, user_id)
+        if row is not None:
+            await self._session.delete(row)
+
     async def remove_all(self, user_id: int) -> int:
         return await session_repo.delete_all_by_user_id(self._session, user_id)
+
+    async def _owned_row(
+        self, session_id: int, user_id: int
+    ) -> UserSessionEntity | None:
+        row = await session_repo.find_by_id(self._session, session_id)
+        return row if row is not None and row.user_id == user_id else None
 
     async def _row(self, token: str, user_id: int) -> UserSessionEntity | None:
         if user_id > 0:
