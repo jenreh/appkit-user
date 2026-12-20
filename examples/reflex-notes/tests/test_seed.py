@@ -1,5 +1,9 @@
 """The password of the demo users."""
 
+import logging
+
+import pytest
+
 from appkit_auth.login import LoginOutcome
 from appkit_auth.passwords.policy import broken_rules
 from appkit_auth.wiring import get_login_service, get_user_service
@@ -28,3 +32,12 @@ async def test_demo_users_sign_in_with_the_demo_password(database: None) -> None
     result = await get_login_service().authenticate("erin@example.com", DEMO_PASSWORD)
 
     assert result.outcome == LoginOutcome.SUCCESS
+
+
+async def test_log_names_no_password(
+    database: None, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.DEBUG):
+        await main()
+
+    assert DEMO_PASSWORD not in caplog.text

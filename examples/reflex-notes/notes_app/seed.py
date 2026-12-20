@@ -79,7 +79,7 @@ async def main() -> None:
         await seed(DEMO_PASSWORD)
     finally:
         await get_async_session_manager().close()
-    logger.info("Sign in as erin@example.com with the password %s", DEMO_PASSWORD)
+    logger.info("Sign in as erin@example.com with the password from README.md")
 
 
 if __name__ == "__main__":
