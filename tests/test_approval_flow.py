@@ -6,8 +6,6 @@ the handler decorators, the shared pending helpers, the admin notification
 and the configuration defaults.
 """
 
-from __future__ import annotations
-
 import asyncio
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta

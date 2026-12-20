@@ -6,8 +6,6 @@ bootstrap events, public routes, the cached-expiry fast path, database-backed
 denial, the fail-closed error paths, the kill switch and installation.
 """
 
-from __future__ import annotations
-
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace

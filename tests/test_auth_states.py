@@ -5,8 +5,6 @@ Covers session creation, lookup, the DB retry helper, termination and
 prolongation.
 """
 
-from __future__ import annotations
-
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 

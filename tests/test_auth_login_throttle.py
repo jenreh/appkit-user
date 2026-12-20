@@ -1,8 +1,6 @@
 # ruff: noqa: SLF001, S105, S106
 """Password login: throttle and forced password change."""
 
-from __future__ import annotations
-
 from collections.abc import Iterator
 from contextlib import contextmanager
 from unittest.mock import AsyncMock, MagicMock, patch

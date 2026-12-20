@@ -5,8 +5,6 @@ Covers user CRUD, search filtering, role extraction,
 modal management, pagination, and auth-decorated flows.
 """
 
-from __future__ import annotations
-
 from collections.abc import AsyncGenerator, Iterator
 from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, MagicMock, patch

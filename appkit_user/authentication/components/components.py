@@ -7,11 +7,11 @@ import reflex as rx
 
 import appkit_mantine as mn
 from appkit_commons.registry import service_registry
-from appkit_user.authentication.states import LOGIN_ROUTE, LoginState, UserSession
+from appkit_user.authentication.states import LoginState, UserSession
 from appkit_user.configuration import AuthenticationConfiguration
 
 logger = logging.getLogger(__name__)
-ComponentCallable = Callable[[], rx.Component]
+type ComponentCallable = Callable[[], rx.Component]
 
 
 @functools.lru_cache(maxsize=1)
@@ -214,5 +214,5 @@ def requires_authenticated(
     return rx.cond(
         UserSession.is_authenticated,
         rx.fragment(*children),
-        fallback if fallback is not None else rx.redirect(LOGIN_ROUTE),
+        fallback,
     )

@@ -7,8 +7,6 @@ by ``user_id``, and the naive-UTC compensation for the ``auth_sessions``
 ``expires_at`` column.
 """
 
-from __future__ import annotations
-
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta

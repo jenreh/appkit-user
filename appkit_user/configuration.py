@@ -78,7 +78,7 @@ class AppleOAuthConfig(OAuthConfig):
     redirect_url: str | None = None
 
 
-AnyOAuthSetting = Annotated[
+type AnyOAuthSetting = Annotated[
     GithubOAuthConfig | AzureOAuthConfig | GoogleOAuthConfig | AppleOAuthConfig,
     Field(discriminator="provider"),
 ]
@@ -119,7 +119,7 @@ class MockEmailConfig(EmailProviderConfig):
     from_email: str = "noreply@localhost"
 
 
-AnyEmailProviderConfig = Annotated[
+type AnyEmailProviderConfig = Annotated[
     ResendEmailConfig | AzureEmailConfig | MockEmailConfig,
     Field(discriminator="provider"),
 ]

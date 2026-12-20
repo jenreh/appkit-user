@@ -6,8 +6,6 @@ Covers the ``authenticated_user`` / ``is_authenticated`` computed vars, the
 a real Reflex state tree.
 """
 
-from __future__ import annotations
-
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
