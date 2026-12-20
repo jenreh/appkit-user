@@ -1,4 +1,4 @@
-"""Simplified OAuth2 configuration and utilities."""
+"""Talks to the identity providers."""
 
 import base64
 import hashlib
@@ -6,20 +6,16 @@ import json
 import logging
 import secrets
 import uuid
-from collections.abc import Sequence
 from typing import Any, cast
 
 from requests_oauthlib import OAuth2Session
 
 from appkit_auth.configuration import (
-    AppleOAuthConfig,
     AuthConfiguration,
     AzureOAuthConfig,
     GithubOAuthConfig,
-    GoogleOAuthConfig,
     OAuthConfig,
     OAuthProvider,
-    get_auth_config,
 )
 
 logger = logging.getLogger(__name__)
@@ -58,81 +54,39 @@ def generate_pkce_pair() -> tuple[str, str]:
     return code_verifier, code_challenge
 
 
-class OAuthService:
-    """Service class for OAuth2 operations."""
+class OAuthProviderClient:
+    """Speaks OAuth2 with the configured providers."""
 
-    providers: dict[str, OAuthConfig]
-    github_config: GithubOAuthConfig
-    azure_config: AzureOAuthConfig
-    google_config: GoogleOAuthConfig
-    apple_config: AppleOAuthConfig
-    azure_enabled: bool = False
-    github_enabled: bool = False
-    google_enabled: bool = False
-    apple_enabled: bool = False
-
-    def __init__(self, config: AuthConfiguration | None = None) -> None:
-        """Initialize OAuth service with configuration."""
-        if config is None:
-            config = get_auth_config()
-
-        if config is None:
-            raise RuntimeError(
-                "UserManagementConfiguration not initialized in registry"
-            )
-
-        self.server_url = config.server_url
-        self.server_port = config.server_port
+    def __init__(self, config: AuthConfiguration) -> None:
         self.public_base_url = config.public_base_url
-        self.github_config = None  # type: ignore[assignment]
-        self.azure_config = None  # type: ignore[assignment]
-        self.google_config = None  # type: ignore[assignment]
-        self.apple_config = None  # type: ignore[assignment]
+        self.providers: dict[str, OAuthConfig] = {
+            provider.provider.value: self._with_defaults(provider)
+            for provider in config.oauth_providers
+        }
 
-        self._initialize_providers(config.oauth_providers)
-
-    def _initialize_providers(self, oauth_providers: Sequence[OAuthConfig]) -> None:
-        """Initialize provider configurations from configured entries."""
-        self.providers = {}
-
-        for provider_config in oauth_providers:
-            normalized_config = self._apply_provider_defaults(provider_config)
-            provider_key = self._provider_key(normalized_config.provider)
-            self.providers[provider_key] = normalized_config
-
-            if provider_key == OAuthProvider.GITHUB.value:
-                self.github_config = cast("GithubOAuthConfig", normalized_config)
-                self.github_enabled = True
-            elif provider_key == OAuthProvider.AZURE.value:
-                self.azure_config = cast("AzureOAuthConfig", normalized_config)
-                self.azure_enabled = True
-            elif provider_key == OAuthProvider.GOOGLE.value:
-                self.google_config = cast("GoogleOAuthConfig", normalized_config)
-                self.google_enabled = True
-            elif provider_key == OAuthProvider.APPLE.value:
-                self.apple_config = cast("AppleOAuthConfig", normalized_config)
-                self.apple_enabled = True
-
-    def _apply_provider_defaults(self, provider_config: OAuthConfig) -> OAuthConfig:
-        """Apply provider-specific defaults and normalization."""
-        provider_key = self._provider_key(provider_config.provider)
-
-        if provider_config.redirect_url is None:
-            provider_config.redirect_url = (
-                f"{self.public_base_url}/oauth/{provider_key}/callback"
+    def _with_defaults(self, config: OAuthConfig) -> OAuthConfig:
+        """A copy with the callback URL and without placeholders."""
+        changes: dict[str, str] = {}
+        if config.redirect_url is None:
+            changes["redirect_url"] = (
+                f"{self.public_base_url}/oauth/{config.provider.value}/callback"
             )
+        if isinstance(config, AzureOAuthConfig):
+            changes["auth_url"] = config.auth_url.format(tenant=config.tenant_id)
+            changes["token_url"] = config.token_url.format(tenant=config.tenant_id)
+        return config.model_copy(update=changes)
 
-        if provider_key == OAuthProvider.AZURE.value and isinstance(
-            provider_config, AzureOAuthConfig
-        ):
-            provider_config.auth_url = provider_config.auth_url.format(
-                tenant=provider_config.tenant_id
-            )
-            provider_config.token_url = provider_config.token_url.format(
-                tenant=provider_config.tenant_id
-            )
+    def enabled_providers(self) -> list[str]:
+        """Names of the configured providers."""
+        return list(self.providers)
 
-        return provider_config
+    @property
+    def github_config(self) -> GithubOAuthConfig:
+        return cast("GithubOAuthConfig", self.providers[OAuthProvider.GITHUB])
+
+    @property
+    def azure_config(self) -> AzureOAuthConfig:
+        return cast("AzureOAuthConfig", self.providers[OAuthProvider.AZURE])
 
     def _as_provider(self, provider: OAuthProvider | str) -> OAuthProvider | str:
         if isinstance(provider, OAuthProvider):
@@ -240,8 +194,7 @@ class OAuthService:
         if not email:
             return False
 
-        azure_config = self.azure_config
-        tenant_id = (azure_config.tenant_id if azure_config else "").strip().lower()
+        tenant_id = self.azure_config.tenant_id.strip().lower()
         if tenant_id and tenant_id not in _SHARED_AZURE_TENANTS:
             try:
                 tenant_guid = str(uuid.UUID(tenant_id))
@@ -333,17 +286,6 @@ class OAuthService:
             auth_url, _ = oauth.authorization_url(config.auth_url)
 
         return auth_url, state, code_verifier
-
-    def get_redirect_url(self, provider: OAuthProvider | str) -> str:
-        """Get redirect URL for OAuth provider."""
-        config: OAuthConfig = self._get_provider_config(provider)
-        provider_value = (
-            provider.value if isinstance(provider, OAuthProvider) else str(provider)
-        )
-        return (
-            config.redirect_url
-            or f"{self.public_base_url}/oauth/{provider_value}/callback"
-        )
 
     def exchange_code_for_token(
         self,
@@ -478,7 +420,3 @@ class OAuthService:
                 provider_key, user_data, self._id_token_claims(token)
             )
         return self._normalize_user_data(provider_key, user_data)
-
-    def provider_supported(self, provider: OAuthProvider | str) -> bool:
-        prov = self._as_provider(provider)
-        return self._provider_key(prov) in self.providers

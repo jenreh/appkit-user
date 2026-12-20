@@ -7,6 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from appkit_auth.database.entities import UserSessionEntity
 from appkit_auth.hashing import hash_token
+from appkit_auth.sessions.domain import StoredSession
+from appkit_auth.users import User
 from appkit_commons.database.base_repository import BaseRepository
 
 _DIGEST_SHAPE: Final = re.compile(r"[0-9a-f]{64}")
@@ -156,11 +158,57 @@ class UserSessionRepository(BaseRepository[UserSessionEntity, AsyncSession]):
 session_repo = UserSessionRepository()
 
 
+def _to_naive_utc(value: datetime) -> datetime:
+    """``auth_sessions.expires_at`` has no time zone and holds UTC."""
+    return value.astimezone(UTC).replace(tzinfo=None)
+
+
+def _to_aware_utc(value: datetime) -> datetime:
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+
+
 class SqlSessionStore:
     """The sessions in one open transaction."""
 
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
+    async def find(self, token: str, user_id: int = 0) -> StoredSession | None:
+        row = await self._row(token, user_id)
+        if row is None:
+            return None
+        return StoredSession(
+            session_id=row.id,
+            user=User.model_validate(row.user) if row.user else None,
+            expires_at=_to_aware_utc(row.expires_at),
+        )
+
+    async def add(self, user_id: int, token: str, expires_at: datetime) -> None:
+        await session_repo.create(
+            self._session,
+            UserSessionEntity(
+                user_id=user_id,
+                session_id=hash_token(token),
+                expires_at=_to_naive_utc(expires_at),
+            ),
+        )
+
+    async def extend(self, session_id: int, expires_at: datetime) -> None:
+        row = await session_repo.find_by_id(self._session, session_id)
+        if row is not None:
+            row.expires_at = _to_naive_utc(expires_at)
+
+    async def remove(self, token: str, user_id: int = 0) -> None:
+        row = await self._row(token, user_id)
+        if row is not None:
+            await self._session.delete(row)
+
     async def remove_all(self, user_id: int) -> int:
         return await session_repo.delete_all_by_user_id(self._session, user_id)
+
+    async def _row(self, token: str, user_id: int) -> UserSessionEntity | None:
+        if user_id > 0:
+            return await session_repo.find_by_user_and_session_id(
+                self._session, user_id, token
+            )
+        return await session_repo.find_by_session_id(self._session, token)

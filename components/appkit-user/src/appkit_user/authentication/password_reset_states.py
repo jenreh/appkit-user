@@ -7,38 +7,35 @@ logic to :class:`PasswordResetService`.
 
 import logging
 from collections.abc import AsyncGenerator
+from typing import Final
 
 import reflex as rx
 
+from appkit_auth.passwords import (
+    ConfirmResetOutcome,
+    RequestResetOutcome,
+    ResetTokenStatus,
+    broken_rules,
+)
 from appkit_auth.passwords.policy import (
     MIN_PASSWORD_LENGTH,
     PASSWORD_MISMATCH_MESSAGE,
-    PASSWORD_REGEX,
     calculate_password_strength,
 )
-from appkit_auth.passwords.repositories import password_reset_token_repo
-
-# Re-exported for backwards compatibility with existing imports/tests.
-from appkit_auth.passwords.services import (
-    EMAIL_REGEX,
-    ConfirmResetOutcome,
-    RequestResetOutcome,
-    get_password_reset_service,
-)
-from appkit_auth.users.repositories import get_name_from_email, user_repo
-from appkit_commons.database.session import get_asyncdb_session
+from appkit_auth.users import get_name_from_email
+from appkit_auth.wiring import get_password_reset_service
 from appkit_user.authentication.access import public_state
 
 logger = logging.getLogger(__name__)
 
-__all__ = [
-    "EMAIL_REGEX",
-    "MIN_PASSWORD_LENGTH",
-    "PASSWORD_MISMATCH_MESSAGE",
-    "PASSWORD_REGEX",
-    "PasswordResetConfirmState",
-    "PasswordResetRequestState",
-]
+__all__ = ["PasswordResetConfirmState", "PasswordResetRequestState"]
+
+_TOKEN_ERRORS: Final = {
+    ResetTokenStatus.UNKNOWN: "Ungültiger oder abgelaufener Token.",
+    ResetTokenStatus.USED: "Dieser Token wurde bereits verwendet.",
+    ResetTokenStatus.EXPIRED: "Dieser Token ist abgelaufen.",
+    ResetTokenStatus.USER_NOT_FOUND: "Benutzer nicht gefunden.",
+}
 
 
 @public_state
@@ -114,7 +111,7 @@ class PasswordResetConfirmState(rx.State):
     async def validate_token(self) -> AsyncGenerator:
         """Validate token from URL on page load."""
         # Extract token from URL query params
-        self.token = self.router.page.params.get("token", "")
+        self.token = self.router.url.query_parameters.get("token", "")
 
         if not self.token:
             self.token_error = "Kein gültiger Token gefunden."  # noqa: S105
@@ -122,47 +119,23 @@ class PasswordResetConfirmState(rx.State):
             return
 
         try:
-            async with get_asyncdb_session() as db:
-                token_entity = await password_reset_token_repo.find_by_token(
-                    db, self.token
-                )
-
-                if not token_entity:
-                    self.token_error = "Ungültiger oder abgelaufener Token."  # noqa: S105
-                    logger.warning("Invalid password reset token presented")
-                    yield rx.redirect("/password-reset")
-                    return
-
-                if not token_entity.is_valid():
-                    if token_entity.is_used:
-                        self.token_error = "Dieser Token wurde bereits verwendet."  # noqa: S105
-                    else:
-                        self.token_error = "Dieser Token ist abgelaufen."  # noqa: S105
-                    logger.warning(
-                        "Invalid token state: used=%s, expired=%s",
-                        token_entity.is_used,
-                        token_entity.is_expired(),
-                    )
-                    yield rx.redirect("/password-reset")
-                    return
-
-                # Load user info for display
-                user_entity = await user_repo.find_by_id(db, token_entity.user_id)
-                if user_entity:
-                    self.user_email = user_entity.email or ""
-                    self.user_name = (
-                        get_name_from_email(user_entity.email, user_entity.name) or ""
-                    )
-                    self.user_id = user_entity.id
-                else:
-                    self.token_error = "Benutzer nicht gefunden."  # noqa: S105
-                    yield rx.redirect("/password-reset")
-                    return
-
+            inspection = await get_password_reset_service().inspect_token(self.token)
         except Exception:
             logger.exception("Error validating token")
             self.token_error = "Fehler bei der Token-Validierung."  # noqa: S105
             yield rx.redirect("/password-reset")
+            return
+
+        user = inspection.user
+        if user is None:
+            logger.warning("Password reset token refused: %s", inspection.status)
+            self.token_error = _TOKEN_ERRORS[inspection.status]
+            yield rx.redirect("/password-reset")
+            return
+
+        self.user_email = user.email
+        self.user_name = get_name_from_email(user.email, user.name) or ""
+        self.user_id = user.user_id
 
     @rx.event
     def set_new_password(self, value: str) -> None:
@@ -198,20 +171,25 @@ class PasswordResetConfirmState(rx.State):
         yield
 
         try:
-            result = await get_password_reset_service().confirm_reset(
-                self.token, self.new_password, self.confirm_password
+            if (
+                not broken_rules(self.new_password)
+                and self.new_password != self.confirm_password
+            ):
+                self.password_error = PASSWORD_MISMATCH_MESSAGE
+                yield
+                return
+
+            outcome = await get_password_reset_service().confirm_reset(
+                self.token, self.new_password
             )
 
-            match result.outcome:
+            match outcome:
                 case ConfirmResetOutcome.INVALID_PASSWORD:
                     self.password_error = (
                         f"Passwort muss mindestens {MIN_PASSWORD_LENGTH} Zeichen "
                         "lang sein und Großbuchstaben, Kleinbuchstaben, Zahlen und "
                         "Sonderzeichen enthalten."
                     )
-                    yield
-                case ConfirmResetOutcome.PASSWORD_MISMATCH:
-                    self.password_error = PASSWORD_MISMATCH_MESSAGE
                     yield
                 case ConfirmResetOutcome.INVALID_TOKEN:
                     yield rx.toast.error(
@@ -234,11 +212,11 @@ class PasswordResetConfirmState(rx.State):
                         position="top-right",
                     )
                     yield rx.redirect("/login")
-                case _:
-                    yield rx.toast.error(
-                        "Fehler beim Zurücksetzen des Passworts.",
-                        position="top-right",
-                    )
 
+        except Exception:
+            logger.exception("Password reset failed")
+            yield rx.toast.error(
+                "Fehler beim Zurücksetzen des Passworts.", position="top-right"
+            )
         finally:
             self.is_loading = False

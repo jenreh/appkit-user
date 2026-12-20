@@ -1,43 +1,29 @@
-import asyncio
 import logging
-import secrets
-from collections.abc import AsyncGenerator, Callable, Iterator
+from collections.abc import AsyncGenerator, Iterator
 from datetime import UTC, datetime, timedelta
-from typing import Any, Final
+from typing import Final
 
 import reflex as rx
 from reflex.event import EventSpec
 from reflex.state import BaseState
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from appkit_auth.database.entities import (
-    OAuthStateEntity,
-    UserEntity,
-    UserSessionEntity,
-)
-from appkit_auth.login.throttle import get_login_throttle
-from appkit_auth.oauth.provider import OAuthService
-from appkit_auth.oauth.repositories import oauth_state_repo
-from appkit_auth.passwords.domain import PasswordResetType
-from appkit_auth.passwords.repositories import password_reset_token_repo
+from appkit_auth.configuration import OAuthProvider
+from appkit_auth.login import LoginOutcome, LoginResult
+from appkit_auth.oauth import OAuthLoginError, UnsupportedProviderError
 from appkit_auth.public_path import safe_redirect_path, strip_public_prefix
-from appkit_auth.sessions.domain import SessionStatus, SessionValidationResult
-from appkit_auth.sessions.repositories import session_repo
-from appkit_auth.sessions.services import SessionValidator
-from appkit_auth.users.domain import User, is_pending_approval
-from appkit_auth.users.repositories import OAuthUserResult, user_repo
-from appkit_auth.wiring import get_approval_notifier
-from appkit_commons.database.session import get_asyncdb_session
+from appkit_auth.sessions import IssuedSession, SessionStatus, SessionValidationResult
+from appkit_auth.users import User, is_pending_approval
+from appkit_auth.wiring import (
+    get_login_service,
+    get_oauth_login_service,
+    get_session_service,
+    get_session_validator,
+)
 from appkit_user.authentication.access import public_event
 from appkit_user.authentication.route_access import LOGIN_ROUTE, welcome_route
 from appkit_user.configuration import get_user_config
 
 logger = logging.getLogger(__name__)
-
-
-def _session_timeout() -> timedelta:
-    """Session lifetime, resolved lazily from configuration."""
-    return timedelta(minutes=get_user_config().session_timeout)
 
 
 def _session_monitor_interval() -> timedelta:
@@ -57,29 +43,6 @@ def _locked_message(retry_after: int) -> str:
     )
 
 
-async def _forced_reset_url(db: AsyncSession, user_entity: UserEntity) -> str:
-    """Route of the reset page with a one-time token for ``user_entity``.
-
-    Used when the password is right but must be replaced before a session is
-    created (``needs_password_reset``).
-    """
-    expiry = get_user_config().password_reset.token_expiry_minutes
-    _, raw_token = await password_reset_token_repo.create_token(
-        db,
-        user_id=user_entity.id,
-        email=user_entity.email or "",
-        reset_type=PasswordResetType.ADMIN_FORCED,
-        expiry_minutes=expiry,
-    )
-    await db.commit()
-    return f"{PASSWORD_RESET_CONFIRM_ROUTE}?token={raw_token}"
-
-
-def _generate_auth_token() -> str:
-    """Generate a secure auth token (URL-safe, so it survives cookie encoding)."""
-    return secrets.token_urlsafe(TOKEN_BYTES)
-
-
 def storage_key(name: str, prefix: str) -> str:
     """Local storage key of ``name`` for the app with ``prefix``."""
     return f"{prefix}{name}"
@@ -91,7 +54,6 @@ def app_storage_key(name: str) -> str:
 
 
 _STORAGE_KEY_PREFIX: Final = get_user_config().effective_storage_key_prefix
-_SESSION_VALIDATOR: Final = SessionValidator()
 
 AUTH_TOKEN_REFRESH_DELTA: Final = timedelta(
     minutes=get_user_config().auth_token_refresh_delta
@@ -103,8 +65,6 @@ SESSION_COOKIE_SECURE: Final = get_user_config().session_cookie_secure
 AUTH_TOKEN_LOCAL_STORAGE_KEY: Final = app_storage_key("_auth_token")
 OAUTH_STATE_LOCAL_STORAGE_KEY: Final = app_storage_key("_oauth_state")
 LOGIN_REDIRECT_LOCAL_STORAGE_KEY: Final = app_storage_key("login_redirect_to")
-
-TOKEN_BYTES: Final = 48  # 384 bits of entropy
 
 LOGOUT_ROUTE: Final = "/login"
 
@@ -202,80 +162,13 @@ class UserSession(rx.State):
         if not self.session_cookie and self.auth_token:
             self.session_cookie = self.auth_token
 
-    async def _execute_db_operation(
-        self, operation: Callable[[AsyncSession], Any]
-    ) -> Any:
-        """Execute a database operation with retry logic for transient errors.
-
-        Args:
-            operation: An async function that takes a DB session and returns a result.
-
-        Returns:
-            The result of the operation.
-
-        Raises:
-            Exception: If the operation fails after all retries.
-        """
-        max_retries = 3
-        retry_delay = 0.5
-        last_exception = None
-
-        for attempt in range(max_retries):
-            try:
-                async with get_asyncdb_session() as session:
-                    return await operation(session)
-            except Exception as e:
-                last_exception = e
-                # Only retry on operational errors (like connection closed),
-                # but simpler to retry on any error for now given we see "SSL closed".
-                if attempt < max_retries - 1:
-                    wait_time = retry_delay * (2**attempt)
-                    logger.warning(
-                        "Database op failed for user=%s (%d/%d): %s. Retry in %.1fs...",
-                        self.user_id,
-                        attempt + 1,
-                        max_retries,
-                        str(e),
-                        wait_time,
-                    )
-                    await asyncio.sleep(wait_time)
-                else:
-                    logger.error(
-                        "Database op failed for user=%s after %d attempts: %s",
-                        self.user_id,
-                        max_retries,
-                        str(e),
-                    )
-
-        if last_exception:
-            raise last_exception
-
-        return None
-
-    async def _find_valid_session(self, db: AsyncSession) -> UserSessionEntity | None:
-        """Find valid session by user_id+token or token alone (fallback)."""
-        if self.user_id > 0:
-            return await session_repo.find_by_user_and_session_id(
-                db, self.user_id, self.auth_token
-            )
-        if self.auth_token:
-            return await session_repo.find_by_session_id(db, self.auth_token)
-        return None
-
-    async def _create_session(self, db: AsyncSession, user_entity: UserEntity) -> None:
-        """Create a new authenticated session for the user."""
-        self.auth_token = _generate_auth_token()
-        expires_at = datetime.now(UTC) + _session_timeout()
-        await session_repo.save(
-            db,
-            user_entity.id,
-            self.auth_token,
-            expires_at.replace(tzinfo=None),
-        )
-        self.session_cookie = self.auth_token
-        self._trust_session_until(expires_at)
-        self.user_id = user_entity.id
-        self.user = User.model_validate(user_entity)
+    def _start_session(self, issued: IssuedSession) -> None:
+        """Adopt a session that was just created."""
+        self.auth_token = issued.token
+        self.session_cookie = issued.token
+        self.user = issued.user
+        self.user_id = issued.user.user_id
+        self._trust_session_until(issued.expires_at)
 
     @rx.var(cache=True, interval=AUTH_TOKEN_REFRESH_DELTA)
     async def authenticated_user(self) -> User | None:
@@ -287,26 +180,17 @@ class UserSession(rx.State):
             The User instance if authenticated, None otherwise.
         """
 
-        async def _check(db: AsyncSession) -> User | None:
-            user_session = await self._find_valid_session(db)
-
-            if user_session is None or user_session.is_expired():
-                return None
-
-            # Deactivated users are refused like SessionValidator._classify does;
-            # pending (unverified) users are still returned.
-            if user_session.user and user_session.user.is_active:
-                return User.model_validate(user_session.user)
-            return None
-
         try:
-            user: User | None = await self._execute_db_operation(_check)
-            if user:
-                self.user = user
-                self.user_id = user.user_id
-            return user
-        except Exception:
+            user = await get_session_service().current_user(
+                self.auth_token, self.user_id
+            )
+        except Exception as e:
+            logger.error("Could not read the session: %s", e)
             return None
+        if user:
+            self.user = user
+            self.user_id = user.user_id
+        return user
 
     @rx.var(cache=True, interval=AUTH_TOKEN_REFRESH_DELTA)
     async def is_authenticated(self) -> bool:
@@ -320,23 +204,13 @@ class UserSession(rx.State):
 
     @rx.event
     async def terminate_session(self) -> EventSpec | None:
-        """Terminate the current session and clear storage.
-
-        Includes retry logic to handle transient database connection errors
-        that may occur due to stale SSL connections in the pool.
-        """
+        """Terminate the current session and clear storage."""
         logger.debug("Terminating session for user_id=%s", self.user_id)
-
-        async def _terminate(session: AsyncSession) -> None:
-            await session_repo.delete_by_user_and_session_id(
-                session, self.user_id, self.auth_token
-            )
-
         try:
-            await self._execute_db_operation(_terminate)
+            await get_session_service().revoke(self.auth_token, self.user_id)
         except Exception as e:
-            # Continue cleanup even if DB delete fails
-            logger.debug("Ignored error during session termination: %s", e)
+            # The browser has to forget the session even if the database fails.
+            logger.error("Could not delete the session: %s", e)
 
         # Cleared explicitly *before* reset(): terminate_session is also invoked
         # on LoginState, and reset() skips vars inherited from a parent state —
@@ -376,38 +250,16 @@ class UserSession(rx.State):
 
         **IMPORTANT**: This should NEVER be called from check_auth(),
         authenticated_user, is_authenticated, or any automatic mechanism.
-
-        Includes error handling for transient database connection issues.
         """
-        if self.user_id <= 0 or not self.auth_token:
-            return
-
-        async def _prolong(session: AsyncSession) -> None:
-            user_session = await session_repo.find_by_user_and_session_id(
-                session, self.user_id, self.auth_token
-            )
-            if (
-                user_session
-                and not user_session.is_expired()
-                # Never keep a deactivated or deleted user's session alive.
-                and user_session.user is not None
-                and user_session.user.is_active
-            ):
-                new_expires_at = datetime.now(UTC) + _session_timeout()
-                # Store naive UTC to fix DB timezone mismatch on TIMESTAMP columns
-                user_session.expires_at = new_expires_at.replace(tzinfo=None)
-                await session.commit()
-                self._trust_session_until(new_expires_at)
-                logger.debug(
-                    "Session prolonged for user_id=%s, new expiry=%s",
-                    self.user_id,
-                    new_expires_at,
-                )
-
         try:
-            await self._execute_db_operation(_prolong)
+            expires_at = await get_session_service().prolong(
+                self.auth_token, self.user_id
+            )
         except Exception as e:
-            logger.debug("Failed to prolong session (already logged): %s", e)
+            logger.error("Could not prolong the session: %s", e)
+            return
+        if expires_at is not None:
+            self._trust_session_until(expires_at)
 
     @rx.event
     @public_event
@@ -427,15 +279,13 @@ class LoginState(UserSession):
     is_loading: bool = False
     error_message: str = ""
 
-    _oauth_service: OAuthService = OAuthService()
-
     # Error messages for login status
-    _LOGIN_ERROR_MESSAGES: dict[str, str] = {
-        "invalid_credentials": "Ungültiger Benutzername oder Passwort.",
-        "inactive": (
+    _LOGIN_ERROR_MESSAGES: dict[LoginOutcome, str] = {
+        LoginOutcome.INVALID_CREDENTIALS: "Ungültiger Benutzername oder Passwort.",
+        LoginOutcome.INACTIVE: (
             "Ihr Konto wurde deaktiviert. Bitte wenden Sie sich an einen Administrator."
         ),
-        "not_verified": (
+        LoginOutcome.NOT_VERIFIED: (
             "Ihr Konto wurde noch nicht verifiziert. "
             "Bitte wenden Sie sich an einen Administrator."
         ),
@@ -444,22 +294,22 @@ class LoginState(UserSession):
     @rx.var
     def enable_azure_oauth(self) -> bool:
         """Whether Azure OAuth is enabled."""
-        return self._oauth_service.azure_enabled
+        return OAuthProvider.AZURE in get_oauth_login_service().enabled_providers()
 
     @rx.var
     def enable_github_oauth(self) -> bool:
         """Whether GitHub OAuth is enabled."""
-        return self._oauth_service.github_enabled
+        return OAuthProvider.GITHUB in get_oauth_login_service().enabled_providers()
 
     @rx.var
     def enable_google_oauth(self) -> bool:
         """Whether Google OAuth is enabled."""
-        return self._oauth_service.google_enabled
+        return OAuthProvider.GOOGLE in get_oauth_login_service().enabled_providers()
 
     @rx.var
     def enable_apple_oauth(self) -> bool:
         """Whether Apple OAuth is enabled."""
-        return self._oauth_service.apple_enabled
+        return OAuthProvider.APPLE in get_oauth_login_service().enabled_providers()
 
     async def _prepare_login(self) -> str:
         """Prepare for login: save redirect, terminate old session. Returns redirect."""
@@ -483,45 +333,13 @@ class LoginState(UserSession):
         await self._prepare_login()
 
         try:
-            username = str(form_data["username"])
-            client = str(getattr(self.router.session, "client_ip", "") or "")
-            throttle = get_login_throttle()
-            retry_after = await throttle.retry_after(username, client)
-            if retry_after:
-                logger.warning("Login refused for a locked key (client=%s)", client)
-                self.error_message = _locked_message(retry_after)
-                yield rx.toast.error(self.error_message, position="top-right")
-                return
-
-            async with get_asyncdb_session() as db:
-                user_entity, status = await user_repo.get_login_status_by_credentials(
-                    db, username, form_data["password"]
-                )
-
-                if status == "invalid_credentials":
-                    await throttle.record_failure(username, client)
-
-                if status != "success" or user_entity is None:
-                    logger.warning("Login denied: status=%s client=%s", status, client)
-                    self.error_message = self._LOGIN_ERROR_MESSAGES.get(status, "")
-                    if self.error_message:
-                        yield rx.toast.error(self.error_message, position="top-right")
-                    return
-
-                await throttle.record_success(username)
-                logger.info(
-                    "Login succeeded: user_id=%s client=%s", user_entity.id, client
-                )
-
-                if user_entity.needs_password_reset:
-                    reset_url = await _forced_reset_url(db, user_entity)
-                    yield rx.toast.info(FORCED_RESET_MESSAGE, position="top-right")
-                    yield rx.redirect(reset_url)
-                    return
-
-                await self._create_session(db, user_entity)
-
-            yield LoginState.redir()
+            result = await get_login_service().login(
+                str(form_data["username"]),
+                form_data["password"],
+                str(getattr(self.router.session, "client_ip", "") or ""),
+            )
+            for event in self._answer_login(result):
+                yield event
 
         except Exception:
             logger.exception("Login failed")
@@ -530,61 +348,56 @@ class LoginState(UserSession):
         finally:
             self.is_loading = False
 
+    def _answer_login(self, result: LoginResult) -> list[EventSpec]:
+        """Adopt the new session, or tell why there is none."""
+        if result.session is not None:
+            self._start_session(result.session)
+            return [LoginState.redir()]  # type: ignore[operator, list-item]
+        if result.outcome is LoginOutcome.PASSWORD_RESET_REQUIRED:
+            return [
+                rx.toast.info(FORCED_RESET_MESSAGE, position="top-right"),
+                rx.redirect(
+                    f"{PASSWORD_RESET_CONFIRM_ROUTE}?token={result.reset_token}"
+                ),
+            ]
+        self.error_message = (
+            _locked_message(result.retry_after)
+            if result.outcome is LoginOutcome.LOCKED
+            else self._LOGIN_ERROR_MESSAGES[result.outcome]
+        )
+        return [rx.toast.error(self.error_message, position="top-right")]
+
     @rx.event
     @public_event
     async def login_with_provider(self, provider_name: str) -> EventSpec | None:
         """Start OAuth login flow."""
+        self.is_loading = True
+        self.error_message = ""
+        provider = str(getattr(provider_name, "value", provider_name))
         try:
-            self.is_loading = True
-            self.error_message = ""
-
             await self._prepare_login()
-
-            provider_str = getattr(provider_name, "value", str(provider_name))
-
-            if not self._oauth_service.provider_supported(provider_str):
-                self.error_message = f"Unknown provider: {provider_name}"
-                return rx.toast.info(  # type: ignore[no-any-return]
-                    f"Der Anbieter {provider_name} wird nicht unterstützt.",
-                    position="top-right",
-                )
-
-            auth_url, state, code_verifier = self._oauth_service.get_auth_url(
-                provider_str
+            request = await get_oauth_login_service().begin(
+                provider, browser_id=self.router.session.client_token
             )
-
-            async with get_asyncdb_session() as db:
-                await self._store_oauth_state(db, state, provider_str, code_verifier)
-
-            # Bind the state to this browser: the callback only accepts a state
-            # that matches the value this user agent stored before redirecting.
-            self.oauth_state = state
-
-            return rx.redirect(auth_url)
-
+        except UnsupportedProviderError:
+            self.is_loading = False
+            # The name comes from the client, so only known ones are shown.
+            shown = provider if provider in OAuthProvider else "?"
+            self.error_message = f"Unknown provider: {shown}"
+            return rx.toast.info(  # type: ignore[no-any-return]
+                f"Der Anbieter {shown} wird nicht unterstützt.",
+                position="top-right",
+            )
         except Exception:
             logger.exception("Login with provider failed")
             self.error_message = "Login fehlgeschlagen. Bitte versuchen Sie es erneut."
             self.is_loading = False
             return None
 
-    async def _store_oauth_state(
-        self, db: AsyncSession, state: str, provider: str, code_verifier: str | None
-    ) -> None:
-        """Store OAuth state for CSRF protection."""
-        session_id = self.router.session.client_token
-
-        await oauth_state_repo.delete_expired(db)
-        await oauth_state_repo.delete_by_session_id(db, session_id=session_id)
-
-        oauth_state = OAuthStateEntity(
-            session_id=session_id,
-            state=state,
-            provider=provider,
-            code_verifier=code_verifier,
-            expires_at=datetime.now(UTC) + _session_timeout(),
-        )
-        await oauth_state_repo.create(db, oauth_state)
+        # Bind the state to this browser: the callback only accepts a state
+        # that matches the value this user agent stored before redirecting.
+        self.oauth_state = request.state
+        return rx.redirect(request.url)
 
     @rx.event
     @public_event
@@ -592,7 +405,8 @@ class LoginState(UserSession):
         """Generic OAuth callback handler."""
         try:
             params = self.router.url.query_parameters
-            logger.debug("OAuth callback for %s: %s", provider, params)
+            # The parameters hold the code and the state, so they are not logged.
+            logger.debug("OAuth callback for %s", provider)
 
             error = params.get("error")
             if error:
@@ -607,52 +421,17 @@ class LoginState(UserSession):
                 )
                 return
 
-            # CSRF / login-fixation guard: the state must match the one this
-            # browser stored when it started the flow. Without this an attacker
-            # can replay their own (code, state) pair into a victim's browser
-            # and silently log the victim into the attacker's account.
+            # The state works once, and only in the browser that started the login.
             expected_state = self.oauth_state
             self.oauth_state = ""
-            if not expected_state or not secrets.compare_digest(expected_state, state):
-                logger.warning(
-                    "OAuth callback state mismatch for provider=%s", provider
-                )
-                yield rx.toast.error("Invalid or expired state", position="top-right")
-                return
-
-            new_pending_user: User | None = None
-            async with get_asyncdb_session() as db:
-                await oauth_state_repo.delete_expired(db)
-
-                oauth_state = await oauth_state_repo.find_valid_by_state_and_provider(
-                    db, state=state, provider=provider
-                )
-                if not oauth_state:
-                    yield rx.toast.error("Invalid or expired state")
-                    return
-
-                try:
-                    oauth_user = await self._exchange_oauth_and_get_user(
-                        db, provider, code, state, oauth_state.code_verifier
-                    )
-                except ValueError as e:
-                    yield rx.toast.error(str(e), position="top-right")
-                    return
-
-                await self._create_session(db, oauth_user.user)
-                await oauth_state_repo.delete(db, oauth_state)
-                if oauth_user.created and is_pending_approval(self.user):
-                    new_pending_user = self.user
-
-            # Scheduled once the session block has committed the new user.
-            if new_pending_user is not None:
-                logger.info(
-                    "New user_id=%s awaits admin approval", new_pending_user.user_id
-                )
-                get_approval_notifier().schedule(new_pending_user)
-
+            login = await get_oauth_login_service().complete(
+                provider, code, state, expected_state
+            )
+            self._start_session(login.session)
             yield LoginState.redir()
 
+        except OAuthLoginError as error:
+            yield rx.toast.error(str(error), position="top-right")
         except Exception:
             logger.exception("OAuth callback failed")
             yield rx.toast.error(
@@ -661,39 +440,6 @@ class LoginState(UserSession):
             )
         finally:
             self.is_loading = False
-
-    async def _exchange_oauth_and_get_user(
-        self,
-        db: AsyncSession,
-        provider: str,
-        code: str,
-        state: str,
-        code_verifier: str | None,
-    ) -> OAuthUserResult:
-        """Exchange OAuth code for token and get/create user.
-
-        ``OAuthService`` talks to the provider through ``requests_oauthlib``,
-        which is blocking. Running it inline would stall the whole event loop —
-        and therefore every other connected user — for two HTTP round-trips, so
-        both calls are pushed onto a worker thread.
-        """
-        token = await asyncio.to_thread(
-            self._oauth_service.exchange_code_for_token,
-            provider,
-            code,
-            state,
-            code_verifier,
-        )
-        user_info = await asyncio.to_thread(
-            self._oauth_service.get_user_info, provider, token
-        )
-        return await user_repo.resolve_oauth_user(
-            db,
-            user_info,
-            provider,
-            token,
-            require_approval=get_user_config().require_admin_approval,
-        )
 
     @rx.event
     async def logout(self) -> list[EventSpec]:
@@ -759,7 +505,7 @@ class LoginState(UserSession):
         ``authenticated_user``, so an approval shows on the next page load.
         """
         token = self.session_cookie or self.auth_token
-        result = await _SESSION_VALIDATOR.validate(token, self.user_id)
+        result = await get_session_validator().validate(token, self.user_id)
         if not result.is_valid:
             return rx.redirect(self.login_route)
         self._cache_session(result)
@@ -789,7 +535,7 @@ class LoginState(UserSession):
             return None
 
         logger.debug("Auth check for user_id=%s", self.user_id)
-        result = await _SESSION_VALIDATOR.validate(self.auth_token, self.user_id)
+        result = await get_session_validator().validate(self.auth_token, self.user_id)
 
         if result.is_valid:
             self._cache_session(result)

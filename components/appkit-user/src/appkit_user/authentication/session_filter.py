@@ -69,10 +69,11 @@ from reflex_base.event import Event
 from reflex_base.registry import RegisteredEventHandler, RegistrationContext
 
 from appkit_auth.public_path import safe_redirect_path, strip_public_prefix
+from appkit_auth.sessions import SessionValidator
 from appkit_auth.sessions.domain import SessionStatus
-from appkit_auth.sessions.services import SessionValidator
 from appkit_auth.startup import user_database_lifespan
 from appkit_auth.users.domain import is_pending_approval
+from appkit_auth.wiring import get_session_validator
 from appkit_user.authentication.access import is_admin_state, is_public_handler
 from appkit_user.authentication.route_access import (
     LOGIN_ROUTE,
@@ -225,7 +226,7 @@ class SessionFilter(Middleware):
             validator: Session validator to use; a default one is created when
                 omitted. Injectable for tests.
         """
-        self._validator = validator or SessionValidator()
+        self._validator = validator or get_session_validator()
 
     async def preprocess(
         self,

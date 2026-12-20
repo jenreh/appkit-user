@@ -72,7 +72,7 @@ class AppleOAuthConfig(OAuthConfig):
     auth_url: str = "https://appleid.apple.com/auth/authorize"
     token_url: str = "https://appleid.apple.com/auth/token"  # noqa: S105
     # Apple serves no userinfo endpoint; identity claims come from the
-    # `id_token` in the token response (see OAuthService._apple_user_info).
+    # `id_token` in the token response (see OAuthProviderClient._apple_user_info).
     user_url: str = ""
     redirect_url: str | None = None
 

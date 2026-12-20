@@ -12,6 +12,7 @@ from appkit_auth.users import (
     UserCreate,
     UserNotFoundError,
     UserUpdate,
+    get_name_from_email,
 )
 from appkit_auth.users.services import UserService
 from appkit_auth.wiring import get_user_service
@@ -250,3 +251,19 @@ class TestApprove:
     async def test_unknown_user(self, service: UserService) -> None:
         with pytest.raises(UserNotFoundError):
             await service.approve(99)
+
+
+@pytest.mark.parametrize(
+    ("email", "name", "expected"),
+    [
+        ("john.doe@example.com", "John Doe", "John Doe"),
+        ("john.doe@example.com", None, "john.doe"),
+        ("john.doe@example.com", "   ", "john.doe"),
+        ("no-address", "", ""),
+        (None, None, None),
+    ],
+)
+def test_get_name_from_email(
+    email: str | None, name: str | None, expected: str | None
+) -> None:
+    assert get_name_from_email(email, name) == expected

@@ -7,12 +7,12 @@ from fastapi import Depends, HTTPException, status
 from starlette.requests import Request
 
 from appkit_auth.fastapi.cookies import session_cookie_token
-from appkit_auth.sessions.services import SessionValidator
 from appkit_auth.users.domain import User, is_pending_approval
+from appkit_auth.wiring import get_session_validator
 
 logger = logging.getLogger(__name__)
 
-_VALIDATOR: Final = SessionValidator()
+_VALIDATOR: Final = get_session_validator()
 
 
 async def require_session(request: Request) -> User:

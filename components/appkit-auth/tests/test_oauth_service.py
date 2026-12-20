@@ -1,4 +1,4 @@
-"""Tests for OAuthService."""
+"""Tests for OAuthProviderClient."""
 
 import base64
 import json
@@ -13,7 +13,7 @@ from appkit_auth.configuration import (
     GithubOAuthConfig,
     OAuthProvider,
 )
-from appkit_auth.oauth.provider import OAuthService, generate_pkce_pair
+from appkit_auth.oauth.provider import OAuthProviderClient, generate_pkce_pair
 from appkit_auth.testing import set_public_path_prefix
 
 
@@ -46,8 +46,8 @@ class TestGeneratePkcePair:
         assert challenge1 != challenge2
 
 
-class TestOAuthService:
-    """Test suite for OAuthService class."""
+class TestOAuthProviderClient:
+    """Test suite for OAuthProviderClient class."""
 
     @pytest.fixture
     def github_config(self) -> GithubOAuthConfig:
@@ -80,37 +80,29 @@ class TestOAuthService:
         )
 
     @pytest.fixture
-    def oauth_service(self, auth_config: AuthConfiguration) -> OAuthService:
+    def oauth_service(self, auth_config: AuthConfiguration) -> OAuthProviderClient:
         """Provide OAuth service instance."""
-        with patch("appkit_auth.oauth.provider.get_auth_config") as mock_registry:
-            mock_registry.return_value = auth_config
-            return OAuthService(config=auth_config)
+        return OAuthProviderClient(config=auth_config)
 
-    def test_oauth_service_initialization(self, oauth_service: OAuthService) -> None:
-        """OAuthService initializes correctly with config and providers."""
-        assert oauth_service.public_base_url == "http://localhost:3000"
-        assert oauth_service.server_url == "http://localhost"
-        assert oauth_service.server_port == 3000
-        assert oauth_service.github_enabled is True
-        assert oauth_service.azure_enabled is True
+    def test_registered_configuration_stays_unchanged(self) -> None:
+        """Other code reads the same objects, and the tenant may still change."""
+        config = AuthConfiguration(
+            server_url="https://x",
+            server_port=443,
+            oauth_providers=[
+                AzureOAuthConfig(client_id="id", client_secret="s", tenant_id="t1")  # noqa: S106
+            ],
+        )
+        before = config.model_copy(deep=True)
 
-        # Check configs are set
-        assert oauth_service.github_config is not None
-        assert oauth_service.github_config.client_id == "test_github_client_id"
-        assert oauth_service.azure_config is not None
-        assert oauth_service.azure_config.client_id == "test_azure_client_id"
+        service = OAuthProviderClient(config)
 
-        # Check providers dict
-        assert OAuthProvider.GITHUB in oauth_service.providers
-        assert OAuthProvider.AZURE in oauth_service.providers
+        assert "/t1/" in service.azure_config.auth_url
+        assert "/t1/" in service.azure_config.token_url
+        assert config == before
 
-    def test_oauth_service_missing_config_raises(self) -> None:
-        """OAuthService raises RuntimeError when config missing."""
-        with patch("appkit_auth.oauth.provider.get_auth_config") as mock_registry:
-            mock_registry.return_value = None
-
-            with pytest.raises(RuntimeError, match="not initialized in registry"):
-                OAuthService(config=None)
+    def test_enabled_providers(self, oauth_service: OAuthProviderClient) -> None:
+        assert oauth_service.enabled_providers() == ["github", "azure"]
 
     @pytest.mark.parametrize(
         ("provider_input", "expected"),
@@ -121,7 +113,7 @@ class TestOAuthService:
     )
     def test_as_provider(
         self,
-        oauth_service: OAuthService,
+        oauth_service: OAuthProviderClient,
         provider_input: str | OAuthProvider,
         expected: OAuthProvider,
     ) -> None:
@@ -137,7 +129,7 @@ class TestOAuthService:
     )
     def test_get_provider_config(
         self,
-        oauth_service: OAuthService,
+        oauth_service: OAuthProviderClient,
         provider: str | OAuthProvider,
         expected_client_id: str,
     ) -> None:
@@ -146,7 +138,7 @@ class TestOAuthService:
         assert config.client_id == expected_client_id
 
     def test_get_provider_config_unsupported_raises(
-        self, oauth_service: OAuthService
+        self, oauth_service: OAuthProviderClient
     ) -> None:
         """_get_provider_config raises ValueError for unsupported provider."""
         with pytest.raises(ValueError, match="Unsupported OAuth provider"):
@@ -198,7 +190,7 @@ class TestOAuthService:
     )
     def test_normalize_user_data(
         self,
-        oauth_service: OAuthService,
+        oauth_service: OAuthProviderClient,
         provider: OAuthProvider,
         raw_data: dict,
         expected: dict,
@@ -224,14 +216,14 @@ class TestOAuthService:
         ],
     )
     def test_convert_upn_to_email(
-        self, oauth_service: OAuthService, upn: str, expected_email: str
+        self, oauth_service: OAuthProviderClient, upn: str, expected_email: str
     ) -> None:
         """_convert_upn_to_email handles various UPN formats."""
         assert oauth_service._convert_upn_to_email(upn) == expected_email
 
     @patch("appkit_auth.oauth.provider.OAuth2Session")
     def test_get_auth_url_github(
-        self, mock_oauth_session: Mock, oauth_service: OAuthService
+        self, mock_oauth_session: Mock, oauth_service: OAuthProviderClient
     ) -> None:
         """get_auth_url generates GitHub authorization URL."""
         mock_session_instance = MagicMock()
@@ -254,7 +246,7 @@ class TestOAuthService:
         self,
         mock_generate_pkce: Mock,
         mock_oauth_session: Mock,
-        oauth_service: OAuthService,
+        oauth_service: OAuthProviderClient,
     ) -> None:
         """get_auth_url generates Azure authorization URL with PKCE."""
         mock_generate_pkce.return_value = ("verifier123", "challenge456")
@@ -276,22 +268,6 @@ class TestOAuthService:
         assert call_kwargs.get("code_challenge") == "challenge456"
         assert call_kwargs.get("code_challenge_method") == "S256"
 
-    @pytest.mark.parametrize(
-        ("provider", "expected_url"),
-        [
-            ("github", "http://localhost:3000/oauth/github/callback"),
-            (OAuthProvider.AZURE, "http://localhost:3000/oauth/azure/callback"),
-        ],
-    )
-    def test_get_redirect_url(
-        self,
-        oauth_service: OAuthService,
-        provider: str | OAuthProvider,
-        expected_url: str,
-    ) -> None:
-        """get_redirect_url returns correct redirect URL."""
-        assert oauth_service.get_redirect_url(provider) == expected_url
-
     def test_derived_redirect_url_drops_default_port(self) -> None:
         config = AuthConfiguration(
             server_url="https://x",
@@ -300,11 +276,9 @@ class TestOAuthService:
                 GithubOAuthConfig(client_id="id", client_secret="secret")  # noqa: S106
             ],
         )
-        service = OAuthService(config=config)
+        service = OAuthProviderClient(config=config)
         expected = "https://x/oauth/github/callback"
         assert service.github_config.redirect_url == expected
-        service.github_config.redirect_url = None
-        assert service.get_redirect_url(OAuthProvider.GITHUB) == expected
 
     def test_derived_redirect_url_carries_public_prefix(
         self, monkeypatch: pytest.MonkeyPatch
@@ -317,15 +291,13 @@ class TestOAuthService:
                 GithubOAuthConfig(client_id="id", client_secret="secret")  # noqa: S106
             ],
         )
-        service = OAuthService(config=config)
+        service = OAuthProviderClient(config=config)
         expected = "https://x/alloq/oauth/github/callback"
         assert service.github_config.redirect_url == expected
-        service.github_config.redirect_url = None
-        assert service.get_redirect_url(OAuthProvider.GITHUB) == expected
 
     @patch("appkit_auth.oauth.provider.OAuth2Session")
     def test_exchange_code_for_token_github(
-        self, mock_oauth_session: Mock, oauth_service: OAuthService
+        self, mock_oauth_session: Mock, oauth_service: OAuthProviderClient
     ) -> None:
         """exchange_code_for_token fetches token for GitHub."""
         mock_session_instance = MagicMock()
@@ -347,7 +319,7 @@ class TestOAuthService:
 
     @patch("appkit_auth.oauth.provider.OAuth2Session")
     def test_exchange_code_for_token_azure_with_pkce(
-        self, mock_oauth_session: Mock, oauth_service: OAuthService
+        self, mock_oauth_session: Mock, oauth_service: OAuthProviderClient
     ) -> None:
         """exchange_code_for_token fetches token for Azure with PKCE."""
         oauth_service.azure_config.is_public_client = False
@@ -372,7 +344,7 @@ class TestOAuthService:
 
     @patch("appkit_auth.oauth.provider.OAuth2Session")
     def test_exchange_code_for_token_azure_missing_verifier_raises(
-        self, mock_oauth_session: Mock, oauth_service: OAuthService
+        self, mock_oauth_session: Mock, oauth_service: OAuthProviderClient
     ) -> None:
         """exchange_code_for_token raises ValueError for Azure without code_verifier."""
         with pytest.raises(ValueError, match="code_verifier required"):
@@ -382,7 +354,7 @@ class TestOAuthService:
 
     @patch("appkit_auth.oauth.provider.OAuth2Session")
     def test_exchange_code_for_token_azure_public_client(
-        self, mock_oauth_session: Mock, oauth_service: OAuthService
+        self, mock_oauth_session: Mock, oauth_service: OAuthProviderClient
     ) -> None:
         """exchange_code_for_token uses include_client_id for Azure public client."""
         oauth_service.azure_config.is_public_client = True
@@ -400,7 +372,7 @@ class TestOAuthService:
 
     @patch("appkit_auth.oauth.provider.OAuth2Session")
     def test_get_user_info_github(
-        self, mock_oauth_session: Mock, oauth_service: OAuthService
+        self, mock_oauth_session: Mock, oauth_service: OAuthProviderClient
     ) -> None:
         """get_user_info fetches GitHub user data.
 
@@ -440,7 +412,7 @@ class TestOAuthService:
 
     @patch("appkit_auth.oauth.provider.OAuth2Session")
     def test_get_user_info_github_fetches_email_from_api(
-        self, mock_oauth_session: Mock, oauth_service: OAuthService
+        self, mock_oauth_session: Mock, oauth_service: OAuthProviderClient
     ) -> None:
         """get_user_info fetches email from GitHub emails API if missing."""
         mock_session_instance = MagicMock()
@@ -478,7 +450,7 @@ class TestOAuthService:
 
     @patch("appkit_auth.oauth.provider.OAuth2Session")
     def test_get_user_info_github_unverified_primary_email(
-        self, mock_oauth_session: Mock, oauth_service: OAuthService
+        self, mock_oauth_session: Mock, oauth_service: OAuthProviderClient
     ) -> None:
         """An unconfirmed GitHub primary address is reported as unverified."""
         mock_session_instance = MagicMock()
@@ -499,7 +471,7 @@ class TestOAuthService:
 
     @patch("appkit_auth.oauth.provider.OAuth2Session")
     def test_get_user_info_github_no_primary_email(
-        self, mock_oauth_session: Mock, oauth_service: OAuthService
+        self, mock_oauth_session: Mock, oauth_service: OAuthProviderClient
     ) -> None:
         """No primary address at all yields an empty, unverified email."""
         mock_session_instance = MagicMock()
@@ -516,7 +488,7 @@ class TestOAuthService:
 
     @patch("appkit_auth.oauth.provider.OAuth2Session")
     def test_get_user_info_azure_with_upn_conversion(
-        self, mock_oauth_session: Mock, oauth_service: OAuthService
+        self, mock_oauth_session: Mock, oauth_service: OAuthProviderClient
     ) -> None:
         """get_user_info converts Azure UPN to email."""
         mock_session_instance = MagicMock()
@@ -541,25 +513,6 @@ class TestOAuthService:
 
         assert user_info["email"] == "user@outlook.com"
 
-    def test_provider_supported_true(self, oauth_service: OAuthService) -> None:
-        """provider_supported returns True for configured provider."""
-        # Assuming github is in default mock providers
-        assert oauth_service.provider_supported("github") is True
-
-    def test_provider_supported_false(self, oauth_service: OAuthService) -> None:
-        """provider_supported returns False for unconfigured provider."""
-        # Simulate empty providers
-        oauth_service.providers = {}
-        # 'github' is valid enum but not configured
-        assert oauth_service.provider_supported("github") is False
-
-    def test_provider_supported_invalid_raises(
-        self, oauth_service: OAuthService
-    ) -> None:
-        """provider_supported raises ValueError for invalid provider string."""
-        with pytest.raises(ValueError, match="Unsupported OAuth provider"):
-            oauth_service.provider_supported("invalid_provider")
-
 
 def _id_token(claims: dict) -> str:
     """Build an unsigned JWT carrying ``claims``, as the token endpoint would."""
@@ -577,8 +530,8 @@ class TestAzureEmailLinkable:
     TENANT_GUID = "0f3b7c1e-2a4d-4e5f-8a9b-1c2d3e4f5a6b"
 
     @staticmethod
-    def _service(tenant_id: str) -> OAuthService:
-        return OAuthService(
+    def _service(tenant_id: str) -> OAuthProviderClient:
+        return OAuthProviderClient(
             config=AuthConfiguration(
                 server_url="http://localhost",
                 server_port=3000,

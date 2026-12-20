@@ -1,16 +1,17 @@
+import logging
+
 import reflex as rx
 
+from appkit_auth.passwords import ChangePasswordOutcome, broken_rules
 from appkit_auth.passwords.policy import (
     MIN_PASSWORD_LENGTH,
     PASSWORD_MISMATCH_MESSAGE,
-    PASSWORD_REGEX,
     calculate_password_strength,
 )
-from appkit_auth.passwords.services import (
-    ChangePasswordOutcome,
-    get_password_reset_service,
-)
+from appkit_auth.wiring import get_password_reset_service
 from appkit_user.authentication.states import UserSession
+
+logger = logging.getLogger(__name__)
 
 _CHANGE_PASSWORD_ERRORS: dict[ChangePasswordOutcome, str] = {
     ChangePasswordOutcome.INCORRECT_CURRENT_PASSWORD: "Incorrect current password",
@@ -72,7 +73,7 @@ class ProfileState(rx.State):
         same policy as the emailed-reset flow: complexity rules, the password
         reuse check, a history entry, and revocation of existing sessions.
         """
-        if not PASSWORD_REGEX.match(self.new_password):
+        if broken_rules(self.new_password):
             return rx.toast.error(
                 "Password must meet the following criteria: "
                 f"At least {MIN_PASSWORD_LENGTH} characters, "
@@ -88,16 +89,17 @@ class ProfileState(rx.State):
 
         user_session = await self.get_state(UserSession)
 
-        outcome = await get_password_reset_service().change_password(
-            user_id=user_session.user_id,
-            current_password=self.current_password,
-            new_password=self.new_password,
-        )
+        try:
+            outcome = await get_password_reset_service().change_password(
+                user_session.user_id, self.current_password, self.new_password
+            )
+        except Exception:
+            logger.exception("Password change failed")
+            return rx.toast.error("Password could not be updated", position="top-right")
 
         if outcome is not ChangePasswordOutcome.SUCCESS:
             return rx.toast.error(
-                _CHANGE_PASSWORD_ERRORS.get(outcome, "Password could not be updated"),
-                position="top-right",
+                _CHANGE_PASSWORD_ERRORS[outcome], position="top-right"
             )
 
         self.current_password = ""

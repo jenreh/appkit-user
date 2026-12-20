@@ -1,7 +1,5 @@
 """Package-specific fixtures for the appkit-auth tests."""
 
-from typing import Any
-
 import pytest
 
 from appkit_auth.oauth.repositories import OAuthStateRepository
@@ -60,63 +58,3 @@ def password_history_repository() -> PasswordHistoryRepository:
 def password_reset_request_repository() -> PasswordResetRequestRepository:
     """Provide PasswordResetRequestRepository instance."""
     return PasswordResetRequestRepository()
-
-
-# ============================================================================
-# Mock OAuth Provider Responses
-# ============================================================================
-
-
-@pytest.fixture
-def mock_github_user_response() -> dict[str, Any]:
-    """Mock GitHub user info as OAuthService._normalize_user_data returns it.
-
-    ``email_verified`` and ``email_linkable`` are part of the normalized
-    contract: the repository refuses to create an account from an unconfirmed
-    provider address, or to link one the provider does not vouch for.
-    """
-    return {
-        "id": 12345678,
-        "login": "testuser",
-        "email": "test@example.com",
-        "email_verified": True,
-        "email_linkable": True,
-        "name": "Test User",
-        "avatar_url": "https://avatars.githubusercontent.com/u/12345678",
-        "bio": "Test bio",
-        "company": "Test Company",
-    }
-
-
-@pytest.fixture
-def mock_github_token_response() -> dict[str, Any]:
-    """Mock GitHub OAuth token response."""
-    return {
-        "access_token": "gho_test_access_token_1234567890",
-        "token_type": "bearer",
-        "scope": "read:user,user:email",
-    }
-
-
-@pytest.fixture
-def mock_azure_user_response() -> dict[str, Any]:
-    """Mock Azure AD user API response."""
-    return {
-        "id": "azure-user-id-123",
-        "userPrincipalName": "test@example.com",
-        "displayName": "Test User",
-        "mail": "test@example.com",
-        "jobTitle": "Developer",
-    }
-
-
-@pytest.fixture
-def mock_azure_token_response() -> dict[str, Any]:
-    """Mock Azure AD OAuth token response."""
-    return {
-        "access_token": "azure_access_token_test",
-        "token_type": "Bearer",
-        "expires_in": 3600,
-        "refresh_token": "azure_refresh_token_test",
-        "scope": "User.Read",
-    }

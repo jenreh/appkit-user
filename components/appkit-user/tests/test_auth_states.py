@@ -1,364 +1,363 @@
-# ruff: noqa: ARG002, SLF001, S105, S106
-"""Tests for UserSession lifecycle.
+# ruff: noqa: SLF001
+"""Tests for the session of a signed-in user, on the real state tree.
 
-Covers session creation, lookup, the DB retry helper, termination and
-prolongation.
+``LoginState`` inherits the session vars from ``UserSession``, and Reflex treats
+inherited vars in its own way in ``reset()``. So no stub replaces the states.
 """
 
 from datetime import UTC, datetime, timedelta
-from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from _auth_state_stubs import (
-    _PATCH,
-    _StubLoginState,
-    _StubUserSession,
-    _user_entity,
-)
+import reflex as rx
+from _events import redirect_path
+from _states import Tab, add_user, open_tab, sign_in
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-# ============================================================================
-# UserSession tests
-# ============================================================================
+from appkit_auth.database.entities import UserEntity, UserSessionEntity
+from appkit_auth.sessions import SessionStatus, SessionValidationResult
+from appkit_auth.users import User, UserUpdate
+from appkit_auth.wiring import get_session_service, get_user_service
+from appkit_user.authentication.states import UserSession, _session_monitor_interval
 
-
-class TestSessionCreation:
-    @pytest.mark.asyncio
-    async def test_create_session_sets_token_and_user(self) -> None:
-        state = _StubUserSession()
-        entity = _user_entity(42, "alice")
-
-        mock_session = AsyncMock()
-        with patch(f"{_PATCH}.session_repo") as mock_repo:
-            mock_repo.save = AsyncMock()
-            await state._create_session(mock_session, entity)
-
-        assert state.auth_token != ""
-        assert len(state.auth_token) == 64
-        assert state.user_id == 42
-        assert state.user is not None
-        assert state.user.name == "alice"
-
-    @pytest.mark.asyncio
-    async def test_create_session_mirrors_token_into_cookie(self) -> None:
-        """The cookie must carry the same token local storage holds.
-
-        Plain HTTP transports (page loads, REST/MCP) cannot read local storage,
-        so the cookie is the only credential they see. If it drifts from
-        ``auth_token`` the HTTP guard rejects an otherwise valid session.
-        """
-        state = _StubUserSession()
-
-        with patch(f"{_PATCH}.session_repo") as mock_repo:
-            mock_repo.save = AsyncMock()
-            await state._create_session(AsyncMock(), _user_entity(42, "alice"))
-
-        assert state.session_cookie == state.auth_token
-        assert state.session_cookie != ""
-
-    @pytest.mark.asyncio
-    async def test_create_session_primes_aware_utc_expiry_cache(self) -> None:
-        """The expiry cache is primed so the guards can skip the DB round trip."""
-        state = _StubUserSession()
-        before = datetime.now(UTC)
-
-        with patch(f"{_PATCH}.session_repo") as mock_repo:
-            mock_repo.save = AsyncMock()
-            await state._create_session(AsyncMock(), _user_entity(42, "alice"))
-
-        assert state._session_expires_at is not None
-        # Aware UTC in state; the naive-UTC compensation applies to the DB only.
-        assert state._session_expires_at.tzinfo is not None
-        assert state._session_expires_at > before
-        assert state._has_unexpired_cache() is True
-
-        # The row itself keeps the naive-UTC value the TIMESTAMP column expects.
-        stored_expiry = mock_repo.save.await_args.args[3]
-        assert stored_expiry.tzinfo is None
+Database = async_sessionmaker[AsyncSession]
 
 
-class TestFindValidSession:
-    @pytest.mark.asyncio
-    async def test_by_user_and_token(self) -> None:
-        state = _StubUserSession()
-        state.user_id = 1
-        state.auth_token = "token-abc"
-
-        mock_db = AsyncMock()
-        with patch(f"{_PATCH}.session_repo") as mock_repo:
-            mock_repo.find_by_user_and_session_id = AsyncMock(
-                return_value="session-obj"
-            )
-            result = await state._find_valid_session(mock_db)
-
-        assert result == "session-obj"
-
-    @pytest.mark.asyncio
-    async def test_fallback_to_token_only(self) -> None:
-        state = _StubUserSession()
-        state.user_id = 0
-        state.auth_token = "token-abc"
-
-        mock_db = AsyncMock()
-        with patch(f"{_PATCH}.session_repo") as mock_repo:
-            mock_repo.find_by_session_id = AsyncMock(return_value="session-obj")
-            result = await state._find_valid_session(mock_db)
-
-        assert result == "session-obj"
-
-    @pytest.mark.asyncio
-    async def test_no_credentials(self) -> None:
-        state = _StubUserSession()
-        state.user_id = 0
-        state.auth_token = ""
-
-        mock_db = AsyncMock()
-        result = await state._find_valid_session(mock_db)
-        assert result is None
+@pytest.fixture
+async def user(auth_database: Database) -> User:  # noqa: ARG001
+    return await add_user()
 
 
-class TestExecuteDbOperation:
-    @pytest.mark.asyncio
-    async def test_success(self) -> None:
-        state = _StubUserSession()
-
-        with patch(f"{_PATCH}.get_asyncdb_session") as mock_session:
-            session = AsyncMock()
-            mock_session.return_value.__aenter__ = AsyncMock(return_value=session)
-            mock_session.return_value.__aexit__ = AsyncMock(return_value=False)
-
-            result = await state._execute_db_operation(AsyncMock(return_value="ok"))
-
-        assert result == "ok"
-
-    @pytest.mark.asyncio
-    async def test_retries_on_error(self) -> None:
-        state = _StubUserSession()
-        state.user_id = 1
-
-        call_count = 0
-
-        async def flaky_op(_db):
-            nonlocal call_count
-            call_count += 1
-            if call_count < 3:
-                raise ConnectionError("SSL closed")
-            return "recovered"
-
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session") as mock_session,
-            patch(f"{_PATCH}.asyncio.sleep", new_callable=AsyncMock),
-        ):
-            session = AsyncMock()
-            mock_session.return_value.__aenter__ = AsyncMock(return_value=session)
-            mock_session.return_value.__aexit__ = AsyncMock(return_value=False)
-
-            result = await state._execute_db_operation(flaky_op)
-
-        assert result == "recovered"
-        assert call_count == 3
-
-    @pytest.mark.asyncio
-    async def test_raises_after_all_retries(self) -> None:
-        state = _StubUserSession()
-        state.user_id = 1
-
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session") as mock_session,
-            patch(f"{_PATCH}.asyncio.sleep", new_callable=AsyncMock),
-        ):
-            session = AsyncMock()
-            mock_session.return_value.__aenter__ = AsyncMock(return_value=session)
-            mock_session.return_value.__aexit__ = AsyncMock(return_value=False)
-
-            with pytest.raises(RuntimeError, match="permanent"):
-                await state._execute_db_operation(
-                    AsyncMock(side_effect=RuntimeError("permanent"))
-                )
+@pytest.fixture
+async def tab(user: User) -> Tab:
+    """A tab on a protected page, signed in, whose cached expiry is over."""
+    tab = await open_tab("/dashboard")
+    await sign_in(tab, user)
+    tab.login._session_expires_at = None
+    return tab
 
 
-class TestTerminateSession:
-    @pytest.mark.asyncio
-    async def test_success(self) -> None:
-        state = _StubUserSession()
-        state.auth_token = "token"
-        state.user_id = 1
+@pytest.fixture
+def broken_database(tab: Tab, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: ARG001
+    """No database any more, after the user has signed in."""
 
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session") as mock_session,
-            patch(f"{_PATCH}.session_repo") as mock_repo,
-        ):
-            session = AsyncMock()
-            mock_session.return_value.__aenter__ = AsyncMock(return_value=session)
-            mock_session.return_value.__aexit__ = AsyncMock(return_value=False)
-            mock_repo.delete_by_user_and_session_id = AsyncMock()
+    def unreachable() -> None:
+        raise ConnectionError("db down")
 
-            await state.terminate_session()
+    async def no_wait(_seconds: float) -> None:
+        return None
 
-        assert state.auth_token == ""
-        assert state.user_id == 0
+    monkeypatch.setattr("appkit_auth.unit_of_work.get_asyncdb_session", unreachable)
+    monkeypatch.setattr("appkit_auth.sessions.services.asyncio.sleep", no_wait)
 
-    @pytest.mark.asyncio
-    async def test_error_still_resets(self) -> None:
-        state = _StubUserSession()
-        state.auth_token = "token"
-        state.user_id = 1
 
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session") as mock_session,
-            patch(f"{_PATCH}.asyncio.sleep", new_callable=AsyncMock),
-            patch(f"{_PATCH}.session_repo") as mock_repo,
-        ):
-            session = AsyncMock()
-            mock_session.return_value.__aenter__ = AsyncMock(return_value=session)
-            mock_session.return_value.__aexit__ = AsyncMock(return_value=False)
-            mock_repo.delete_by_user_and_session_id = AsyncMock(
-                side_effect=RuntimeError("fail")
-            )
+async def _expiry(database: Database) -> datetime | None:
+    async with database() as session:
+        return (
+            await session.execute(select(UserSessionEntity.expires_at))
+        ).scalar_one_or_none()
 
-            await state.terminate_session()
 
-        # State should still be reset
-        assert state.auth_token == ""
-        assert state.user_id == 0
+async def _set_expiry(database: Database, expires_at: datetime) -> None:
+    async with database() as session, session.begin():
+        await session.execute(
+            update(UserSessionEntity).values(expires_at=expires_at.replace(tzinfo=None))
+        )
 
-    @pytest.mark.asyncio
-    async def test_clears_inherited_vars_when_called_on_login_state(self) -> None:
-        """The cookie and the expiry cache must be cleared *explicitly*.
 
-        ``terminate_session`` is also invoked on ``LoginState``, where
-        ``session_cookie`` and ``_session_expires_at`` are vars inherited from
-        ``UserSession`` — and ``reset()`` walks only the substate's own vars.
-        Without the explicit assignments a logout would leave a live cookie and
-        a still-unexpired cache behind, which the session filter would then
-        happily wave through.
-        """
-        state = _StubLoginState()
-        state.auth_token = "token"
-        state.session_cookie = "token"
-        state.user_id = 1
-        state._session_expires_at = datetime.now(UTC) + timedelta(minutes=25)
+async def _expire(database: Database) -> None:
+    await _set_expiry(database, datetime.now(UTC) - timedelta(minutes=1))
 
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session") as mock_session,
-            patch(f"{_PATCH}.session_repo") as mock_repo,
-        ):
-            session = AsyncMock()
-            mock_session.return_value.__aenter__ = AsyncMock(return_value=session)
-            mock_session.return_value.__aexit__ = AsyncMock(return_value=False)
-            mock_repo.delete_by_user_and_session_id = AsyncMock()
 
-            await state.terminate_session()
+def _assert_signed_out(tab: Tab) -> None:
+    session = tab.session
+    assert session.user is None
+    assert session.user_id == 0
+    assert session.auth_token == ""
+    assert session.session_cookie == ""
+    assert session._session_expires_at is None
 
-        assert state.session_cookie == ""
-        assert state._session_expires_at is None
-        assert state._has_unexpired_cache() is False
+
+class TestStartSession:
+    async def test_cookie_carries_the_token_of_the_local_storage(
+        self, user: User
+    ) -> None:
+        """Page loads and REST calls can only read the cookie."""
+        tab = await open_tab()
+
+        token = await sign_in(tab, user)
+
+        assert tab.session.auth_token == token
+        assert tab.session.session_cookie == token
+        assert tab.session.user == user
+        assert tab.session.user_id == user.user_id
+        assert tab.session._has_unexpired_cache()
+
+
+class TestAuthenticatedUser:
+    async def test_valid_session(self, tab: Tab, user: User) -> None:
+        assert await tab.session.authenticated_user == user
+        assert await tab.session.is_authenticated is True
+
+    async def test_token_without_a_user_id(self, tab: Tab, user: User) -> None:
+        """A new tab has the token from local storage, but no user id."""
+        tab.session.user_id = 0
+
+        assert await tab.session.authenticated_user == user
+        assert tab.session.user_id == user.user_id
+
+    async def test_anonymous(self, auth_database: Database) -> None:  # noqa: ARG002
+        tab = await open_tab()
+
+        assert await tab.session.authenticated_user is None
+        assert await tab.session.is_authenticated is False
+
+    async def test_expired_session(self, tab: Tab, auth_database: Database) -> None:
+        await _expire(auth_database)
+
+        assert await tab.session.authenticated_user is None
+
+    @pytest.mark.usefixtures("broken_database")
+    async def test_database_error(self, tab: Tab) -> None:
+        assert await tab.session.authenticated_user is None
+
+    @pytest.mark.parametrize(
+        ("changes", "expected"),
+        [({"is_active": False}, False), ({"is_verified": False}, True)],
+    )
+    async def test_only_active_users(
+        self,
+        tab: Tab,
+        auth_database: Database,
+        changes: dict[str, bool],
+        expected: bool,
+    ) -> None:
+        # Not through the service, which would also delete the session.
+        async with auth_database() as session, session.begin():
+            await session.execute(update(UserEntity).values(**changes))
+
+        assert (await tab.session.authenticated_user is not None) is expected
+
+
+class TestExpiryCache:
+    def _result(self, expires_in: timedelta) -> SessionValidationResult:
+        return SessionValidationResult(
+            SessionStatus.VALID,
+            user=User(user_id=7, name="bob"),
+            expires_at=datetime.now(UTC) + expires_in,
+        )
+
+    async def test_ends_at_the_expiry(self) -> None:
+        session = (await open_tab()).session
+        assert session._has_unexpired_cache() is False
+
+        session._session_expires_at = datetime.now(UTC) + timedelta(minutes=5)
+        assert session._has_unexpired_cache() is True
+
+        session._session_expires_at = datetime.now(UTC) - timedelta(microseconds=1)
+        assert session._has_unexpired_cache() is False
+
+    async def test_is_capped_at_the_monitor_interval(self) -> None:
+        """A session that was revoked elsewhere must not stay usable for long."""
+        session = (await open_tab()).session
+
+        session._cache_session(self._result(timedelta(minutes=25)))
+
+        assert session.user_id == 7
+        assert session._session_expires_at is not None
+        latest = datetime.now(UTC) + _session_monitor_interval()
+        assert session._session_expires_at <= latest
+
+    async def test_is_never_longer_than_the_session(self) -> None:
+        session = (await open_tab()).session
+        result = self._result(timedelta(seconds=5))
+
+        session._cache_session(result)
+
+        assert session._session_expires_at == result.expires_at
+
+    @pytest.mark.parametrize(
+        "status", [SessionStatus.EXPIRED, SessionStatus.ABSENT, SessionStatus.ERROR]
+    )
+    async def test_refusal_is_not_cached(self, status: SessionStatus) -> None:
+        session = (await open_tab()).session
+
+        session._cache_session(SessionValidationResult(status))
+
+        assert session.user is None
+        assert session._session_expires_at is None
+
+    @pytest.mark.parametrize(
+        ("cookie", "expected"), [("", "token"), ("current", "current")]
+    )
+    async def test_missing_cookie_is_filled(self, cookie: str, expected: str) -> None:
+        """Sessions from before the cookie existed have only local storage."""
+        session = (await open_tab()).session
+        session.auth_token = "token"
+        session.session_cookie = cookie
+
+        session._cache_session(self._result(timedelta(minutes=25)))
+
+        assert session.session_cookie == expected
 
 
 class TestProlongSession:
-    @pytest.mark.asyncio
-    async def test_skip_when_not_authenticated(self) -> None:
-        state = _StubUserSession()
-        state.user_id = 0
-        state.auth_token = ""
-
-        # Should return early without DB call
-        await state.prolong_session()
-
-    @pytest.mark.asyncio
-    async def test_prolongs_valid_session(self) -> None:
-        """Prolonging pushes both the DB row and the cached expiry forward.
-
-        The cache is what the guards consult before hitting the database, so a
-        prolonged session that forgets to move it would still be logged out at
-        the *old* expiry instant.
-        """
-        state = _StubUserSession()
-        state.user_id = 1
-        state.auth_token = "token"
-        previous_expiry = datetime.now(UTC) + timedelta(minutes=1)
-        state._session_expires_at = previous_expiry
-
-        mock_user_session = MagicMock()
-        mock_user_session.is_expired.return_value = False
-
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session") as mock_session_ctx,
-            patch(f"{_PATCH}.session_repo") as mock_repo,
-        ):
-            session = AsyncMock()
-            mock_session_ctx.return_value.__aenter__ = AsyncMock(return_value=session)
-            mock_session_ctx.return_value.__aexit__ = AsyncMock(return_value=False)
-            mock_repo.find_by_user_and_session_id = AsyncMock(
-                return_value=mock_user_session
-            )
-
-            await state.prolong_session()
-
-        assert state._session_expires_at is not None
-        assert state._session_expires_at > previous_expiry
-        assert state._session_expires_at.tzinfo is not None
-        # The row keeps naive UTC for the TIMESTAMP column.
-        assert mock_user_session.expires_at.tzinfo is None
-        session.commit.assert_awaited()
-
-    @pytest.mark.asyncio
-    async def test_expired_session_is_not_prolonged(self) -> None:
-        state = _StubUserSession()
-        state.user_id = 1
-        state.auth_token = "token"
-        state._session_expires_at = None
-
-        mock_user_session = MagicMock()
-        mock_user_session.is_expired.return_value = True
-
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session") as mock_session_ctx,
-            patch(f"{_PATCH}.session_repo") as mock_repo,
-        ):
-            session = AsyncMock()
-            mock_session_ctx.return_value.__aenter__ = AsyncMock(return_value=session)
-            mock_session_ctx.return_value.__aexit__ = AsyncMock(return_value=False)
-            mock_repo.find_by_user_and_session_id = AsyncMock(
-                return_value=mock_user_session
-            )
-
-            await state.prolong_session()
-
-        assert state._session_expires_at is None
-        session.commit.assert_not_awaited()
-
-    @pytest.mark.asyncio
-    @pytest.mark.parametrize("deleted", [False, True])
-    async def test_inactive_or_deleted_user_session_is_not_prolonged(
-        self, deleted: bool
+    async def test_moves_the_row_and_the_cache(
+        self, tab: Tab, auth_database: Database
     ) -> None:
-        state = _StubUserSession()
-        state.user_id = 1
-        state.auth_token = "token"
-        state._session_expires_at = None
+        soon = datetime.now(UTC) + timedelta(seconds=5)
+        await _set_expiry(auth_database, soon)
+        tab.session._session_expires_at = soon
 
-        mock_user_session = MagicMock()
-        mock_user_session.is_expired.return_value = False
-        original_expiry = mock_user_session.expires_at
-        if deleted:
-            mock_user_session.user = None
-        else:
-            mock_user_session.user = _user_entity()
-            mock_user_session.user.is_active = False
+        await tab.session.prolong_session()
 
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session") as mock_session_ctx,
-            patch(f"{_PATCH}.session_repo") as mock_repo,
-        ):
-            session = AsyncMock()
-            mock_session_ctx.return_value.__aenter__ = AsyncMock(return_value=session)
-            mock_session_ctx.return_value.__aexit__ = AsyncMock(return_value=False)
-            mock_repo.find_by_user_and_session_id = AsyncMock(
-                return_value=mock_user_session
-            )
+        stored = await _expiry(auth_database)
+        assert stored is not None
+        assert stored.replace(tzinfo=UTC) > soon + timedelta(minutes=10)
+        assert tab.session._session_expires_at > soon
 
-            await state.prolong_session()
+    async def test_expired_session_stays_expired(
+        self, tab: Tab, auth_database: Database
+    ) -> None:
+        await _expire(auth_database)
+        before = await _expiry(auth_database)
 
-        assert mock_user_session.expires_at is original_expiry
-        assert state._session_expires_at is None
-        session.commit.assert_not_awaited()
+        await tab.session.prolong_session()
+
+        assert await _expiry(auth_database) == before
+        assert tab.session._session_expires_at is None
+
+    async def test_anonymous(self, auth_database: Database) -> None:
+        tab = await open_tab()
+
+        await tab.session.prolong_session()
+
+        assert tab.session._session_expires_at is None
+        assert await _expiry(auth_database) is None
+
+    @pytest.mark.usefixtures("broken_database")
+    async def test_database_error_keeps_the_session(self, tab: Tab) -> None:
+        await tab.session.prolong_session()
+
+        assert tab.session.auth_token != ""
+        assert tab.session._session_expires_at is None
+
+
+class TestLogout:
+    async def test_ends_the_session(self, tab: Tab, auth_database: Database) -> None:
+        events = await tab.login.logout()
+
+        _assert_signed_out(tab)
+        assert await _expiry(auth_database) is None
+        assert await tab.login.is_authenticated is False
+        clear, redirect = events
+        assert "clear_session_storage" in clear.handler.fn.__qualname__
+        assert redirect_path(redirect) == "/login"
+
+    @pytest.mark.usefixtures("broken_database")
+    async def test_browser_forgets_the_session_even_without_a_database(
+        self, tab: Tab
+    ) -> None:
+        await tab.login.logout()
+
+        _assert_signed_out(tab)
+
+    async def test_other_sessions_stay(
+        self, tab: Tab, user: User, auth_database: Database
+    ) -> None:
+        other = await get_session_service().create(user)
+
+        await tab.login.logout()
+
+        assert await get_session_service().current_user(other.token) == user
+        assert await _expiry(auth_database) is not None
+
+
+class TestCheckAuth:
+    async def test_valid_session(self, tab: Tab, user: User) -> None:
+        await get_user_service().update(user.user_id, UserUpdate(name="Renamed"))
+
+        assert await tab.login.check_auth() is None
+
+        assert tab.session.user is not None
+        assert tab.session.user.name == "Renamed"
+        assert tab.session._has_unexpired_cache()
+
+    @pytest.mark.usefixtures("broken_database")
+    async def test_cached_expiry_needs_no_database(self, tab: Tab) -> None:
+        """Every event runs this check while it holds the lock of the session."""
+        tab.login._session_expires_at = datetime.now(UTC) + timedelta(minutes=5)
+
+        assert await tab.login.check_auth() is None
+
+    @pytest.mark.parametrize("reason", ["expired", "revoked", "deactivated"])
+    async def test_dead_session_ends_at_the_login_page(
+        self, tab: Tab, user: User, auth_database: Database, reason: str
+    ) -> None:
+        match reason:
+            case "expired":
+                await _expire(auth_database)
+            case "revoked":
+                await get_session_service().revoke_all(user.user_id)
+            case "deactivated":
+                async with auth_database() as session, session.begin():
+                    await session.execute(update(UserEntity).values(is_active=False))
+
+        events = await tab.login.check_auth()
+
+        assert events is not None
+        assert redirect_path(events[-1]) == "/login"
+        _assert_signed_out(tab)
+        assert await _expiry(auth_database) is None
+        # The login leads back to the page.
+        assert tab.login.redirect_to == "/dashboard"
+
+    @pytest.mark.usefixtures("broken_database")
+    @pytest.mark.parametrize("stale", [False, True])
+    async def test_database_error_refuses_but_keeps_the_session(
+        self, tab: Tab, stale: bool
+    ) -> None:
+        """An outage must not open the pages. The next check may succeed."""
+        if stale:
+            past = datetime.now(UTC) - timedelta(seconds=1)
+            tab.login._session_expires_at = past
+
+        events = await tab.login.check_auth()
+
+        assert events is not None
+        assert [redirect_path(event) for event in events] == ["/login"]
+        assert tab.session.auth_token != ""
+        assert tab.session.session_cookie != ""
+
+
+class _PrefsState(UserSession):
+    """A page of an app that keeps a setting in the browser."""
+
+    view: str = rx.LocalStorage("table", name="test_prefs_view")
+    selected_id: int = 0
+
+
+class TestBrowserStorageOfTheApp:
+    """``reset()`` would overwrite the settings of the app's pages."""
+
+    async def test_logout_keeps_it(self, tab: Tab) -> None:
+        prefs = await tab.state(_PrefsState)
+        prefs.view = "cards"
+        prefs.selected_id = 5
+        tab.login.redirect_to = "/projects"
+        tab.login.oauth_state = "stale"
+
+        await tab.login.logout()
+
+        assert prefs.view == "cards"
+        assert prefs.selected_id == 0
+        assert tab.login.redirect_to == ""
+        assert tab.login.oauth_state == ""
+
+    async def test_login_keeps_it(self, tab: Tab) -> None:
+        prefs = await tab.state(_PrefsState)
+        prefs.view = "cards"
+
+        await tab.login._prepare_login()
+
+        assert prefs.view == "cards"

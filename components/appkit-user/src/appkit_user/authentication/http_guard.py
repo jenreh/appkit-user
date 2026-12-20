@@ -28,8 +28,8 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from appkit_auth.fastapi import session_cookie_token
 from appkit_auth.public_path import public_path, strip_public_prefix
-from appkit_auth.sessions import SessionValidator
 from appkit_auth.users import is_pending_approval
+from appkit_auth.wiring import get_session_validator
 from appkit_user.authentication.route_access import (
     LOGIN_ROUTE,
     is_public_route,
@@ -80,7 +80,7 @@ _ASSET_SUFFIXES: Final = frozenset(
     }
 )
 
-_VALIDATOR: Final = SessionValidator()
+_VALIDATOR: Final = get_session_validator()
 
 
 def _has_passthrough_prefix(path: str) -> bool:

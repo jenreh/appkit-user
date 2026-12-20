@@ -1,13 +1,10 @@
 """Persistence of reset tokens, password history and reset requests."""
 
-import asyncio
 import logging
-import secrets
-import string
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, delete, func, select
+from sqlalchemy import CursorResult, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from appkit_auth.database.entities import (
@@ -16,18 +13,11 @@ from appkit_auth.database.entities import (
     PasswordResetTokenEntity,
 )
 from appkit_auth.hashing import hash_token
-from appkit_auth.passwords.domain import PasswordResetType
+from appkit_auth.passwords.domain import PasswordResetType, ResetToken
+from appkit_auth.users import User
 from appkit_commons.database.base_repository import BaseRepository
-from appkit_commons.security import check_password_hash
 
 logger = logging.getLogger(__name__)
-
-TOKEN_CHARS = string.ascii_letters + string.digits + "-_"
-
-
-def _generate_reset_token() -> str:
-    """Generate a URL-safe password reset token (64 characters)."""
-    return "".join(secrets.choice(TOKEN_CHARS) for _ in range(64))
 
 
 class PasswordResetTokenRepository(
@@ -59,69 +49,6 @@ class PasswordResetTokenRepository(
         )
         result = await session.execute(stmt)
         return result.scalars().first()
-
-    async def create_token(
-        self,
-        session: AsyncSession,
-        user_id: int,
-        email: str,
-        reset_type: PasswordResetType = PasswordResetType.USER_INITIATED,
-        expiry_minutes: int = 60,
-    ) -> tuple[PasswordResetTokenEntity, str]:
-        """Create a new password reset token.
-
-        Only the token's SHA-256 hash is stored; the raw token is returned to
-        the caller for inclusion in the emailed reset link and is never
-        persisted.
-
-        Args:
-            session: Database session
-            user_id: User ID for whom to create the token
-            email: Email address associated with the reset
-            reset_type: Type of reset
-            expiry_minutes: Token expiration time in minutes (default 60)
-
-        Returns:
-            Tuple of (created PasswordResetTokenEntity storing the hash,
-            raw token for the reset link)
-        """
-        raw_token = _generate_reset_token()
-        expires_at = datetime.now(UTC) + timedelta(minutes=expiry_minutes)
-
-        entity = PasswordResetTokenEntity(
-            user_id=user_id,
-            token=hash_token(raw_token),
-            email=email,
-            reset_type=reset_type,
-            is_used=False,
-            expires_at=expires_at.replace(tzinfo=None),
-        )
-
-        session.add(entity)
-        await session.flush()
-
-        logger.info(
-            "Created password reset token for user_id=%d, type=%s", user_id, reset_type
-        )
-        return entity, raw_token
-
-    async def mark_as_used(self, session: AsyncSession, token_id: int) -> None:
-        """Mark a token as used.
-
-        Args:
-            session: Database session
-            token_id: ID of the token to mark as used
-        """
-        stmt = select(PasswordResetTokenEntity).where(
-            PasswordResetTokenEntity.id == token_id
-        )
-        result = await session.execute(stmt)
-        token_entity = result.scalars().first()
-
-        if token_entity:
-            token_entity.is_used = True
-            await session.flush()
-            logger.info("Marked password reset token id=%d as used", token_id)
 
     async def delete_expired(self, session: AsyncSession) -> int:
         """Delete expired tokens.
@@ -205,70 +132,6 @@ class PasswordHistoryRepository(BaseRepository[PasswordHistoryEntity, AsyncSessi
         result = await session.execute(stmt)
         return list(result.scalars().all())
 
-    async def check_password_reuse(
-        self, session: AsyncSession, user_id: int, new_password: str, n: int = 6
-    ) -> bool:
-        """Check if a new password matches any of the last N passwords.
-
-        Args:
-            session: Database session
-            user_id: User ID
-            new_password: Plaintext password to check
-            n: Number of recent passwords to check (default 6)
-
-        Returns:
-            True if password was previously used, False otherwise
-        """
-        recent_hashes = await self.get_last_n_password_hashes(session, user_id, n)
-
-        # Each comparison runs scrypt, so checking N hashes inline would block
-        # the event loop for N x ~100ms. Do the whole scan on a worker thread.
-        def _matches_any() -> bool:
-            return any(
-                check_password_hash(password_hash, new_password)
-                for password_hash in recent_hashes
-            )
-
-        reused = await asyncio.to_thread(_matches_any)
-        if reused:
-            logger.warning("Password reuse detected for user_id=%d", user_id)
-        return reused
-
-    async def save_password_to_history(
-        self,
-        session: AsyncSession,
-        user_id: int,
-        password_hash: str,
-        change_reason: str,
-    ) -> PasswordHistoryEntity:
-        """Save a password hash to history.
-
-        Args:
-            session: Database session
-            user_id: User ID
-            password_hash: Hashed password
-            change_reason: Reason for password change
-
-        Returns:
-            Created PasswordHistoryEntity
-        """
-        entity = PasswordHistoryEntity(
-            user_id=user_id,
-            password_hash=password_hash,
-            changed_at=datetime.now(UTC).replace(tzinfo=None),
-            change_reason=change_reason,
-        )
-
-        session.add(entity)
-        await session.flush()
-
-        logger.info(
-            "Saved password to history for user_id=%d, reason=%s",
-            user_id,
-            change_reason,
-        )
-        return entity
-
 
 # Singleton instance
 password_history_repo = PasswordHistoryRepository()
@@ -283,21 +146,11 @@ class PasswordResetRequestRepository(
     def model_class(self) -> type[PasswordResetRequestEntity]:
         return PasswordResetRequestEntity
 
-    async def count_recent_requests(
-        self, session: AsyncSession, email: str, hours: int = 1
+    async def count_requests_since(
+        self, session: AsyncSession, email: str, since: datetime
     ) -> int:
-        """Count recent password reset requests for an email.
-
-        Args:
-            session: Database session
-            email: Email address
-            hours: Time window in hours (default 1)
-
-        Returns:
-            Number of requests in the time window
-        """
-        since = datetime.now(UTC) - timedelta(hours=hours)
-        since_naive = since.replace(tzinfo=None)
+        """Count the reset requests for an email after ``since``."""
+        since_naive = since.astimezone(UTC).replace(tzinfo=None)
 
         stmt = (
             select(func.count())
@@ -309,32 +162,6 @@ class PasswordResetRequestRepository(
         )
         result = await session.execute(stmt)
         return result.scalar() or 0
-
-    async def log_request(
-        self, session: AsyncSession, email: str, ip_address: str | None = None
-    ) -> PasswordResetRequestEntity:
-        """Log a password reset request.
-
-        Args:
-            session: Database session
-            email: Email address
-            ip_address: IP address of requester (optional)
-
-        Returns:
-            Created PasswordResetRequestEntity
-        """
-        entity = PasswordResetRequestEntity(
-            email=email,
-            ip_address=ip_address,
-        )
-
-        session.add(entity)
-        await session.flush()
-
-        logger.debug(
-            "Logged password reset request for email=%s, ip=%s", email, ip_address
-        )
-        return entity
 
     async def cleanup_old_requests(self, session: AsyncSession, days: int = 7) -> int:
         """Clean up old password reset requests.
@@ -364,3 +191,94 @@ class PasswordResetRequestRepository(
 
 # Singleton instance
 password_reset_request_repo = PasswordResetRequestRepository()
+
+
+class SqlResetTokenStore:
+    """The reset tokens in one open transaction."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def add(
+        self,
+        user: User,
+        token: str,
+        reset_type: PasswordResetType,
+        expires_at: datetime,
+    ) -> None:
+        await password_reset_token_repo.create(
+            self._session,
+            PasswordResetTokenEntity(
+                user_id=user.user_id,
+                token=hash_token(token),
+                email=user.email,
+                reset_type=reset_type,
+                is_used=False,
+                expires_at=expires_at.astimezone(UTC).replace(tzinfo=None),
+            ),
+        )
+
+    async def find(self, token: str) -> ResetToken | None:
+        row = await password_reset_token_repo.find_by_token(self._session, token)
+        if row is None:
+            return None
+        return ResetToken(
+            token_id=row.id,
+            user_id=row.user_id,
+            reset_type=row.reset_type,
+            is_used=row.is_used,
+            expires_at=row.expires_at.replace(tzinfo=UTC),
+        )
+
+    async def use(self, token_id: int) -> bool:
+        result = await self._session.execute(
+            update(PasswordResetTokenEntity)
+            .where(
+                PasswordResetTokenEntity.id == token_id,
+                PasswordResetTokenEntity.is_used.is_(False),
+            )
+            .values(is_used=True)
+        )
+        return cast("CursorResult[Any]", result).rowcount == 1
+
+
+class SqlPasswordHistory:
+    """The password history in one open transaction."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def recent_hashes(self, user_id: int, limit: int) -> list[str]:
+        return await password_history_repo.get_last_n_password_hashes(
+            self._session, user_id, limit
+        )
+
+    async def add(
+        self, user_id: int, password_hash: str, reason: str, changed_at: datetime
+    ) -> None:
+        await password_history_repo.create(
+            self._session,
+            PasswordHistoryEntity(
+                user_id=user_id,
+                password_hash=password_hash,
+                changed_at=changed_at.astimezone(UTC).replace(tzinfo=None),
+                change_reason=reason,
+            ),
+        )
+
+
+class SqlResetRequestLog:
+    """The reset requests in one open transaction."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def count_since(self, email: str, since: datetime) -> int:
+        return await password_reset_request_repo.count_requests_since(
+            self._session, email, since
+        )
+
+    async def add(self, email: str) -> None:
+        await password_reset_request_repo.create(
+            self._session, PasswordResetRequestEntity(email=email)
+        )

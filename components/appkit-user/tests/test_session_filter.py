@@ -20,10 +20,11 @@ from reflex.state import (
     UpdateVarsInternalState,
 )
 
+from appkit_auth.sessions import SessionValidator
 from appkit_auth.sessions.domain import SessionStatus, SessionValidationResult
-from appkit_auth.sessions.services import SessionValidator
 from appkit_auth.startup import user_database_lifespan
 from appkit_auth.users.domain import User
+from appkit_auth.wiring import get_session_validator
 from appkit_mantine.states import LoadingState
 from appkit_user.authentication.password_reset_states import PasswordResetRequestState
 from appkit_user.authentication.session_filter import (
@@ -39,8 +40,6 @@ from appkit_user.configuration import get_user_config
 from appkit_user.testing import set_public_path_prefix
 from appkit_user.user_management.states.profile_states import ProfileState
 from appkit_user.user_management.states.user_states import UserState
-
-_VALIDATION_PATCH = "appkit_auth.sessions.services"
 
 # Derived from the classes exactly the way the implementation derives them.
 # Hardcoding the strings would not catch a Reflex rename — which is precisely
@@ -318,8 +317,7 @@ class TestExpiryCache:
 
     @pytest.mark.asyncio
     async def test_unexpired_cache_touches_no_database(self) -> None:
-        # Same claim, asserted one layer deeper: a REAL validator plus mocked
-        # persistence, so nothing can reach the session store behind our back.
+        # Same claim, asserted one layer deeper, with the real validator.
         session = _StubUserSession(
             session_cookie="tok-123",
             user_id=7,
@@ -328,14 +326,11 @@ class TestExpiryCache:
         state = _StubRootState(user_session=session)
 
         with (
-            patch(f"{_VALIDATION_PATCH}.get_asyncdb_session") as mock_db,
-            patch(f"{_VALIDATION_PATCH}.session_repo") as mock_repo,
+            patch("appkit_auth.unit_of_work.get_asyncdb_session") as mock_db,
         ):
-            assert await _run(SessionValidator(), state, _event()) is None
+            assert await _run(get_session_validator(), state, _event()) is None
 
         mock_db.assert_not_called()
-        mock_repo.find_by_user_and_session_id.assert_not_called()
-        mock_repo.find_by_session_id.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_cache_expired_in_the_past_consults_validator(self) -> None:

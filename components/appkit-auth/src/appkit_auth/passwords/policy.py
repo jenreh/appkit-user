@@ -6,6 +6,7 @@ rules cannot drift apart.
 
 import re
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Final
 
 MIN_PASSWORD_LENGTH: Final[int] = 12
@@ -19,6 +20,30 @@ PASSWORD_REGEX: Final = re.compile(
 )
 
 PASSWORD_MISMATCH_MESSAGE: Final = "Passwörter stimmen nicht überein."  # noqa: S105
+
+
+class PasswordRule(StrEnum):
+    """One requirement of the password policy."""
+
+    LENGTH = "length"
+    UPPERCASE = "uppercase"
+    LOWERCASE = "lowercase"
+    DIGIT = "digit"
+    SPECIAL = "special"
+
+
+_RULES: Final = {
+    PasswordRule.LENGTH: re.compile(rf".{{{MIN_PASSWORD_LENGTH},}}", re.DOTALL),
+    PasswordRule.UPPERCASE: re.compile(r"[A-Z]"),
+    PasswordRule.LOWERCASE: re.compile(r"[a-z]"),
+    PasswordRule.DIGIT: re.compile(r"[0-9]"),
+    PasswordRule.SPECIAL: re.compile(r"[^A-Za-z0-9]"),
+}
+
+
+def broken_rules(password: str) -> list[PasswordRule]:
+    """The requirements that ``password`` does not meet."""
+    return [rule for rule, pattern in _RULES.items() if not pattern.search(password)]
 
 
 @dataclass(frozen=True)

@@ -5,7 +5,7 @@ import logging
 from abc import ABC, abstractmethod
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, override
 
 from jinja2 import Environment, select_autoescape
 
@@ -226,6 +226,20 @@ class MockEmailProvider(EmailProviderBase):
     def __init__(self, config: MockEmailConfig):
         super().__init__(config)
         self.config: MockEmailConfig = config
+
+    @override
+    async def send_password_reset_email(
+        self,
+        to_email: str,
+        reset_link: str,
+        user_name: str,
+        reset_type: PasswordResetType = PasswordResetType.USER_INITIATED,
+    ) -> bool:
+        """Also log the link, because nobody receives the email."""
+        logger.debug("Password reset URL (mock): %s", reset_link)
+        return await super().send_password_reset_email(
+            to_email, reset_link, user_name, reset_type
+        )
 
     async def send_email(self, to_email: str, subject: str, html_body: str) -> bool:
         """Mock email sending by logging to console."""

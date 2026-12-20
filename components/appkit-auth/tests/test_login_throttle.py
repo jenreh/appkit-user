@@ -3,46 +3,34 @@
 
 import hashlib
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
-from unittest.mock import patch
 
 import pytest
+from _fakes import FakeClock
 from pydantic import ValidationError
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from appkit_auth.configuration import AuthConfiguration, LoginRateLimitConfig
 from appkit_auth.database.entities import LoginThrottleEntity
-from appkit_auth.login import throttle as login_throttle
 from appkit_auth.login.throttle import LoginThrottle
-from appkit_auth.testing import SessionThrottleStore
-
-
-class _Clock:
-    def __init__(self) -> None:
-        self.now = datetime(2026, 11, 2, 12, 0, tzinfo=UTC)
-
-    def __call__(self) -> datetime:
-        return self.now
-
-    def advance(self, seconds: float) -> None:
-        self.now += timedelta(seconds=seconds)
+from appkit_auth.unit_of_work import sql_unit_of_work
 
 
 @pytest.fixture
-def clock() -> _Clock:
-    return _Clock()
+def clock() -> FakeClock:
+    return FakeClock()
 
 
 @pytest.fixture
 def make_throttle(
-    async_session: AsyncSession, clock: _Clock
+    auth_database: async_sessionmaker[AsyncSession],  # noqa: ARG001
+    clock: FakeClock,
 ) -> Callable[..., LoginThrottle]:
     def _make(**overrides: int | bool) -> LoginThrottle:
         return LoginThrottle(
             LoginRateLimitConfig(**overrides),
-            store=SessionThrottleStore(async_session),
-            clock=clock,
+            sql_unit_of_work,
+            clock,
         )
 
     return _make
@@ -81,7 +69,7 @@ class TestLoginThrottle:
         throttle = make_throttle(max_attempts=1, lockout_minutes=1)
         await throttle.record_failure("a@b.de")
 
-        clock.advance(61)
+        clock.advance(seconds=61)
 
         assert await throttle.retry_after("a@b.de") == 0
 
@@ -94,7 +82,7 @@ class TestLoginThrottle:
         throttle = make_throttle(max_attempts=2, window_minutes=1)
         await throttle.record_failure("a@b.de")
 
-        clock.advance(61)
+        clock.advance(seconds=61)
         await throttle.record_failure("a@b.de")
 
         assert await throttle.retry_after("a@b.de") == 0
@@ -135,29 +123,31 @@ class TestLoginThrottle:
     async def test_disabled_never_locks_or_stores(
         self,
         make_throttle,  # noqa: ANN001
-        async_session: AsyncSession,
+        auth_database: async_sessionmaker[AsyncSession],
     ) -> None:
         throttle = make_throttle(enabled=False, max_attempts=1)
 
         await throttle.record_failure("a@b.de")
 
         assert await throttle.retry_after("a@b.de") == 0
-        rows = (await async_session.execute(select(LoginThrottleEntity))).all()
+        async with auth_database() as session:
+            rows = (await session.execute(select(LoginThrottleEntity))).all()
         assert rows == []
 
     @pytest.mark.asyncio
     async def test_keys_are_stored_hashed(
         self,
         make_throttle,  # noqa: ANN001
-        async_session: AsyncSession,
+        auth_database: async_sessionmaker[AsyncSession],
     ) -> None:
         throttle = make_throttle()
 
         await throttle.record_failure("Alice@Example.com", "9.9.9.9")
 
-        keys = set(
-            (await async_session.execute(select(LoginThrottleEntity.key))).scalars()
-        )
+        async with auth_database() as session:
+            keys = set(
+                (await session.execute(select(LoginThrottleEntity.key))).scalars()
+            )
         assert keys == {
             hashlib.sha256(b"email:alice@example.com").hexdigest(),
             hashlib.sha256(b"client:9.9.9.9").hexdigest(),
@@ -186,38 +176,3 @@ class TestLoginRateLimitConfig:
         )
 
         assert config.login_rate_limit.max_attempts == 9
-
-
-class TestGetLoginThrottle:
-    @staticmethod
-    def _config(**limits: int) -> AuthConfiguration:
-        return AuthConfiguration(
-            server_url="http://localhost",
-            server_port=0,
-            login_rate_limit=LoginRateLimitConfig(**limits),
-        )
-
-    def test_reuses_the_instance_for_the_same_config(self) -> None:
-        with (
-            patch.object(login_throttle, "_throttle", None),
-            patch.object(
-                login_throttle, "get_auth_config", return_value=self._config()
-            ),
-        ):
-            first = login_throttle.get_login_throttle()
-            second = login_throttle.get_login_throttle()
-
-        assert first is second
-
-    def test_rebuilds_when_the_config_changes(self) -> None:
-        with (
-            patch.object(login_throttle, "_throttle", None),
-            patch.object(login_throttle, "get_auth_config") as config,
-        ):
-            config.return_value = self._config()
-            first = login_throttle.get_login_throttle()
-            config.return_value = self._config(max_attempts=9)
-            second = login_throttle.get_login_throttle()
-
-        assert second is not first
-        assert second.config.max_attempts == 9

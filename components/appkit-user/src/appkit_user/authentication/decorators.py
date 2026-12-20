@@ -19,8 +19,8 @@ from reflex.event import EventSpec
 
 from appkit_auth.public_path import safe_redirect_path, strip_public_prefix
 from appkit_auth.sessions.domain import SessionStatus
-from appkit_auth.sessions.services import SessionValidator
 from appkit_auth.users.domain import is_pending_approval
+from appkit_auth.wiring import get_session_validator
 from appkit_user.authentication.route_access import welcome_route
 from appkit_user.authentication.states import LoginState, UserSession
 
@@ -35,7 +35,7 @@ _CHECK_FAILED_MSG: Final = (
 )
 _HOME_ROUTE: Final = "/"
 
-_VALIDATOR: Final = SessionValidator()
+_VALIDATOR: Final = get_session_validator()
 
 
 async def _send_to_login(state: Any, login_state: LoginState) -> EventSpec:

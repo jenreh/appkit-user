@@ -17,21 +17,14 @@ import hashlib
 import logging
 import math
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from contextlib import AbstractAsyncContextManager
+from datetime import datetime, timedelta
 from typing import Protocol
 
-from appkit_auth.configuration import (
-    LoginRateLimitConfig,
-    get_auth_config,
-)
-from appkit_auth.login.repositories import login_throttle_repo
-from appkit_commons.database.session import get_asyncdb_session
+from appkit_auth.clock import Clock
+from appkit_auth.configuration import LoginRateLimitConfig
 
 logger = logging.getLogger(__name__)
-
-
-def _utcnow() -> datetime:
-    return datetime.now(UTC)
 
 
 class ThrottleStore(Protocol):
@@ -52,30 +45,11 @@ class ThrottleStore(Protocol):
     async def clear(self, key: str) -> None: ...
 
 
-class DatabaseThrottleStore:
-    """Stores the counters in the application database, one transaction per call."""
+class ThrottleUnitOfWork(Protocol):
+    """One transaction."""
 
-    async def locked_until(self, keys: list[str], now: datetime) -> datetime | None:
-        async with get_asyncdb_session() as session:
-            return await login_throttle_repo.locked_until(session, keys, now)
-
-    async def register_failure(
-        self,
-        key: str,
-        *,
-        limit: int,
-        window: timedelta,
-        lockout: timedelta,
-        now: datetime,
-    ) -> bool:
-        async with get_asyncdb_session() as session:
-            return await login_throttle_repo.register_failure(
-                session, key, limit=limit, window=window, lockout=lockout, now=now
-            )
-
-    async def clear(self, key: str) -> None:
-        async with get_asyncdb_session() as session:
-            await login_throttle_repo.clear(session, key)
+    @property
+    def throttle(self) -> ThrottleStore: ...
 
 
 class LoginThrottle:
@@ -84,16 +58,12 @@ class LoginThrottle:
     def __init__(
         self,
         config: LoginRateLimitConfig,
-        store: ThrottleStore | None = None,
-        clock: Callable[[], datetime] = _utcnow,
+        unit_of_work: Callable[[], AbstractAsyncContextManager[ThrottleUnitOfWork]],
+        clock: Clock,
     ) -> None:
         self._config = config
-        self._store = store or DatabaseThrottleStore()
+        self._unit_of_work = unit_of_work
         self._clock = clock
-
-    @property
-    def config(self) -> LoginRateLimitConfig:
-        return self._config
 
     @staticmethod
     def _digest(kind: str, value: str) -> str:
@@ -118,9 +88,9 @@ class LoginThrottle:
         if not self._config.enabled:
             return 0
         now = self._clock()
-        until = await self._store.locked_until(
-            [key for key, _ in self._keys(email, client)], now
-        )
+        keys = [key for key, _ in self._keys(email, client)]
+        async with self._unit_of_work() as work:
+            until = await work.throttle.locked_until(keys, now)
         if until is None:
             return 0
         return max(0, math.ceil((until - now).total_seconds()))
@@ -133,9 +103,12 @@ class LoginThrottle:
         window = timedelta(minutes=self._config.window_minutes)
         lockout = timedelta(minutes=self._config.lockout_minutes)
         for key, limit in self._keys(email, client):
-            if await self._store.register_failure(
-                key, limit=limit, window=window, lockout=lockout, now=now
-            ):
+            # One transaction per key, so that no login waits for two rows.
+            async with self._unit_of_work() as work:
+                locked = await work.throttle.register_failure(
+                    key, limit=limit, window=window, lockout=lockout, now=now
+                )
+            if locked:
                 logger.warning(
                     "Login locked for key %.12s after repeated failures", key
                 )
@@ -144,16 +117,5 @@ class LoginThrottle:
         """Forget the failed attempts of ``email``."""
         if not self._config.enabled:
             return
-        await self._store.clear(self._keys(email, "")[0][0])
-
-
-_throttle: LoginThrottle | None = None
-
-
-def get_login_throttle() -> LoginThrottle:
-    """The shared throttle; rebuilt when the configured limits change."""
-    global _throttle  # noqa: PLW0603
-    config = get_auth_config().login_rate_limit
-    if _throttle is None or _throttle.config != config:
-        _throttle = LoginThrottle(config)
-    return _throttle
+        async with self._unit_of_work() as work:
+            await work.throttle.clear(self._keys(email, "")[0][0])

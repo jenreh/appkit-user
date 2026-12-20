@@ -1,25 +1,21 @@
 # ruff: noqa: ARG002, SLF001, S105, S106
 """Tests for the admin approval gate of new OAuth users.
 
-Covers the post-login redirect to the welcome page, the welcome page guard,
-the handler decorators, the shared pending helpers and the configuration
-defaults.
+Covers the handler decorators, the shared pending helpers and the configuration
+defaults. The redirects of pending users are in ``test_auth_login_flows.py``.
 """
 
 from collections.abc import Callable, Iterator
-from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 import reflex as rx
-from _auth_state_stubs import _PATCH, _StubLoginState, _user, _user_entity
-from reflex_base.event import EventSpec
+from _events import redirect_path
 
 from appkit_auth.sessions.domain import SessionStatus, SessionValidationResult
 from appkit_auth.users.domain import User, is_pending_approval
-from appkit_auth.users.repositories import OAuthUserResult
 from appkit_user.authentication import decorators
 from appkit_user.authentication.route_access import is_route_allowed_for_pending
 from appkit_user.authentication.states import UserSession
@@ -28,16 +24,8 @@ from appkit_user.configuration import AuthenticationConfiguration
 _DECORATORS = "appkit_user.authentication.decorators"
 
 
-def _redirect_path(spec: Any) -> str | None:
-    """Target path of an ``rx.redirect`` spec, or None for anything else."""
-    if not isinstance(spec, EventSpec) or spec.handler.fn.__qualname__ != "_redirect":
-        return None
-    args = {str(name): value for name, value in spec.args}
-    return args["path"]._var_value
-
-
-async def _authenticated(value: bool = True) -> bool:
-    return value
+def _user(is_verified: bool) -> User:
+    return User(user_id=1, name="testuser", is_verified=is_verified)
 
 
 # ============================================================================
@@ -79,160 +67,6 @@ class TestConfigurationDefaults:
         assert config.require_admin_approval is True
         assert config.welcome_route == "/welcome"
         assert config.user_admin_route == "/admin/users"
-
-
-# ============================================================================
-# OAuth callback
-# ============================================================================
-
-
-async def _run_callback(
-    entity: MagicMock, created: bool
-) -> tuple[_StubLoginState, list[Any], MagicMock]:
-    state = _StubLoginState()
-    state.oauth_state = "state123"
-    state.router.url.query_parameters = {"code": "auth-code", "state": "state123"}
-    oauth_state_obj = MagicMock(code_verifier="cv", session_id="test-token")
-
-    with (
-        patch(f"{_PATCH}.get_asyncdb_session") as mock_session,
-        patch(f"{_PATCH}.session_repo") as mock_s_repo,
-        patch(f"{_PATCH}.oauth_state_repo") as mock_o_repo,
-        patch(f"{_PATCH}.user_repo") as mock_u_repo,
-        patch(f"{_PATCH}.get_approval_notifier") as mock_notifier,
-    ):
-        session = AsyncMock()
-        mock_session.return_value.__aenter__ = AsyncMock(return_value=session)
-        mock_session.return_value.__aexit__ = AsyncMock(return_value=False)
-        mock_o_repo.delete_expired = AsyncMock()
-        mock_o_repo.find_valid_by_state_and_provider = AsyncMock(
-            return_value=oauth_state_obj
-        )
-        mock_o_repo.delete = AsyncMock()
-        mock_s_repo.save = AsyncMock()
-        state._oauth_service.exchange_code_for_token.return_value = "token"
-        state._oauth_service.get_user_info.return_value = {"email": "a@b.com"}
-        mock_u_repo.resolve_oauth_user = AsyncMock(
-            return_value=OAuthUserResult(user=entity, created=created)
-        )
-
-        events = [e async for e in state.handle_oauth_callback("github")]
-
-    return state, events, mock_notifier.return_value.schedule
-
-
-class TestOAuthCallback:
-    @pytest.mark.asyncio
-    async def test_new_pending_user_notifies_admins(self) -> None:
-        state, _, notify = await _run_callback(
-            _user_entity(5, "neu", is_verified=False), created=True
-        )
-
-        assert state.user is not None
-        assert state.user.is_verified is False
-        notify.assert_called_once()
-        assert notify.call_args.args[0].user_id == 5
-
-    @pytest.mark.asyncio
-    async def test_returning_pending_user_does_not_notify_again(self) -> None:
-        _, _, notify = await _run_callback(
-            _user_entity(5, "neu", is_verified=False), created=False
-        )
-
-        notify.assert_not_called()
-
-    @pytest.mark.asyncio
-    async def test_new_user_without_approval_gate_does_not_notify(self) -> None:
-        _, _, notify = await _run_callback(_user_entity(5, "neu"), created=True)
-
-        notify.assert_not_called()
-
-
-# ============================================================================
-# redir
-# ============================================================================
-
-
-class TestRedirPending:
-    @pytest.mark.asyncio
-    async def test_pending_user_goes_to_welcome_and_drops_redirect_to(self) -> None:
-        state = _StubLoginState()
-        state.user = _user(is_verified=False)
-        state.redirect_to = "/admin/users"
-        state.router.url.path = "/oauth/github/callback"
-        state.is_authenticated = _authenticated()
-
-        result = await state.redir()
-
-        assert _redirect_path(result) == "/welcome"
-        assert state.redirect_to == ""
-
-    @pytest.mark.asyncio
-    async def test_pending_user_on_welcome_page_stays(self) -> None:
-        state = _StubLoginState()
-        state.user = _user(is_verified=False)
-        state.router.url.path = "/welcome"
-        state.is_authenticated = _authenticated()
-
-        assert await state.redir() is None
-
-    @pytest.mark.asyncio
-    async def test_approved_user_follows_redirect_to(self) -> None:
-        state = _StubLoginState()
-        state.user = _user(is_verified=True)
-        state.redirect_to = "/admin/users"
-        state.router.url.path = "/login"
-        state.is_authenticated = _authenticated()
-
-        assert _redirect_path(await state.redir()) == "/admin/users"
-
-
-# ============================================================================
-# Welcome page guard
-# ============================================================================
-
-
-def _validation(user: User | None) -> SessionValidationResult:
-    if user is None:
-        return SessionValidationResult(SessionStatus.ABSENT)
-    return SessionValidationResult(
-        SessionStatus.VALID,
-        user=user,
-        expires_at=datetime.now(UTC) + timedelta(minutes=5),
-    )
-
-
-class TestLeaveWelcomeIfApproved:
-    @staticmethod
-    async def _run(user: User | None) -> tuple[_StubLoginState, Any]:
-        state = _StubLoginState()
-        state.session_cookie = "tok"
-        validator = MagicMock()
-        validator.validate = AsyncMock(return_value=_validation(user))
-        with patch(f"{_PATCH}._SESSION_VALIDATOR", validator):
-            result = await state.leave_welcome_if_approved()
-        return state, result
-
-    @pytest.mark.asyncio
-    async def test_anonymous_goes_to_login(self) -> None:
-        _, result = await self._run(None)
-
-        assert _redirect_path(result) == "/login"
-
-    @pytest.mark.asyncio
-    async def test_pending_user_stays(self) -> None:
-        state, result = await self._run(_user(is_verified=False))
-
-        assert result is None
-        assert state.user is not None
-
-    @pytest.mark.asyncio
-    async def test_approved_user_goes_home(self) -> None:
-        state, result = await self._run(_user(is_verified=True))
-
-        assert _redirect_path(result) == "/"
-        assert state.user is not None
-        assert state.user.is_verified is True
 
 
 # ============================================================================
@@ -353,8 +187,8 @@ class TestDecorators:
         events = [e async for e in state.gen_handler()]
 
         assert state.ran is False
-        assert _redirect_path(result) == "/welcome"
-        assert _redirect_path(events[0]) == "/welcome"
+        assert redirect_path(result) == "/welcome"
+        assert redirect_path(events[0]) == "/welcome"
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("status", [SessionStatus.ABSENT, SessionStatus.EXPIRED])
@@ -369,7 +203,7 @@ class TestDecorators:
         result = await state.admin_handler()
 
         assert state.ran is False
-        assert _redirect_path(result) == "/login"
+        assert redirect_path(result) == "/login"
         state.user_session.terminate_session.assert_awaited_once()
         assert state.login_state.redirect_to == "/reports"
 
@@ -383,7 +217,7 @@ class TestDecorators:
         events = [e async for e in state.gen_handler()]
 
         assert state.ran is False
-        assert _redirect_path(events[0]) == "/login"
+        assert redirect_path(events[0]) == "/login"
         state.user_session.terminate_session.assert_not_awaited()
 
     @pytest.mark.asyncio
@@ -397,7 +231,7 @@ class TestDecorators:
 
         assert state.ran is False
         assert result is not None
-        assert _redirect_path(result) is None
+        assert redirect_path(result) is None
         state.user_session.terminate_session.assert_not_awaited()
 
     @pytest.mark.asyncio
@@ -420,7 +254,7 @@ class TestDecorators:
 
         assert state.ran is False
         assert result is not None
-        assert _redirect_path(result) is None
+        assert redirect_path(result) is None
         assert len(events) == 1
 
     @pytest.mark.asyncio

@@ -4,13 +4,28 @@ The services keep no state, so they are built on every call and always follow
 the current configuration.
 """
 
-from appkit_auth.configuration import get_auth_config
-from appkit_auth.mail.providers import get_email_service
-from appkit_auth.unit_of_work import sql_unit_of_work
-from appkit_auth.users.approval import ApprovalNotifier
-from appkit_auth.users.services import UserService
+from datetime import timedelta
 
-__all__ = ["get_approval_notifier", "get_user_service"]
+from appkit_auth.clock import utc_now
+from appkit_auth.configuration import get_auth_config
+from appkit_auth.login import LoginService, LoginThrottle
+from appkit_auth.mail.providers import get_email_service
+from appkit_auth.oauth import OAuthLoginService
+from appkit_auth.oauth.provider import OAuthProviderClient
+from appkit_auth.passwords import PasswordResetService, ResetTokenIssuer
+from appkit_auth.sessions import SessionIssuer, SessionService, SessionValidator
+from appkit_auth.unit_of_work import sql_unit_of_work
+from appkit_auth.users import ApprovalNotifier, UserService
+
+__all__ = [
+    "get_approval_notifier",
+    "get_login_service",
+    "get_oauth_login_service",
+    "get_password_reset_service",
+    "get_session_service",
+    "get_session_validator",
+    "get_user_service",
+]
 
 
 def get_user_service() -> UserService:
@@ -26,3 +41,59 @@ def get_approval_notifier() -> ApprovalNotifier:
         get_email_service,
         f"{config.public_base_url}{config.user_admin_route}",
     )
+
+
+def get_session_service() -> SessionService:
+    """Creates, prolongs and ends sessions."""
+    return SessionService(sql_unit_of_work, _session_issuer(), utc_now)
+
+
+def get_session_validator() -> SessionValidator:
+    """Checks sessions. It needs no configuration, so it can be kept."""
+    return SessionValidator(sql_unit_of_work, utc_now)
+
+
+def get_login_service() -> LoginService:
+    """Signs users in with their password."""
+    return LoginService(
+        sql_unit_of_work,
+        LoginThrottle(get_auth_config().login_rate_limit, sql_unit_of_work, utc_now),
+        _session_issuer(),
+        _reset_token_issuer(),
+    )
+
+
+def get_oauth_login_service() -> OAuthLoginService:
+    """Signs users in with an identity provider."""
+    config = get_auth_config()
+    return OAuthLoginService(
+        sql_unit_of_work,
+        OAuthProviderClient(config),
+        _session_issuer(),
+        utc_now,
+        notifier=get_approval_notifier(),
+        require_approval=config.require_admin_approval,
+        state_lifetime=timedelta(minutes=config.session_timeout),
+    )
+
+
+def get_password_reset_service() -> PasswordResetService:
+    """Resets and changes passwords."""
+    config = get_auth_config()
+    return PasswordResetService(
+        sql_unit_of_work,
+        _reset_token_issuer(),
+        utc_now,
+        config=config.password_reset,
+        reset_url=f"{config.public_base_url}/password-reset/confirm",
+        find_mailer=get_email_service,
+    )
+
+
+def _reset_token_issuer() -> ResetTokenIssuer:
+    minutes = get_auth_config().password_reset.token_expiry_minutes
+    return ResetTokenIssuer(timedelta(minutes=minutes), utc_now)
+
+
+def _session_issuer() -> SessionIssuer:
+    return SessionIssuer(timedelta(minutes=get_auth_config().session_timeout), utc_now)

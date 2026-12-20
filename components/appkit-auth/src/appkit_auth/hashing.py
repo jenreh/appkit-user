@@ -7,7 +7,7 @@ import secrets
 
 from appkit_commons.security import check_password_hash, generate_password_hash
 
-__all__ = ["hash_password", "hash_token", "verify_password"]
+__all__ = ["hash_password", "hash_token", "matches_any_password", "verify_password"]
 
 
 def hash_token(token: str) -> str:
@@ -32,6 +32,15 @@ async def verify_password(password_hash: str | None, password: str) -> bool:
     accounts exist.
     """
     return await asyncio.to_thread(_verify, password_hash, password)
+
+
+async def matches_any_password(password_hashes: list[str], password: str) -> bool:
+    """Whether ``password`` belongs to one of the hashes."""
+
+    def check() -> bool:
+        return any(check_password_hash(stored, password) for stored in password_hashes)
+
+    return await asyncio.to_thread(check)
 
 
 def _verify(password_hash: str | None, password: str) -> bool:

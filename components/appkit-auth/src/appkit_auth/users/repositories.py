@@ -1,264 +1,19 @@
-import asyncio
-import functools
-import secrets
-from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
-from appkit_auth.database.entities import OAuthAccountEntity, UserEntity
-from appkit_auth.users.domain import (
-    DefaultUserRoles,
-    EmailAlreadyUsedError,
-    User,
-    get_name_from_email,
-)
+from appkit_auth.database.entities import UserEntity
+from appkit_auth.users.domain import EmailAlreadyUsedError, User
 from appkit_commons.database.base_repository import BaseRepository
-from appkit_commons.security import check_password_hash, generate_password_hash
-
-
-# Helper functions for cleaner code
-def get_current_utc_time() -> datetime:
-    """Get current UTC time."""
-    return datetime.now(UTC)
-
-
-def get_expiration_time(seconds: int) -> datetime:
-    """Calculate expiration time from seconds."""
-    base_time = get_current_utc_time().replace(second=0, microsecond=0)
-    return base_time + timedelta(seconds=seconds)
-
-
-def normalize_scope(scope_data: Any) -> str | None:
-    """Normalize scope data to string format."""
-    if isinstance(scope_data, list):
-        return " ".join(scope_data)
-    if scope_data is not None:
-        return str(scope_data)
-    return None
-
-
-@functools.cache
-def _dummy_password_hash() -> str:
-    """Hash of a random password, made with the same method as stored hashes."""
-    return generate_password_hash(secrets.token_urlsafe(32))
-
-
-def _check_dummy_password(password: str) -> bool:
-    """Spend the same hashing work as a real password check."""
-    return check_password_hash(_dummy_password_hash(), password)
-
-
-@dataclass(frozen=True, slots=True)
-class OAuthUserResult:
-    """Outcome of an OAuth login: the user and whether it was just created."""
-
-    user: UserEntity
-    created: bool
 
 
 class UserRepository(BaseRepository[UserEntity, AsyncSession]):
     @property
     def model_class(self) -> type[UserEntity]:
         return UserEntity
-
-    async def get_or_create_oauth_user(
-        self,
-        session: AsyncSession,
-        user_info: dict,
-        provider: str,
-        token: dict,
-        *,
-        require_approval: bool = False,
-    ) -> UserEntity:
-        """Get or create user from OAuth info, with async-safe relationship loading."""
-        result = await self.resolve_oauth_user(
-            session, user_info, provider, token, require_approval=require_approval
-        )
-        return result.user
-
-    async def resolve_oauth_user(
-        self,
-        session: AsyncSession,
-        user_info: dict,
-        provider: str,
-        token: dict,
-        *,
-        require_approval: bool = False,
-    ) -> OAuthUserResult:
-        """Get or create the user of an OAuth login.
-
-        A user created here starts unverified and without roles when
-        ``require_approval`` is set: it may sign in, but is fenced to the
-        welcome page until an admin approves it. Existing users are never
-        verified implicitly by an OAuth login, so a pending user cannot
-        approve itself by signing in again.
-
-        Raises:
-            ValueError: If the provider email is unconfirmed, belongs to an
-                existing account the provider does not vouch for
-                (``email_linkable``), or the account is deactivated.
-        """
-        stmt = (
-            select(OAuthAccountEntity)
-            .where(
-                OAuthAccountEntity.provider == provider,
-                OAuthAccountEntity.account_id
-                == str(user_info.get("id") or user_info.get("sub") or ""),
-            )
-            .options(selectinload(OAuthAccountEntity.user))
-        )
-        result = await session.execute(stmt)
-        oauth_account = result.scalars().first()
-
-        if oauth_account:
-            user = await self._update_existing_oauth_user(
-                session, oauth_account, user_info, token
-            )
-            return OAuthUserResult(user=user, created=False)
-
-        email_from_provider = user_info.get("email")
-        email_verified = bool(user_info.get("email_verified"))
-        target_user: UserEntity | None = None
-        created = False
-
-        if email_from_provider and email_verified:
-            target_user = await self.find_by_email(session, email_from_provider)
-            if target_user and not user_info.get("email_linkable"):
-                # The provider lets this address sign up but does not vouch
-                # that the signer owns it (Entra mail/UPN is set by whoever
-                # runs their tenant), so it must not take over the account.
-                raise ValueError(
-                    "An account with this email address already exists, but "
-                    "the identity provider did not confirm that you own the "
-                    "address. Please sign in with your existing login method."
-                )
-        elif email_from_provider:
-            # An unverified provider address is attacker-controlled text, not an
-            # identity claim: anyone can put a victim's address on their own
-            # provider account. Refuse to adopt or create an account from it.
-            raise ValueError(
-                "Your email address has not been confirmed with the identity "
-                "provider. Please verify it there and try again."
-            )
-
-        if target_user:
-            # Check if existing user is allowed to login
-            await self._validate_and_raise_for_oauth_login(target_user)
-
-            target_user.name = get_name_from_email(
-                email_from_provider, user_info.get("name")
-            )
-            target_user.avatar_url = user_info.get("avatar_url", target_user.avatar_url)
-            target_user.last_login = get_current_utc_time()
-        else:
-            target_user = UserEntity(
-                email=email_from_provider,
-                name=get_name_from_email(email_from_provider, user_info.get("name")),
-                avatar_url=user_info.get("avatar_url"),
-                is_verified=not require_approval,
-                is_active=True,
-                roles=[] if require_approval else [DefaultUserRoles.USER],
-                last_login=get_current_utc_time(),
-            )
-            session.add(target_user)
-            await session.flush()
-            await session.refresh(target_user)
-            created = True
-
-        if target_user is None:
-            raise ValueError(
-                "User could not be determined or created for OAuth association."
-            )
-
-        await self._create_oauth_account(
-            session, target_user, provider, user_info, token
-        )
-
-        await session.refresh(target_user)
-        return OAuthUserResult(user=target_user, created=created)
-
-    async def _update_existing_oauth_user(
-        self,
-        session: AsyncSession,
-        oauth_account: OAuthAccountEntity,
-        user_info: dict,
-        token: dict,
-    ) -> UserEntity:
-        """Update an existing user from OAuth account."""
-        user = oauth_account.user
-
-        # Check if existing user is allowed to login
-        await self._validate_and_raise_for_oauth_login(user)
-
-        user.name = (
-            get_name_from_email(user_info.get("email"), user_info.get("name"))
-            or user.name
-        )
-        # Only adopt an address the provider says it confirmed — otherwise a
-        # compromised provider account could rewrite the local identity.
-        if (
-            user_info.get("email")
-            and user_info.get("email_verified")
-            and user_info.get("email_linkable")
-        ):
-            user.email = user_info.get("email")
-        user.avatar_url = user_info.get("avatar_url", user.avatar_url)
-        user.last_login = get_current_utc_time()
-
-        oauth_account.access_token = token.get(
-            "access_token", oauth_account.access_token
-        )
-        oauth_account.refresh_token = token.get("refresh_token")
-        oauth_account.account_email = user_info.get(
-            "email", oauth_account.account_email
-        )
-
-        new_scope_data = token.get("scope")
-        oauth_account.scope = normalize_scope(new_scope_data)
-
-        if "expires_in" in token and token.get("expires_in") is not None:
-            oauth_account.expires_at = get_expiration_time(token["expires_in"])
-        elif "expires_in" in token and token.get("expires_in") is None:
-            oauth_account.expires_at = None
-
-        await session.flush()
-        await session.refresh(user)
-        return oauth_account.user
-
-    async def _create_oauth_account(
-        self,
-        session: AsyncSession,
-        target_user: UserEntity,
-        provider: str,
-        user_info: dict,
-        token: dict,
-    ) -> OAuthAccountEntity:
-        """Create a new OAuth account for a user."""
-        email_from_provider = user_info.get("email")
-
-        new_oauth_account = OAuthAccountEntity(
-            user_id=target_user.id,
-            provider=provider,
-            account_id=str(user_info.get("id") or user_info.get("sub") or ""),
-            account_email=email_from_provider,
-            access_token=token.get("access_token", ""),
-            refresh_token=token.get("refresh_token"),
-            token_type=token.get("token_type", "Bearer"),
-            scope=normalize_scope(token.get("scope")),
-        )
-
-        if "expires_in" in token and token.get("expires_in") is not None:
-            new_oauth_account.expires_at = get_expiration_time(token["expires_in"])
-
-        session.add(new_oauth_account)
-        await session.flush()
-        await session.refresh(new_oauth_account)
-        return new_oauth_account
 
     async def find_by_email(
         self, session: AsyncSession, email: str
@@ -267,61 +22,6 @@ class UserRepository(BaseRepository[UserEntity, AsyncSession]):
         stmt = select(UserEntity).where(UserEntity.email == email)
         result = await session.execute(stmt)
         return result.scalars().first()
-
-    async def get_login_status_by_credentials(
-        self, session: AsyncSession, email: str, password: str
-    ) -> tuple[UserEntity | None, str]:
-        """Get user by email and password, return user and status message.
-
-        Returns:
-            Tuple of (user_entity, status_message)
-            - If login successful: (user_entity, "success")
-            - If user not found or wrong password: (None, "invalid_credentials")
-            - If user exists but inactive: (None, "inactive")
-            - If user exists but not verified: (None, "not_verified")
-        """
-        # First check if user exists with correct password
-        stmt = select(UserEntity).where(UserEntity.email == email)
-        result = await session.execute(stmt)
-        user = result.scalars().first()
-
-        # scrypt is deliberately CPU-heavy (~100ms); running it inline would
-        # stall the event loop for every other connected user on each login
-        # attempt, so verify on a worker thread.
-        if not user:
-            # Hash against a dummy so an unknown email costs as much as a
-            # known one and response time does not reveal which accounts exist.
-            await asyncio.to_thread(_check_dummy_password, password)
-            return None, "invalid_credentials"
-
-        if not await asyncio.to_thread(user.check_password, password):
-            return None, "invalid_credentials"
-
-        # User exists and password is correct, now check status
-        if not user.is_active:
-            return None, "inactive"
-
-        if not user.is_verified:
-            return None, "not_verified"
-
-        return user, "success"
-
-    async def _validate_and_raise_for_oauth_login(self, user: UserEntity) -> None:
-        """Validate user status for OAuth login and raise appropriate exceptions.
-
-        An unverified user is let through on purpose: it is awaiting admin
-        approval and the session layer fences it to the welcome page.
-
-        Args:
-            user: The user entity to validate
-
-        Raises:
-            ValueError: If the user is inactive
-        """
-        if not user.is_active:
-            raise ValueError(
-                "Your account has been deactivated. Please contact an administrator."
-            )
 
     async def find_active_admins(self, session: AsyncSession) -> list[UserEntity]:
         """All active admin users, ordered by email."""
@@ -355,6 +55,10 @@ class SqlUserStore:
         entity = await user_repo.find_by_id(self._session, user_id)
         return User.model_validate(entity) if entity else None
 
+    async def find_by_email(self, email: str) -> User | None:
+        entity = await user_repo.find_by_email(self._session, email)
+        return User.model_validate(entity) if entity else None
+
     async def find_page(self, limit: int, offset: int) -> list[User]:
         entities = await user_repo.find_all_paginated(self._session, limit, offset)
         return [User.model_validate(entity) for entity in entities]
@@ -376,9 +80,18 @@ class SqlUserStore:
             setattr(entity, column, value)
         return await self._flush(entity)
 
+    async def password_hash(self, user_id: int) -> str | None:
+        entity = await user_repo.find_by_id(self._session, user_id)
+        return entity._password if entity else None  # noqa: SLF001
+
     async def set_password(self, user_id: int, password_hash: str) -> None:
         entity = await self._session.get_one(UserEntity, user_id)
         entity._password = password_hash  # noqa: SLF001
+        await self._session.flush()
+
+    async def record_login(self, user_id: int, at: datetime) -> None:
+        entity = await self._session.get_one(UserEntity, user_id)
+        entity.last_login = at
         await self._session.flush()
 
     async def remove(self, user_id: int) -> bool:

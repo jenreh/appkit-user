@@ -1,415 +1,263 @@
-# ruff: noqa: ARG002, SLF001, S105, S106
-"""Tests for PasswordResetRequestState and PasswordResetConfirmState.
+"""Tests for the pages that request and confirm a password reset."""
 
-Covers email validation, rate limiting, token generation, password strength,
-password history checks, and the full reset flow.
-"""
-
-from unittest.mock import AsyncMock, MagicMock, patch
+from datetime import timedelta
+from typing import Any
 
 import pytest
+from _events import redirect_path, run_handler, toast_text
+from _states import Tab, add_user, open_tab
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from appkit_auth.passwords.services import (
-    EMAIL_REGEX,
-    ConfirmResetOutcome,
-    ConfirmResetResult,
-    RequestResetOutcome,
-)
+from appkit_auth.clock import utc_now
+from appkit_auth.passwords import PasswordResetType, ResetTokenIssuer
+from appkit_auth.unit_of_work import sql_unit_of_work
+from appkit_auth.users import User
+from appkit_auth.wiring import get_password_reset_service
 from appkit_commons.testing import TEST_PASSWORD
 from appkit_user.authentication.password_reset_states import (
-    MIN_PASSWORD_LENGTH,
-    PASSWORD_REGEX,
     PasswordResetConfirmState,
     PasswordResetRequestState,
 )
 
 _PATCH = "appkit_user.authentication.password_reset_states"
+_NEW = "Brand-new-secret-1"
 
 
-def _unwrap(name: str, cls: type):
-    entry = cls.__dict__[name]
-    return entry.fn if hasattr(entry, "fn") else entry
+@pytest.fixture
+async def tab(auth_database: async_sessionmaker[AsyncSession]) -> Tab:  # noqa: ARG001
+    return await open_tab("/password-reset")
 
 
-def _db_context(session: AsyncMock | None = None):
-    s = session or AsyncMock()
-    cm = AsyncMock()
-    cm.__aenter__ = AsyncMock(return_value=s)
-    cm.__aexit__ = AsyncMock(return_value=False)
-    return cm
+@pytest.fixture
+async def user(tab: Tab) -> User:  # noqa: ARG001
+    return await add_user(name="")
 
 
-def _mock_config(
-    max_requests: int = 3, token_expiry: int = 60, server_url: str = "http://localhost"
-):
-    cfg = MagicMock()
-    cfg.password_reset.max_requests_per_hour = max_requests
-    cfg.password_reset.token_expiry_minutes = token_expiry
-    cfg.server_url = server_url
-    return cfg
+async def _issue_token(user: User, lifetime: timedelta = timedelta(hours=1)) -> str:
+    async with sql_unit_of_work() as work:
+        return await ResetTokenIssuer(lifetime, utc_now).issue(
+            work.reset_tokens, user, PasswordResetType.USER_INITIATED
+        )
 
 
-# ============================================================================
-# Regex / constants
-# ============================================================================
+def _crash() -> None:
+    raise RuntimeError("db down")
 
 
-class TestConstants:
-    def test_min_password_length(self) -> None:
-        assert MIN_PASSWORD_LENGTH == 12
+class TestRequest:
+    @pytest.fixture
+    async def state(self, tab: Tab) -> PasswordResetRequestState:
+        return await tab.state(PasswordResetRequestState)
 
-    def test_email_regex_valid(self) -> None:
-        assert EMAIL_REGEX.match("user@example.com")
+    async def test_set_email_normalizes(self, state: PasswordResetRequestState) -> None:
+        state.email_error = "old"
 
-    def test_email_regex_invalid(self) -> None:
-        assert not EMAIL_REGEX.match("not-an-email")
-        assert not EMAIL_REGEX.match("@missing.com")
-
-    def test_password_regex_strong(self) -> None:
-        assert PASSWORD_REGEX.match(TEST_PASSWORD)
-
-    def test_password_regex_weak(self) -> None:
-        assert not PASSWORD_REGEX.match("weak")
-
-
-# ============================================================================
-# PasswordResetRequestState
-# ============================================================================
-
-
-class _StubRequestState:
-    def __init__(self) -> None:
-        self.email: str = ""
-        self.email_error: str = ""
-        self.is_loading: bool = False
-        self.is_submitted: bool = False
-        self.success_message: str = ""
-
-    set_email = _unwrap("set_email", PasswordResetRequestState)
-    request_password_reset = _unwrap(
-        "request_password_reset", PasswordResetRequestState
-    )
-
-
-class TestSetEmail:
-    def test_sets_and_strips(self) -> None:
-        state = _StubRequestState()
         state.set_email("  Alice@Test.COM  ")
+
         assert state.email == "alice@test.com"
         assert state.email_error == ""
 
+    async def test_malformed_address(self, state: PasswordResetRequestState) -> None:
+        state.set_email("not-valid")
 
-def _service_mock(request_outcome=None, confirm_result=None):
-    """Build a mock PasswordResetService with the given canned results."""
-    svc = MagicMock()
-    if request_outcome is not None:
-        svc.request_reset = AsyncMock(return_value=request_outcome)
-    if confirm_result is not None:
-        svc.confirm_reset = AsyncMock(return_value=confirm_result)
-    return svc
+        await run_handler(state.request_password_reset())
 
-
-class TestRequestPasswordReset:
-    @pytest.mark.asyncio
-    async def test_invalid_email(self) -> None:
-        state = _StubRequestState()
-        state.email = "not-valid"
-        svc = _service_mock(request_outcome=RequestResetOutcome.INVALID_EMAIL)
-        with patch(f"{_PATCH}.get_password_reset_service", return_value=svc):
-            _ = [c async for c in state.request_password_reset()]
-        assert state.email_error != ""
+        assert state.email_error == "Bitte geben Sie eine gültige E-Mail-Adresse ein."
         assert state.is_submitted is False
-
-    @pytest.mark.asyncio
-    async def test_accepted_shows_success(self) -> None:
-        state = _StubRequestState()
-        state.email = "user@example.com"
-        svc = _service_mock(request_outcome=RequestResetOutcome.ACCEPTED)
-        with patch(f"{_PATCH}.get_password_reset_service", return_value=svc):
-            _ = [c async for c in state.request_password_reset()]
-        assert state.is_submitted is True
         assert state.is_loading is False
-        svc.request_reset.assert_awaited_once_with("user@example.com")
 
+    @pytest.mark.parametrize("email", ["alice@example.com", "nobody@example.com"])
+    async def test_every_other_address_looks_the_same(
+        self,
+        state: PasswordResetRequestState,
+        user: User,  # noqa: ARG002
+        email: str,
+    ) -> None:
+        state.set_email(email)
 
-# ============================================================================
-# PasswordResetConfirmState
-# ============================================================================
+        await run_handler(state.request_password_reset())
 
-_CV_CONFIRM = PasswordResetConfirmState.__dict__
-
-
-class _StubConfirmState:
-    def __init__(self) -> None:
-        self.token: str = ""
-        self.token_error: str = ""
-        self.user_email: str = ""
-        self.user_name: str = ""
-        self.user_id: int = 0
-        self.new_password: str = ""
-        self.confirm_password: str = ""
-        self.password_error: str = ""
-        self.password_history_error: str = ""
-        self.is_loading: bool = False
-        self.strength_value: int = 0
-        self.has_length: bool = False
-        self.has_upper: bool = False
-        self.has_lower: bool = False
-        self.has_digit: bool = False
-        self.has_special: bool = False
-
-        # Mock router
-        self.router = MagicMock()
-        self.router.page.params = {}
-
-    set_new_password = _unwrap("set_new_password", PasswordResetConfirmState)
-    set_confirm_password = _unwrap("set_confirm_password", PasswordResetConfirmState)
-    validate_token = _unwrap("validate_token", PasswordResetConfirmState)
-    confirm_password_reset = _unwrap(
-        "confirm_password_reset", PasswordResetConfirmState
-    )
-
-
-class TestSetNewPasswordConfirm:
-    def test_strong_password(self) -> None:
-        state = _StubConfirmState()
-        state.set_new_password(TEST_PASSWORD)
-        assert state.strength_value == 100
-        assert state.has_length is True
-        assert state.has_upper is True
-        assert state.has_lower is True
-        assert state.has_digit is True
-        assert state.has_special is True
-        assert state.password_error == ""
-
-    def test_empty_password(self) -> None:
-        state = _StubConfirmState()
-        state.set_new_password("")
-        assert state.strength_value == 0
-
-    def test_one_criterion(self) -> None:
-        state = _StubConfirmState()
-        state.set_new_password("aaa")
-        assert state.strength_value == 20
-
-    def test_two_criteria(self) -> None:
-        state = _StubConfirmState()
-        # lower + length
-        state.set_new_password("a" * 13)
-        assert state.strength_value == 40
-
-    def test_three_criteria(self) -> None:
-        state = _StubConfirmState()
-        state.set_new_password("A" * 6 + "b" * 7)
-        assert state.strength_value == 60
-
-    def test_four_criteria(self) -> None:
-        state = _StubConfirmState()
-        state.set_new_password("Abcdefghijk1")
-        assert state.strength_value == 80
-
-
-class TestSetConfirmPasswordConfirm:
-    def test_matching(self) -> None:
-        state = _StubConfirmState()
-        state.new_password = TEST_PASSWORD
-        state.set_confirm_password(TEST_PASSWORD)
-        assert state.password_error == ""
-
-    def test_mismatch(self) -> None:
-        state = _StubConfirmState()
-        state.new_password = TEST_PASSWORD
-        state.set_confirm_password(f"{TEST_PASSWORD}-other")
-        assert state.password_error != ""
+        assert state.is_submitted is True
+        assert state.email_error == ""
+        assert state.is_loading is False
 
 
 class TestValidateToken:
-    @pytest.mark.asyncio
-    async def test_no_token(self) -> None:
-        state = _StubConfirmState()
-        state.router.page.params = {}
-        _ = [c async for c in state.validate_token()]
-        assert state.token_error != ""
+    @pytest.fixture
+    async def state(self, tab: Tab) -> PasswordResetConfirmState:
+        return await tab.state(PasswordResetConfirmState)
 
-    @pytest.mark.asyncio
-    async def test_invalid_token(self) -> None:
-        state = _StubConfirmState()
-        state.router.page.params = {"token": "bad"}
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session", return_value=_db_context()),
-            patch(f"{_PATCH}.password_reset_token_repo") as mock_repo,
-        ):
-            mock_repo.find_by_token = AsyncMock(return_value=None)
-            _ = [c async for c in state.validate_token()]
-        assert state.token_error != ""
+    async def _open(
+        self, tab: Tab, state: PasswordResetConfirmState, **query: str
+    ) -> list[Any]:
+        tab.visit("/password-reset/confirm", **query)
+        return await run_handler(state.validate_token())
 
-    @pytest.mark.asyncio
-    async def test_used_token(self) -> None:
-        state = _StubConfirmState()
-        state.router.page.params = {"token": "used"}
-        token = MagicMock()
-        token.is_valid.return_value = False
-        token.is_used = True
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session", return_value=_db_context()),
-            patch(f"{_PATCH}.password_reset_token_repo") as mock_repo,
-        ):
-            mock_repo.find_by_token = AsyncMock(return_value=token)
-            _ = [c async for c in state.validate_token()]
-        assert "bereits" in state.token_error
+    async def test_valid(
+        self, tab: Tab, state: PasswordResetConfirmState, user: User
+    ) -> None:
+        token = await _issue_token(user)
 
-    @pytest.mark.asyncio
-    async def test_expired_token(self) -> None:
-        state = _StubConfirmState()
-        state.router.page.params = {"token": "exp"}
-        token = MagicMock()
-        token.is_valid.return_value = False
-        token.is_used = False
-        token.is_expired.return_value = True
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session", return_value=_db_context()),
-            patch(f"{_PATCH}.password_reset_token_repo") as mock_repo,
-        ):
-            mock_repo.find_by_token = AsyncMock(return_value=token)
-            _ = [c async for c in state.validate_token()]
-        assert "abgelaufen" in state.token_error
+        events = await self._open(tab, state, token=token)
 
-    @pytest.mark.asyncio
-    async def test_valid_token(self) -> None:
-        state = _StubConfirmState()
-        state.router.page.params = {"token": "valid"}
-        token = MagicMock()
-        token.is_valid.return_value = True
-        token.user_id = 42
+        assert events == []
+        assert state.token == token
+        assert state.token_error == ""
+        assert state.user_email == user.email
+        assert state.user_name == "alice"
+        assert state.user_id == user.user_id
 
-        user = MagicMock()
-        user.email = "user@test.com"
-        user.name = "Test"
-        user.id = 42
+    @pytest.mark.parametrize(
+        ("query", "expected"),
+        [
+            ({}, "Kein gültiger Token gefunden."),
+            ({"token": "made-up"}, "Ungültiger oder abgelaufener Token."),
+        ],
+    )
+    async def test_missing_or_unknown(
+        self,
+        tab: Tab,
+        state: PasswordResetConfirmState,
+        query: dict[str, str],
+        expected: str,
+    ) -> None:
+        (event,) = await self._open(tab, state, **query)
 
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session", return_value=_db_context()),
-            patch(f"{_PATCH}.password_reset_token_repo") as mock_token_repo,
-            patch(f"{_PATCH}.user_repo") as mock_user_repo,
-        ):
-            mock_token_repo.find_by_token = AsyncMock(return_value=token)
-            mock_user_repo.find_by_id = AsyncMock(return_value=user)
-            _ = [c async for c in state.validate_token()]
+        assert redirect_path(event) == "/password-reset"
+        assert state.token_error == expected
 
-        assert state.user_email == "user@test.com"
-        assert state.user_id == 42
+    async def test_used(
+        self, tab: Tab, state: PasswordResetConfirmState, user: User
+    ) -> None:
+        token = await _issue_token(user)
+        await get_password_reset_service().confirm_reset(token, _NEW)
 
-    @pytest.mark.asyncio
-    async def test_user_not_found(self) -> None:
-        state = _StubConfirmState()
-        state.router.page.params = {"token": "valid"}
-        token = MagicMock()
-        token.is_valid.return_value = True
-        token.user_id = 42
-        with (
-            patch(f"{_PATCH}.get_asyncdb_session", return_value=_db_context()),
-            patch(f"{_PATCH}.password_reset_token_repo") as mock_token_repo,
-            patch(f"{_PATCH}.user_repo") as mock_user_repo,
-        ):
-            mock_token_repo.find_by_token = AsyncMock(return_value=token)
-            mock_user_repo.find_by_id = AsyncMock(return_value=None)
-            _ = [c async for c in state.validate_token()]
-        assert state.token_error != ""
+        (event,) = await self._open(tab, state, token=token)
 
-    @pytest.mark.asyncio
-    async def test_exception(self) -> None:
-        state = _StubConfirmState()
-        state.router.page.params = {"token": "err"}
-        with (
-            patch(
-                f"{_PATCH}.get_asyncdb_session",
-                side_effect=RuntimeError("boom"),
-            ),
-        ):
-            _ = [c async for c in state.validate_token()]
-        assert state.token_error != ""
+        assert redirect_path(event) == "/password-reset"
+        assert state.token_error == "Dieser Token wurde bereits verwendet."
+
+    async def test_expired(
+        self, tab: Tab, state: PasswordResetConfirmState, user: User
+    ) -> None:
+        token = await _issue_token(user, timedelta(seconds=-1))
+
+        (event,) = await self._open(tab, state, token=token)
+
+        assert redirect_path(event) == "/password-reset"
+        assert state.token_error == "Dieser Token ist abgelaufen."
+
+    async def test_database_error(
+        self,
+        tab: Tab,
+        state: PasswordResetConfirmState,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr("appkit_auth.unit_of_work.get_asyncdb_session", _crash)
+
+        (event,) = await self._open(tab, state, token="token")
+
+        assert redirect_path(event) == "/password-reset"
+        assert state.token_error == "Fehler bei der Token-Validierung."
 
 
-def _confirm_service(outcome: ConfirmResetOutcome):
-    svc = MagicMock()
-    svc.confirm_reset = AsyncMock(return_value=ConfirmResetResult(outcome))
-    return svc
+class TestPasswordFields:
+    @pytest.fixture
+    async def state(self, tab: Tab) -> PasswordResetConfirmState:
+        return await tab.state(PasswordResetConfirmState)
 
+    @pytest.mark.parametrize(
+        ("password", "strength"),
+        [
+            ("", 0),
+            ("aaa", 20),
+            ("a" * 13, 40),
+            ("A" * 6 + "b" * 7, 60),
+            ("Abcdefghijk1", 80),
+            (TEST_PASSWORD, 100),
+        ],
+    )
+    async def test_strength(
+        self, state: PasswordResetConfirmState, password: str, strength: int
+    ) -> None:
+        state.password_error = state.password_history_error = "old"
 
-class TestConfirmPasswordReset:
-    @pytest.mark.asyncio
-    async def test_invalid_password(self) -> None:
-        state = _StubConfirmState()
-        state.new_password = TEST_PASSWORD
-        state.confirm_password = TEST_PASSWORD
-        svc = _confirm_service(ConfirmResetOutcome.INVALID_PASSWORD)
-        with patch(f"{_PATCH}.get_password_reset_service", return_value=svc):
-            _ = [c async for c in state.confirm_password_reset()]
-        assert state.password_error != ""
-        assert state.is_loading is False
+        state.set_new_password(password)
 
-    @pytest.mark.asyncio
-    async def test_passwords_dont_match(self) -> None:
-        state = _StubConfirmState()
-        state.new_password = TEST_PASSWORD
-        state.confirm_password = f"{TEST_PASSWORD}-other"
-        svc = _confirm_service(ConfirmResetOutcome.PASSWORD_MISMATCH)
-        with patch(f"{_PATCH}.get_password_reset_service", return_value=svc):
-            _ = [c async for c in state.confirm_password_reset()]
+        assert state.strength_value == strength
+        assert (state.password_error, state.password_history_error) == ("", "")
+
+    async def test_confirmation(self, state: PasswordResetConfirmState) -> None:
+        state.set_new_password(_NEW)
+
+        state.set_confirm_password(f"{_NEW}-other")
         assert state.password_error != ""
 
-    @pytest.mark.asyncio
-    async def test_invalid_token_on_confirm(self) -> None:
-        state = _StubConfirmState()
-        state.new_password = TEST_PASSWORD
-        state.confirm_password = TEST_PASSWORD
-        state.token = "tok"
-        svc = _confirm_service(ConfirmResetOutcome.INVALID_TOKEN)
-        with patch(f"{_PATCH}.get_password_reset_service", return_value=svc):
-            _ = [c async for c in state.confirm_password_reset()]
-        assert state.is_loading is False
+        state.set_confirm_password(_NEW)
+        assert state.password_error == ""
 
-    @pytest.mark.asyncio
-    async def test_password_reuse(self) -> None:
-        state = _StubConfirmState()
-        state.new_password = TEST_PASSWORD
-        state.confirm_password = TEST_PASSWORD
-        state.token = "tok"
-        svc = _confirm_service(ConfirmResetOutcome.PASSWORD_REUSED)
-        with patch(f"{_PATCH}.get_password_reset_service", return_value=svc):
-            _ = [c async for c in state.confirm_password_reset()]
-        assert state.password_history_error != ""
 
-    @pytest.mark.asyncio
-    async def test_successful_reset(self) -> None:
-        state = _StubConfirmState()
-        state.new_password = TEST_PASSWORD
-        state.confirm_password = TEST_PASSWORD
-        state.token = "tok"
-        svc = _confirm_service(ConfirmResetOutcome.SUCCESS)
-        with patch(f"{_PATCH}.get_password_reset_service", return_value=svc):
-            _ = [c async for c in state.confirm_password_reset()]
-        assert state.is_loading is False
-        svc.confirm_reset.assert_awaited_once_with("tok", TEST_PASSWORD, TEST_PASSWORD)
+class TestConfirm:
+    @pytest.fixture
+    async def state(self, tab: Tab, user: User) -> PasswordResetConfirmState:
+        state = await tab.state(PasswordResetConfirmState)
+        state.token = await _issue_token(user)
+        state.new_password = state.confirm_password = _NEW
+        return state
 
-    @pytest.mark.asyncio
-    async def test_user_not_found_on_confirm(self) -> None:
-        state = _StubConfirmState()
-        state.new_password = TEST_PASSWORD
-        state.confirm_password = TEST_PASSWORD
-        state.token = "tok"
-        svc = _confirm_service(ConfirmResetOutcome.USER_NOT_FOUND)
-        with patch(f"{_PATCH}.get_password_reset_service", return_value=svc):
-            _ = [c async for c in state.confirm_password_reset()]
+    async def _submit(self, state: PasswordResetConfirmState) -> list[Any]:
+        """Submit and return the events, without the plain state updates."""
+        events = await run_handler(state.confirm_password_reset())
         assert state.is_loading is False
+        return [event for event in events if event is not None]
 
-    @pytest.mark.asyncio
-    async def test_error_outcome_on_confirm(self) -> None:
-        state = _StubConfirmState()
-        state.new_password = TEST_PASSWORD
-        state.confirm_password = TEST_PASSWORD
-        state.token = "tok"
-        svc = _confirm_service(ConfirmResetOutcome.ERROR)
-        with patch(f"{_PATCH}.get_password_reset_service", return_value=svc):
-            _ = [c async for c in state.confirm_password_reset()]
-        assert state.is_loading is False
+    async def test_success(self, state: PasswordResetConfirmState, user: User) -> None:
+        toast, redirect = await self._submit(state)
+
+        assert "erfolgreich" in str(toast_text(toast))
+        assert redirect_path(redirect) == "/login"
+        outcome = await get_password_reset_service().change_password(
+            user.user_id, _NEW, f"{_NEW}-next"
+        )
+        assert outcome == "success"
+
+    async def test_weak_password(self, state: PasswordResetConfirmState) -> None:
+        # The rules come first, also if the confirmation differs.
+        state.new_password = "weak"
+
+        assert await self._submit(state) == []
+        assert "mindestens 12 Zeichen" in state.password_error
+
+    async def test_confirmation_differs(self, state: PasswordResetConfirmState) -> None:
+        state.confirm_password = f"{_NEW}-other"
+
+        assert await self._submit(state) == []
+        assert state.password_error != ""
+        inspection = await get_password_reset_service().inspect_token(state.token)
+        assert inspection.status == "valid"
+
+    async def test_unusable_token(self, state: PasswordResetConfirmState) -> None:
+        state.token = "made-up"
+
+        toast, redirect = await self._submit(state)
+
+        assert toast_text(toast) == "Token ist ungültig oder abgelaufen."
+        assert redirect_path(redirect) == "/password-reset"
+
+    async def test_reused_password(
+        self, state: PasswordResetConfirmState, user: User
+    ) -> None:
+        await self._submit(state)
+        state.token = await _issue_token(user)
+
+        assert await self._submit(state) == []
+        assert "bereits verwendet" in state.password_history_error
+
+    async def test_database_error(
+        self, state: PasswordResetConfirmState, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr("appkit_auth.unit_of_work.get_asyncdb_session", _crash)
+
+        (event,) = await self._submit(state)
+
+        assert toast_text(event) == "Fehler beim Zurücksetzen des Passworts."
