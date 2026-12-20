@@ -1,44 +1,10 @@
-
+# The root of the uv workspace. It holds the shared tools and settings and is never
+# published. The packages live in components/.
 [project]
-name = "appkit-user"
+name = "appkit-user-workspace"
 version = "1.24.0"
-description = "Login, sessions, access control and user management for Reflex apps"
-readme = "README.md"
 requires-python = ">=3.14"
-license = { text = "MIT" }
-authors = [{ name = "Jens Rehpöhler" }]
-keywords = ["reflex", "authentication", "oauth", "sessions", "user-management", "appkit"]
-classifiers = [
-    "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
-    "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3 :: Only",
-    "Programming Language :: Python :: 3.14",
-    "Topic :: Software Development :: Libraries :: Python Modules",
-    "Topic :: Software Development :: User Interfaces",
-    "Typing :: Typed",
-]
-
-dependencies = [
-    "alembic>=1.20.1",
-    "appkit-commons>=2.0.0",
-    "appkit-mantine>=1.24.0",
-    "cryptography>=51.0.1",
-    "fastapi>=0.167.0",
-    "greenlet>=3.5.6",
-    "jinja2>=3.1.6",
-    "python-dotenv>=1.2.4",
-    "reflex>=0.12.0",
-    "requests_oauthlib>=2.0.0",
-    "urllib3>=2.8.0",
-]
-
-[project.optional-dependencies]
-azure = ["azure-communication-email>=1.1.0"]
-resend = [
-    "resend>=2.57.1",
-    "httpx2>=2.18.1",
-]
+dependencies = []
 
 [dependency-groups]
 dev = [
@@ -57,20 +23,14 @@ dev = [
     "ty==1.5.0",
 ]
 
-[project.scripts]
-appkit-user = "appkit_user.cli:main"
+[tool.uv]
+package = false
 
-[project.urls]
-Homepage = "https://github.com/jenreh/appkit-user"
-Documentation = "https://github.com/jenreh/appkit-user/tree/main/docs"
-Repository = "https://github.com/jenreh/appkit-user"
-Issues = "https://github.com/jenreh/appkit-user/issues"
+[tool.uv.workspace]
+members = ["components/*"]
 
-[tool.hatch.build.targets.wheel]
-packages = ["appkit_user"]
-
-[tool.hatch.build.targets.sdist]
-include = ["/appkit_user", "README.md", "pyproject.toml"]
+[tool.uv.sources]
+appkit-user = { workspace = true }
 
 [tool.bumpversion]
 commit = false
@@ -90,6 +50,12 @@ search = 'current_version = "{current_version}"'
 replace = 'current_version = "{new_version}"'
 
 [[tool.bumpversion.files]]
+filename = "components/appkit-user/pyproject.toml"
+search = '^version = "{current_version}"$'
+replace = 'version = "{new_version}"'
+regex = true
+
+[[tool.bumpversion.files]]
 filename = "agent-plugin/plugin.json"
 search = '"version": "{current_version}"'
 replace = '"version": "{new_version}"'
@@ -103,6 +69,7 @@ replace = '"version": "{new_version}"'
 filename = "README.md"
 search = '  ![Version](https://img.shields.io/badge/version-{current_version}-blue)'
 replace = '  ![Version](https://img.shields.io/badge/version-{new_version}-blue)'
+
 [tool.ruff]
 cache-dir = ".cache/ruff"
 indent-width = 4
@@ -231,7 +198,7 @@ known-first-party = ["appkit_*"]
 
 [tool.pytest.ini_options]
 cache_dir = ".cache/pytest"
-testpaths = ["tests"]
+testpaths = ["tests", "components/*/tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 
@@ -258,7 +225,7 @@ import-not-found = "warn"
 # (~, .contains, comparisons), and event handlers and provider overrides are not
 # modelled either, so ty reports false positives.
 [[tool.ty.overrides]]
-include = ["appkit_user/**"]
+include = ["components/*/src/**"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
@@ -274,14 +241,17 @@ deprecated = "ignore"
 # UI modules read attributes of optional state vars such as `User | None`. These
 # are Var operations, not Python attribute access.
 [[tool.ty.overrides]]
-include = ["appkit_user/**/components/**", "appkit_user/**/templates.py"]
+include = [
+    "components/appkit-user/src/**/components/**",
+    "components/appkit-user/src/**/templates.py",
+]
 
 [tool.ty.overrides.rules]
 missing-union-attribute = "ignore"
 
 # Tests use fakes, partial entity construction and monkeypatching.
 [[tool.ty.overrides]]
-include = ["tests/**"]
+include = ["tests/**", "components/*/tests/**"]
 
 [tool.ty.overrides.rules]
 missing-union-attribute = "ignore"
@@ -311,7 +281,7 @@ omit = [
     "*/pages.py",
     "*/templates.py",
     # Test helpers for consumers, exercised by their test suites.
-    "appkit_user/testing.py",
+    "*/appkit_user/testing.py",
 ]
 
 [tool.coverage.report]
@@ -325,7 +295,3 @@ output = ".cache/coverage/coverage.xml"
 
 [tool.coverage.html]
 directory = ".cache/coverage/html"
-
-[build-system]
-requires = ["hatchling>=1.33.0"]
-build-backend = "hatchling.build"

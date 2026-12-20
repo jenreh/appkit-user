@@ -120,7 +120,7 @@ secrets.*
 # Database dumps
 *.dump
 *.sql
-!tests/legacy_schemas/*.sql
+!components/*/tests/legacy_schemas/*.sql
 
 # ─── Framework / tool artifacts ──────────────────────────────────────────────
 .scrapy

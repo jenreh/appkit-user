@@ -32,7 +32,7 @@ tasks:
     cmds:
       - git fetch --tags --quiet
       - task: '{{if .CLI_ARGS}}bump-part{{else}}bump-suggested{{end}}'
-      - uv sync
+      - uv sync --all-packages
       # Only the bumped, tracked files: never sweep stray untracked files into a release.
       - git add -u
       # A separate task, so VERSION is read after the bump.

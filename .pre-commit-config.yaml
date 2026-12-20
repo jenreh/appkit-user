@@ -33,7 +33,7 @@ repos:
       - id: name-tests-test
         args: ["--pytest-test-first"]
         # Shared test helpers start with an underscore.
-        exclude: '^tests/_'
+        exclude: '^components/[^/]+/tests/_'
   # Every rev is a commit SHA, so a moved tag cannot change the hook code. Dependabot
   # proposes updates after a cooldown; do not run `pre-commit autoupdate` blindly.
   # Keep the Betterleaks version in sync with the CI job.

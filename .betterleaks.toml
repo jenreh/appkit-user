@@ -37,7 +37,7 @@ matchesAny(finding["secret"], [
 ]) || (
   // User-facing error messages of constants such as INCORRECT_CURRENT_PASSWORD.
   matchesAny(attributes["path"], [
-    `^appkit_user/user_management/states/profile_states\.py$`
+    `^components/appkit-user/src/appkit_user/user_management/states/profile_states\.py$`
   ]) &&
   matchesAny(finding["secret"], [
     `^(Incorrect current password|Password does not meet the requirements)$`
@@ -45,7 +45,7 @@ matchesAny(finding["secret"], [
 ) || (
   // Fake passwords and connection strings in test fixtures. Limited to the generic
   // rules, so a provider-specific key in a test is still reported.
-  matchesAny(attributes["path"], [`^tests/`]) &&
+  matchesAny(attributes["path"], [`^components/[a-z-]+/tests/`]) &&
   finding["rule_id"] in ["generic-password", "generic-credential-uri"]
 )
 '''

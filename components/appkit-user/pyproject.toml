@@ -1,0 +1,59 @@
+[project]
+name = "appkit-user"
+version = "1.24.0"
+description = "Login, sessions, access control and user management for Reflex apps"
+readme = "README.md"
+requires-python = ">=3.14"
+license = { text = "MIT" }
+authors = [{ name = "Jens Rehpöhler" }]
+keywords = ["reflex", "authentication", "oauth", "sessions", "user-management", "appkit"]
+classifiers = [
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: Software Development :: User Interfaces",
+    "Typing :: Typed",
+]
+
+dependencies = [
+    "alembic>=1.20.1",
+    "appkit-commons>=2.0.0",
+    "appkit-mantine>=1.24.0",
+    "cryptography>=51.0.1",
+    "fastapi>=0.167.0",
+    "greenlet>=3.5.6",
+    "jinja2>=3.1.6",
+    "python-dotenv>=1.2.4",
+    "reflex>=0.12.0",
+    "requests_oauthlib>=2.0.0",
+    "urllib3>=2.8.0",
+]
+
+[project.optional-dependencies]
+azure = ["azure-communication-email>=1.1.0"]
+resend = [
+    "resend>=2.57.1",
+    "httpx2>=2.18.1",
+]
+
+[project.scripts]
+appkit-user = "appkit_user.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/jenreh/appkit-user"
+Documentation = "https://github.com/jenreh/appkit-user/tree/main/docs"
+Repository = "https://github.com/jenreh/appkit-user"
+Issues = "https://github.com/jenreh/appkit-user/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/appkit_user"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "README.md", "LICENSE.md", "pyproject.toml"]
+
+[build-system]
+requires = ["hatchling>=1.33.0"]
+build-backend = "hatchling.build"

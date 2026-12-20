@@ -7,6 +7,12 @@ resolution-markers = [
     "platform_python_implementation == 'PyPy'",
 ]
 
+[manifest]
+members = [
+    "appkit-user",
+    "appkit-user-workspace",
+]
+
 [[package]]
 name = "aiosqlite"
 version = "0.22.1"
@@ -95,7 +101,7 @@ wheels = [
 [[package]]
 name = "appkit-user"
 version = "1.24.0"
-source = { editable = "." }
+source = { editable = "components/appkit-user" }
 dependencies = [
     { name = "alembic" },
     { name = "appkit-commons" },
@@ -119,23 +125,6 @@ resend = [
     { name = "resend" },
 ]
 
-[package.dev-dependencies]
-dev = [
-    { name = "aiosqlite" },
-    { name = "appkit-user", extra = ["azure", "resend"] },
-    { name = "bump-my-version" },
-    { name = "faker" },
-    { name = "git-cliff" },
-    { name = "pre-commit" },
-    { name = "psycopg", extra = ["binary"] },
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-    { name = "pytest-cov" },
-    { name = "pytest-timeout" },
-    { name = "ruff" },
-    { name = "ty" },
-]
-
 [package.metadata]
 requires-dist = [
     { name = "alembic", specifier = ">=1.20.1" },
@@ -155,10 +144,34 @@ requires-dist = [
 ]
 provides-extras = ["azure", "resend"]
 
+[[package]]
+name = "appkit-user-workspace"
+version = "1.24.0"
+source = { virtual = "." }
+
+[package.dev-dependencies]
+dev = [
+    { name = "aiosqlite" },
+    { name = "appkit-user", extra = ["azure", "resend"] },
+    { name = "bump-my-version" },
+    { name = "faker" },
+    { name = "git-cliff" },
+    { name = "pre-commit" },
+    { name = "psycopg", extra = ["binary"] },
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+    { name = "pytest-cov" },
+    { name = "pytest-timeout" },
+    { name = "ruff" },
+    { name = "ty" },
+]
+
+[package.metadata]
+
 [package.metadata.requires-dev]
 dev = [
     { name = "aiosqlite", specifier = "==0.22.1" },
-    { name = "appkit-user", extras = ["azure", "resend"] },
+    { name = "appkit-user", extras = ["azure", "resend"], editable = "components/appkit-user" },
     { name = "bump-my-version", specifier = "==1.8.8" },
     { name = "faker", specifier = "==40.83.0" },
     { name = "git-cliff", specifier = "==2.14.2" },

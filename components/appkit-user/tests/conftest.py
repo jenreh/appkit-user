@@ -32,8 +32,6 @@ from appkit_user.authentication.backend.types import (
     PasswordResetType,
 )
 
-pytest_plugins = ["appkit_commons.testing"]
-
 PasswordResetRequestRepository = (
     password_reset_request_repository.PasswordResetRequestRepository
 )
