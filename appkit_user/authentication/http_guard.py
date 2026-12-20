@@ -222,4 +222,4 @@ async def require_session(request: Request) -> User:
     )
 
 
-RequiredSession = Annotated[User, Depends(require_session)]
+type RequiredSession = Annotated[User, Depends(require_session)]

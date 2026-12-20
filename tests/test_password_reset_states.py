@@ -5,8 +5,6 @@ Covers email validation, rate limiting, token generation, password strength,
 password history checks, and the full reset flow.
 """
 
-from __future__ import annotations
-
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest

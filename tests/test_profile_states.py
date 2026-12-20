@@ -5,8 +5,6 @@ Covers password strength calculation, password update flow,
 field setters, and validation.
 """
 
-from __future__ import annotations
-
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest

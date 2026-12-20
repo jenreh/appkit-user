@@ -11,7 +11,7 @@ from appkit_user.authentication.states import LoginState, UserSession
 from appkit_user.configuration import AuthenticationConfiguration
 
 logger = logging.getLogger(__name__)
-ComponentCallable = Callable[[], rx.Component]
+type ComponentCallable = Callable[[], rx.Component]
 
 
 @functools.lru_cache(maxsize=1)

@@ -1,7 +1,5 @@
 """Tests for the event access markers read by the session filter."""
 
-from __future__ import annotations
-
 from collections.abc import Callable
 from typing import Any
 

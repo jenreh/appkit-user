@@ -5,8 +5,6 @@ Covers the ASGI page-load guard (``SessionGuardMiddleware``), the
 ``add_session_guard`` factory and the ``require_session`` REST dependency.
 """
 
-from __future__ import annotations
-
 from collections.abc import Iterator
 from typing import Any
 from unittest.mock import patch

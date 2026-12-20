@@ -8,8 +8,6 @@ hash-once invariant (the same hash lands in both the user entity and the
 password-history record).
 """
 
-from __future__ import annotations
-
 import asyncio
 import logging
 from typing import Any
