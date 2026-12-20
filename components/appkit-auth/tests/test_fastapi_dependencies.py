@@ -1,190 +1,277 @@
 """Tests for the FastAPI dependencies that authenticate a request."""
 
-from collections.abc import Iterator
-from typing import Any
 from unittest.mock import patch
 
+import httpx2
 import pytest
-from fastapi import FastAPI, HTTPException
-from starlette.requests import Request
-from starlette.testclient import TestClient
+from _api import COOKIE, HOST, add_user, bearer, error_code, sign_in
 
-from appkit_auth.fastapi import RequiredSession, dependencies, require_session
+from appkit_auth.access import AccessPolicy
+from appkit_auth.fastapi import dependencies
 from appkit_auth.sessions import SessionStatus, SessionValidationResult
-from appkit_auth.users import User
+from appkit_auth.users import UserUpdate
+from appkit_auth.wiring import get_auth_config, get_user_service
 
-_COOKIE = "reflex_session"
-
-# Tokens can contain characters that the frontend cookie library
-# percent-encodes, and Starlette does not decode cookies.
-_RAW_TOKEN = "a;b%c#d!e"
-_ENCODED_TOKEN = "a%3Bb%25c%23d!e"
+_FOREIGN = "https://evil.example"
 
 
 class _StubValidator:
-    """Stands in for the module-level ``SessionValidator`` singleton."""
-
     def __init__(self, result: SessionValidationResult) -> None:
         self.result = result
-        self.calls: list[str] = []
 
-    async def validate(
-        self, session_id: str, user_id: int = 0
-    ) -> SessionValidationResult:
-        self.calls.append(session_id)
+    async def validate(self, session_id: str) -> SessionValidationResult:  # noqa: ARG002
         return self.result
 
 
-def _http_scope(
-    path: str = "/api", method: str = "GET", cookie: str | None = None
-) -> dict[str, Any]:
-    headers: list[tuple[bytes, bytes]] = [(b"host", b"example.com")]
-    if cookie is not None:
-        headers.append((b"cookie", cookie.encode()))
-    return {
-        "type": "http",
-        "method": method,
-        "path": path,
-        "raw_path": path.encode(),
-        "query_string": b"",
-        "headers": headers,
-        "scheme": "http",
-        "server": ("example.com", 80),
-        "client": ("1.2.3.4", 1234),
-    }
+class TestRequiredSession:
+    async def test_cookie(self, client: httpx2.AsyncClient) -> None:
+        session = await sign_in(await add_user())
+        client.cookies.set(COOKIE, session.token)
 
+        response = await client.get("/things")
 
-def _valid_result(
-    user_id: int = 7, is_verified: bool = True
-) -> SessionValidationResult:
-    return SessionValidationResult(
-        SessionStatus.VALID,
-        user=User(
-            user_id=user_id,
-            name="Ada",
-            email="ada@example.com",
-            is_verified=is_verified,
-        ),
+        assert response.status_code == 200
+        assert response.json() == {"email": "ada@example.com"}
+
+    async def test_bearer_token(self, client: httpx2.AsyncClient) -> None:
+        session = await sign_in(await add_user())
+
+        for scheme in ("Bearer", "bearer"):
+            headers = {"Authorization": f"{scheme} {session.token}"}
+            response = await client.get("/things", headers=headers)
+            assert response.status_code == 200
+
+    async def test_percent_encoded_cookie(self, client: httpx2.AsyncClient) -> None:
+        """The cookie library of Reflex encodes the value."""
+        session = await sign_in(await add_user())
+        encoded = "".join(f"%{ord(char):02X}" for char in session.token)
+        client.cookies.set(COOKIE, encoded)
+
+        assert (await client.get("/things")).status_code == 200
+
+    async def test_without_credentials(self, client: httpx2.AsyncClient) -> None:
+        response = await client.get("/things")
+
+        assert response.status_code == 401
+        assert error_code(response) == "not_authenticated"
+        assert response.headers["cache-control"] == "no-store"
+        # No cookie and no token, so nothing to challenge.
+        assert "www-authenticate" not in response.headers
+
+    async def test_unknown_token(self, client: httpx2.AsyncClient) -> None:
+        response = await client.get("/things", headers=bearer("unknown"))
+
+        assert response.status_code == 401
+        assert response.headers["www-authenticate"] == "Bearer"
+
+    @pytest.mark.parametrize(
+        "header", ["", "Bearer", "Bearer ", "Basic YTpi", "Token x", "Bearer a.b.c"]
     )
+    async def test_unusable_header_does_not_fall_back_to_the_cookie(
+        self, client: httpx2.AsyncClient, header: str
+    ) -> None:
+        session = await sign_in(await add_user())
+        client.cookies.set(COOKIE, session.token)
+
+        response = await client.get("/things", headers={"Authorization": header})
+
+        assert response.status_code == 401
+
+    async def test_header_wins_over_the_cookie(
+        self, client: httpx2.AsyncClient
+    ) -> None:
+        cookie = await sign_in(await add_user("cookie@x.de"))
+        token = await sign_in(await add_user("token@x.de"))
+        client.cookies.set(COOKIE, cookie.token)
+
+        response = await client.get("/things", headers=bearer(token.token))
+
+        assert response.json() == {"email": "token@x.de"}
+
+    async def test_user_who_awaits_approval(self, client: httpx2.AsyncClient) -> None:
+        session = await sign_in(await add_user(is_verified=False))
+
+        response = await client.get("/things", headers=bearer(session.token))
+
+        assert response.status_code == 403
+        assert error_code(response) == "approval_pending"
+
+    @pytest.mark.parametrize(
+        "result",
+        [
+            SessionValidationResult(SessionStatus.ERROR),
+            SessionValidationResult(SessionStatus.EXPIRED),
+            # A valid result without a user must not pass either.
+            SessionValidationResult(SessionStatus.VALID, user=None),
+        ],
+    )
+    async def test_unusable_result(
+        self, client: httpx2.AsyncClient, result: SessionValidationResult
+    ) -> None:
+        with patch.object(dependencies, "_VALIDATOR", _StubValidator(result)):
+            response = await client.get("/things", headers=bearer("token"))
+
+        assert response.status_code == 401
 
 
-@pytest.fixture
-def validator() -> Iterator[_StubValidator]:
-    """Replace the singleton validator; defaults to "no such session"."""
-    stub = _StubValidator(SessionValidationResult(SessionStatus.ABSENT))
-    with patch.object(dependencies, "_VALIDATOR", stub):
-        yield stub
+class TestCurrentSession:
+    async def test_accepts_users_who_await_approval(
+        self, client: httpx2.AsyncClient
+    ) -> None:
+        session = await sign_in(await add_user(is_verified=False))
+
+        response = await client.get("/session", headers=bearer(session.token))
+
+        assert response.status_code == 200
+        assert response.json()["email"] == "ada@example.com"
+        assert response.json()["expires_at"]
+
+    async def test_needs_a_session(self, client: httpx2.AsyncClient) -> None:
+        assert (await client.get("/session")).status_code == 401
 
 
-# ---------------------------------------------------------------------------
-# require_session
-# ---------------------------------------------------------------------------
+class TestRequestsFromOtherOrigins:
+    """The browser adds the cookie to requests that a foreign page sends."""
+
+    @pytest.fixture(autouse=True)
+    async def signed_in(self, client: httpx2.AsyncClient) -> str:
+        session = await sign_in(await add_user())
+        client.cookies.set(COOKIE, session.token)
+        return session.token
+
+    @pytest.mark.parametrize(
+        "origin",
+        [
+            _FOREIGN,
+            "null",
+            "",
+            "http://testserver",
+            "https://testserver:8443",
+            "https://testserver.evil.example",
+            "https://sub.testserver",
+            "https://testserver/path",
+        ],
+    )
+    async def test_write_is_refused(
+        self, client: httpx2.AsyncClient, origin: str
+    ) -> None:
+        response = await client.post("/things", headers={"Origin": origin})
+
+        assert response.status_code == 403
+        assert error_code(response) == "origin_refused"
+
+    async def test_read_passes(self, client: httpx2.AsyncClient) -> None:
+        response = await client.get("/things", headers={"Origin": _FOREIGN})
+
+        assert response.status_code == 200
+
+    @pytest.mark.parametrize(
+        "origin", [HOST, "http://localhost:3031", "https://app.x.de"]
+    )
+    async def test_write_from_a_known_origin(
+        self,
+        client: httpx2.AsyncClient,
+        origin: str,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Own address, configured address, trusted origin."""
+        monkeypatch.setattr(get_auth_config(), "trusted_origins", ["https://app.x.de"])
+
+        response = await client.post("/things", headers={"Origin": origin})
+
+        assert response.status_code == 200
+
+    async def test_write_without_origin(self, client: httpx2.AsyncClient) -> None:
+        """Browsers always send it, so this is no browser."""
+        assert (await client.post("/things")).status_code == 200
+
+    async def test_bearer_token_passes(
+        self, client: httpx2.AsyncClient, signed_in: str
+    ) -> None:
+        """A foreign page does not know the token."""
+        client.cookies.clear()
+        headers = bearer(signed_in) | {"Origin": _FOREIGN}
+
+        assert (await client.post("/things", headers=headers)).status_code == 200
 
 
-@pytest.mark.asyncio
-async def test_require_session_returns_the_user(validator: _StubValidator) -> None:
-    validator.result = _valid_result(user_id=7)
-    request = Request(_http_scope("/api/me", cookie=f"{_COOKIE}=tok"))
+class TestRoles:
+    async def test_admin(self, client: httpx2.AsyncClient) -> None:
+        admin = await sign_in(await add_user("admin@x.de", is_admin=True))
+        user = await sign_in(await add_user("user@x.de", roles=["admin"]))
 
-    user = await require_session(request)
+        granted = await client.get("/admin", headers=bearer(admin.token))
+        refused = await client.get("/admin", headers=bearer(user.token))
 
-    assert user.user_id == 7
-    assert user.email == "ada@example.com"
-    assert validator.calls == ["tok"]
+        assert granted.json() == {"email": "admin@x.de"}
+        assert refused.status_code == 403
+        assert error_code(refused) == "permission_denied"
 
+    async def test_admin_who_awaits_approval(self, client: httpx2.AsyncClient) -> None:
+        session = await sign_in(await add_user(is_admin=True, is_verified=False))
 
-@pytest.mark.asyncio
-async def test_require_session_decodes_percent_encoded_cookie(
-    validator: _StubValidator,
-) -> None:
-    validator.result = _valid_result()
-    request = Request(_http_scope("/api/me", cookie=f"{_COOKIE}={_ENCODED_TOKEN}"))
+        response = await client.get("/admin", headers=bearer(session.token))
 
-    await require_session(request)
+        assert error_code(response) == "approval_pending"
 
-    assert validator.calls == [_RAW_TOKEN]
+    async def test_lost_admin_rights_count_at_once(
+        self, client: httpx2.AsyncClient
+    ) -> None:
+        user = await add_user(is_admin=True)
+        session = await sign_in(user)
 
+        await get_user_service().update(user.user_id, UserUpdate(is_admin=False))
 
-@pytest.mark.asyncio
-async def test_require_session_without_cookie_raises_401(
-    validator: _StubValidator,
-) -> None:
-    request = Request(_http_scope("/api/me"))
+        response = await client.get("/admin", headers=bearer(session.token))
+        assert response.status_code == 401
 
-    with pytest.raises(HTTPException) as exc_info:
-        await require_session(request)
+    @pytest.mark.parametrize(
+        ("fields", "status"),
+        [
+            ({"roles": ["editor"]}, 200),
+            ({"roles": ["user"]}, 403),
+            # Compared by name only, like requires_role in the UI.
+            ({"is_admin": True}, 403),
+        ],
+    )
+    async def test_role(
+        self, client: httpx2.AsyncClient, fields: dict, status: int
+    ) -> None:
+        session = await sign_in(await add_user(**fields))
 
-    assert exc_info.value.status_code == 401
-    assert exc_info.value.detail == "Missing or invalid session."
-    # Cookie auth, so no browser-triggering challenge header.
-    assert exc_info.value.headers is None
-    assert validator.calls == [""]
+        response = await client.get("/editors", headers=bearer(session.token))
 
+        assert response.status_code == status
 
-@pytest.mark.parametrize(
-    "status", [SessionStatus.EXPIRED, SessionStatus.ERROR, SessionStatus.ABSENT]
-)
-@pytest.mark.asyncio
-async def test_require_session_with_unusable_session_raises_401(
-    status: SessionStatus, validator: _StubValidator
-) -> None:
-    validator.result = SessionValidationResult(status)
-    request = Request(_http_scope("/api/me", cookie=f"{_COOKIE}=stale"))
+    @pytest.mark.parametrize(
+        ("fields", "status"),
+        [
+            ({"roles": ["editor"]}, 200),
+            ({"roles": ["guest"]}, 403),
+            ({"is_admin": True}, 200),
+            ({"roles": ["editor"], "is_verified": False}, 403),
+        ],
+    )
+    async def test_permission(
+        self,
+        client: httpx2.AsyncClient,
+        policy: AccessPolicy,  # noqa: ARG002
+        fields: dict,
+        status: int,
+    ) -> None:
+        session = await sign_in(await add_user(**fields))
 
-    with pytest.raises(HTTPException) as exc_info:
-        await require_session(request)
+        response = await client.get("/reports", headers=bearer(session.token))
 
-    assert exc_info.value.status_code == 401
+        assert response.status_code == status
 
+    async def test_nobody_has_an_undeclared_permission(
+        self,
+        client: httpx2.AsyncClient,
+        policy: AccessPolicy,  # noqa: ARG002
+    ) -> None:
+        session = await sign_in(await add_user(is_admin=True, roles=["editor"]))
 
-@pytest.mark.asyncio
-async def test_require_session_rejects_valid_status_without_user(
-    validator: _StubValidator,
-) -> None:
-    """A VALID result carrying no user must still be refused, not returned."""
-    validator.result = SessionValidationResult(SessionStatus.VALID, user=None)
-    request = Request(_http_scope("/api/me", cookie=f"{_COOKIE}=tok"))
+        response = await client.get("/typo", headers=bearer(session.token))
 
-    with pytest.raises(HTTPException) as exc_info:
-        await require_session(request)
-
-    assert exc_info.value.status_code == 401
-
-
-def test_required_session_resolves_through_fastapi(
-    validator: _StubValidator,
-) -> None:
-    """``RequiredSession`` must really wire the dependency into the route."""
-    api = FastAPI()
-
-    @api.get("/me")
-    async def me(current: RequiredSession) -> dict[str, Any]:
-        return {"user_id": current.user_id, "name": current.name}
-
-    client = TestClient(api)
-    client.cookies.set(_COOKIE, "tok")
-
-    validator.result = _valid_result(user_id=7)
-    ok = client.get("/me")
-    assert ok.status_code == 200
-    assert ok.json() == {"user_id": 7, "name": "Ada"}
-
-    validator.result = SessionValidationResult(SessionStatus.ABSENT)
-    client.cookies.clear()
-    denied = client.get("/me")
-    assert denied.status_code == 401
-    assert denied.json()["detail"] == "Missing or invalid session."
-    assert "www-authenticate" not in {k.lower() for k in denied.headers}
-
-
-@pytest.mark.asyncio
-async def test_require_session_pending_user_raises_403(
-    validator: _StubValidator,
-) -> None:
-    validator.result = _valid_result(is_verified=False)
-    request = Request(_http_scope("/api/me", cookie=f"{_COOKIE}=tok"))
-
-    with pytest.raises(HTTPException) as exc_info:
-        await require_session(request)
-
-    assert exc_info.value.status_code == 403
+        assert response.status_code == 403

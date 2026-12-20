@@ -6,6 +6,7 @@ import json
 import logging
 import secrets
 import uuid
+from collections.abc import Callable
 from typing import Any, cast
 
 from requests_oauthlib import OAuth2Session
@@ -57,8 +58,19 @@ def generate_pkce_pair() -> tuple[str, str]:
 class OAuthProviderClient:
     """Speaks OAuth2 with the configured providers."""
 
-    def __init__(self, config: AuthConfiguration) -> None:
-        self.public_base_url = config.public_base_url
+    def __init__(
+        self,
+        config: AuthConfiguration,
+        callback_url: Callable[[str], str] | None = None,
+    ) -> None:
+        """``callback_url`` gives the address to which a provider sends the user.
+
+        By default it is the page that appkit-user serves. A ``redirect_url`` in
+        the configuration wins.
+        """
+        self._callback_url = callback_url or (
+            lambda provider: f"{config.public_base_url}/oauth/{provider}/callback"
+        )
         self.providers: dict[str, OAuthConfig] = {
             provider.provider.value: self._with_defaults(provider)
             for provider in config.oauth_providers
@@ -68,9 +80,7 @@ class OAuthProviderClient:
         """A copy with the callback URL and without placeholders."""
         changes: dict[str, str] = {}
         if config.redirect_url is None:
-            changes["redirect_url"] = (
-                f"{self.public_base_url}/oauth/{config.provider.value}/callback"
-            )
+            changes["redirect_url"] = self._callback_url(config.provider.value)
         if isinstance(config, AzureOAuthConfig):
             changes["auth_url"] = config.auth_url.format(tenant=config.tenant_id)
             changes["token_url"] = config.token_url.format(tenant=config.tenant_id)

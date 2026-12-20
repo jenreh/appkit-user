@@ -1,55 +1,153 @@
-"""FastAPI dependencies that authenticate a request."""
+"""FastAPI dependencies that authenticate a request and check its rights."""
 
 import logging
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Annotated, Final
 
 from fastapi import Depends, HTTPException, status
 from starlette.requests import Request
 
-from appkit_auth.fastapi.cookies import session_cookie_token
-from appkit_auth.users.domain import User, is_pending_approval
-from appkit_auth.wiring import get_session_validator
+from appkit_auth.fastapi.credentials import (
+    Credential,
+    CredentialKind,
+    SentCredential,
+)
+from appkit_auth.fastapi.errors import api_error
+from appkit_auth.users import User, is_pending_approval
+from appkit_auth.wiring import get_access_policy, get_session_validator
+
+__all__ = [
+    "CurrentSession",
+    "RequiredAdmin",
+    "RequiredSession",
+    "SessionInfo",
+    "current_session",
+    "require_admin",
+    "require_permission",
+    "require_role",
+    "require_session",
+]
 
 logger = logging.getLogger(__name__)
 
 _VALIDATOR: Final = get_session_validator()
 
 
-async def require_session(request: Request) -> User:
-    """Resolve the session cookie of a REST request to its user.
+@dataclass(frozen=True, slots=True)
+class SessionInfo:
+    """A valid session and its user."""
 
-    Args:
-        request: The incoming request carrying the session cookie.
+    user: User
+    expires_at: datetime | None
 
-    Returns:
-        The authenticated user.
+
+async def current_session(credential: SentCredential, request: Request) -> SessionInfo:
+    """The session of a request. Its user may still await admin approval.
 
     Raises:
-        HTTPException: 401 when the session is missing, expired or
-            unverifiable. Cookie auth, so no ``WWW-Authenticate`` challenge.
-            403 when the user still awaits admin approval.
+        HTTPException: 401 if there is no valid session, 403 if a page of a
+            foreign origin writes with the cookie.
     """
-    result = await _VALIDATOR.validate(session_cookie_token(request))
-    if result.is_valid and result.user is not None:
-        if is_pending_approval(result.user):
-            logger.warning(
-                "REST request of pending user_id=%s denied: path=%s",
-                result.user.user_id,
-                request.url.path,
-            )
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Access not granted.",
-            )
-        return result.user
+    if credential.kind in {CredentialKind.NONE, CredentialKind.JWT}:
+        raise not_authenticated(request, credential, "no usable credential")
+    result = await _VALIDATOR.validate(credential.token)
+    if not result.is_valid or result.user is None:
+        raise not_authenticated(request, credential, result.status)
+    return SessionInfo(result.user, result.expires_at)
 
-    logger.warning(
-        "REST request denied: path=%s status=%s", request.url.path, result.status
-    )
-    raise HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Missing or invalid session.",
-    )
+
+type CurrentSession = Annotated[SessionInfo, Depends(current_session)]
+
+
+async def require_session(current: CurrentSession, request: Request) -> User:
+    """The user of a request, whom an administrator has approved.
+
+    Raises:
+        HTTPException: 401 if there is no valid session, 403 if the user still
+            awaits approval or a foreign page writes with the cookie.
+    """
+    if is_pending_approval(current.user):
+        logger.warning(
+            "Request of pending user_id=%s denied: path=%s",
+            current.user.user_id,
+            request.url.path,
+        )
+        raise api_error(
+            status.HTTP_403_FORBIDDEN,
+            "approval_pending",
+            "An administrator has to approve this account first.",
+        )
+    return current.user
 
 
 type RequiredSession = Annotated[User, Depends(require_session)]
+
+
+async def require_admin(user: RequiredSession, request: Request) -> User:
+    """The user of a request, who is an administrator. Otherwise 403."""
+    if not user.is_admin:
+        raise _permission_denied(request, user, "administrator")
+    return user
+
+
+type RequiredAdmin = Annotated[User, Depends(require_admin)]
+
+
+def require_role(name: str) -> Callable[..., Awaitable[User]]:
+    """A dependency for users with this role.
+
+    Administrators need the role too, as with ``requires_role`` in the UI::
+
+        user: Annotated[User, Depends(require_role("editor"))]
+    """
+
+    async def check(user: RequiredSession, request: Request) -> User:
+        if name not in user.roles:
+            raise _permission_denied(request, user, name)
+        return user
+
+    return check
+
+
+def require_permission(name: str) -> Callable[..., Awaitable[User]]:
+    """A dependency for users whose roles grant this permission.
+
+    The roles come from the registered ``AccessPolicy``. Administrators have
+    every permission that it declares::
+
+        user: Annotated[User, Depends(require_permission("report:read"))]
+    """
+
+    async def check(user: RequiredSession, request: Request) -> User:
+        if not get_access_policy().allows(user, name):
+            raise _permission_denied(request, user, name)
+        return user
+
+    return check
+
+
+def not_authenticated(
+    request: Request, credential: Credential, reason: str
+) -> HTTPException:
+    """The answer to a request without a valid session."""
+    logger.warning("Request denied: path=%s reason=%s", request.url.path, reason)
+    return api_error(
+        status.HTTP_401_UNAUTHORIZED,
+        "not_authenticated",
+        "Missing or invalid session.",
+        headers={"WWW-Authenticate": "Bearer"} if credential.is_bearer else None,
+    )
+
+
+def _permission_denied(request: Request, user: User, needed: str) -> HTTPException:
+    logger.warning(
+        "Request denied: path=%s user_id=%s lacks %s",
+        request.url.path,
+        user.user_id,
+        needed,
+    )
+    return api_error(
+        status.HTTP_403_FORBIDDEN, "permission_denied", "You may not do this."
+    )

@@ -2,12 +2,13 @@
 
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated, Final, Literal
+from typing import Annotated, Literal
 from urllib.parse import urlsplit, urlunsplit
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings
 
+from appkit_auth.origins import DEFAULT_PORTS, exact_origin, origin_of
 from appkit_auth.public_path import default_session_cookie_name, public_url
 from appkit_commons.configuration.base import BaseConfig
 from appkit_commons.registry import service_registry
@@ -130,6 +131,8 @@ class PasswordResetConfig(BaseConfig):
     token_expiry_minutes: int = 30
     max_requests_per_hour: int = 3
     templates_dir: Path | None = None
+    # Page of the frontend that takes the token from the link in the email.
+    confirm_route: str = "/password-reset/confirm"
 
 
 class LoginRateLimitConfig(BaseConfig):
@@ -147,9 +150,6 @@ class LoginRateLimitConfig(BaseConfig):
     lockout_minutes: int = Field(default=15, ge=1)
 
 
-_DEFAULT_PORTS: Final = {"http": 80, "https": 443}
-
-
 class AuthConfiguration(BaseSettings):
     """Settings of the authentication backend.
 
@@ -159,6 +159,13 @@ class AuthConfiguration(BaseSettings):
     session_timeout: int = 25  # minutes
     server_url: str
     server_port: int
+
+    # Address of the frontend, if it is not served by this app. Links in emails
+    # and the end of an OAuth login lead there.
+    frontend_url: str | None = None
+    # Other origins whose pages may call this API with the session cookie, e.g.
+    # "https://app.example.com". A subdomain is an origin of its own.
+    trusted_origins: list[str] = []
 
     # Apps on one origin need distinct cookie names. "" derives the name from
     # the app path prefix: "knai_session" under /knai, "reflex_session" at the
@@ -191,6 +198,19 @@ class AuthConfiguration(BaseSettings):
     # Throttle for failed password logins
     login_rate_limit: LoginRateLimitConfig = LoginRateLimitConfig()
 
+    @field_validator("trusted_origins")
+    @classmethod
+    def _check_trusted_origins(cls, origins: list[str]) -> list[str]:
+        return [exact_origin(origin) for origin in origins]
+
+    @field_validator("frontend_url")
+    @classmethod
+    def _check_frontend_url(cls, url: str | None) -> str | None:
+        if url is None:
+            return None
+        origin_of(url)
+        return url.rstrip("/")
+
     @property
     def public_origin(self) -> str:
         """server_url with server_port, without a port that is 0 or the default.
@@ -200,7 +220,7 @@ class AuthConfiguration(BaseSettings):
         url = self.server_url.rstrip("/")
         parts = urlsplit(url)
         port = self.server_port
-        if not port or parts.port or _DEFAULT_PORTS.get(parts.scheme) == port:
+        if not port or parts.port or DEFAULT_PORTS.get(parts.scheme) == port:
             return url
         return urlunsplit(parts._replace(netloc=f"{parts.netloc}:{port}"))
 
@@ -216,6 +236,16 @@ class AuthConfiguration(BaseSettings):
         Not added twice when server_url already ends with the prefix.
         """
         return public_url(self.public_origin)
+
+    @property
+    def own_origin(self) -> str:
+        """public_origin as a browser names it, so without a path."""
+        return origin_of(self.public_origin)
+
+    @property
+    def effective_frontend_url(self) -> str:
+        """frontend_url, or the address of this app."""
+        return self.frontend_url or self.public_base_url
 
 
 def get_auth_config() -> AuthConfiguration:

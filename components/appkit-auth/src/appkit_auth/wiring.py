@@ -4,6 +4,7 @@ The services keep no state, so they are built on every call and always follow
 the current configuration.
 """
 
+from collections.abc import Callable
 from datetime import timedelta
 
 from appkit_auth.access import AccessPolicy
@@ -48,7 +49,7 @@ def get_approval_notifier() -> ApprovalNotifier:
     return ApprovalNotifier(
         sql_unit_of_work,
         get_email_service,
-        f"{config.public_base_url}{config.user_admin_route}",
+        f"{config.effective_frontend_url}{config.user_admin_route}",
     )
 
 
@@ -72,12 +73,19 @@ def get_login_service() -> LoginService:
     )
 
 
-def get_oauth_login_service() -> OAuthLoginService:
-    """Signs users in with an identity provider."""
+def get_oauth_login_service(
+    callback_url: Callable[[str], str] | None = None,
+) -> OAuthLoginService:
+    """Signs users in with an identity provider.
+
+    Args:
+        callback_url: Gives the address for the answer of a provider. By default
+            it is the page that appkit-user serves.
+    """
     config = get_auth_config()
     return OAuthLoginService(
         sql_unit_of_work,
-        OAuthProviderClient(config),
+        OAuthProviderClient(config, callback_url),
         _session_issuer(),
         utc_now,
         notifier=get_approval_notifier(),
@@ -94,7 +102,7 @@ def get_password_reset_service() -> PasswordResetService:
         _reset_token_issuer(),
         utc_now,
         config=config.password_reset,
-        reset_url=f"{config.public_base_url}/password-reset/confirm",
+        reset_url=f"{config.effective_frontend_url}{config.password_reset.confirm_route}",
         find_mailer=get_email_service,
     )
 

@@ -80,6 +80,7 @@ dependencies = [
     { name = "greenlet" },
     { name = "jinja2" },
     { name = "python-dotenv" },
+    { name = "python-multipart" },
     { name = "requests-oauthlib" },
     { name = "urllib3" },
 ]
@@ -104,6 +105,7 @@ requires-dist = [
     { name = "httpx2", marker = "extra == 'resend'", specifier = ">=2.18.1" },
     { name = "jinja2", specifier = ">=3.1.6" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
+    { name = "python-multipart", specifier = ">=0.0.37" },
     { name = "requests-oauthlib", specifier = ">=2.0.0" },
     { name = "resend", marker = "extra == 'resend'", specifier = ">=2.57.1" },
     { name = "urllib3", specifier = ">=2.8.0" },
