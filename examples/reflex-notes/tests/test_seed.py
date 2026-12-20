@@ -1,35 +1,17 @@
 """The password of the demo users."""
 
-from pathlib import Path
-
-import pytest
-from dotenv import dotenv_values
-
+from appkit_auth.login import LoginOutcome
 from appkit_auth.passwords.policy import broken_rules
-from appkit_auth.wiring import get_user_service
+from appkit_auth.wiring import get_login_service, get_user_service
 from notes_app.notes import list_notes
-from notes_app.seed import PASSWORD_ENTRY, demo_password, seed
+from notes_app.seed import DEMO_PASSWORD, main, seed
 
 
-def test_random_password_is_kept_in_the_env_file(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv(PASSWORD_ENTRY, raising=False)
-
-    password = demo_password()
-
-    assert dotenv_values(".env") == {PASSWORD_ENTRY: password}
-    assert not broken_rules(password)
-    assert demo_password() != password  # random, until .env is loaded
+def test_demo_password_meets_the_rules() -> None:
+    assert not broken_rules(DEMO_PASSWORD)
 
 
-def test_existing_password_is_used(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv(PASSWORD_ENTRY, "Chosen-before-1")
-    assert demo_password() == "Chosen-before-1"
-
-
-async def test_second_run_changes_nothing(database: None) -> None:
+async def test_second_run_keeps_the_data(database: None) -> None:
     users = await get_user_service().list_users()
     notes = await list_notes()
 
@@ -37,3 +19,12 @@ async def test_second_run_changes_nothing(database: None) -> None:
 
     assert await get_user_service().list_users() == users
     assert await list_notes() == notes
+
+
+async def test_demo_users_sign_in_with_the_demo_password(database: None) -> None:
+    """Users from an earlier run with another password get the demo password."""
+    await main()
+
+    result = await get_login_service().authenticate("erin@example.com", DEMO_PASSWORD)
+
+    assert result.outcome == LoginOutcome.SUCCESS

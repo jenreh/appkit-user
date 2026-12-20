@@ -20,13 +20,10 @@ uv run reflex run
 
 1. `init-db-key` creates the key that encrypts some columns of the database. It writes the
    key to `.env`.
-2. `notes_app.seed` creates the database `notes.db` with four users and three notes. It
-   writes the password of the users to `.env` as `demo-password`.
+2. `notes_app.seed` creates the database `notes.db` with four users and three notes. All
+   users get the password `Demo-Password-1`.
 3. `reflex run` builds the pages and starts the app. The first start takes longer, because
    Reflex downloads the packages for the browser.
-
-Open <http://localhost:3000>. Sign in with `erin@example.com` and the value of
-`demo-password`.
 
 To start again with fresh data, stop the app, delete `notes.db` and run `notes_app.seed`
 again.
@@ -34,6 +31,19 @@ again.
 > [!NOTE]
 > The pages of `appkit-user` are in German, e.g. the login and the user table. The pages of
 > this example are in English.
+
+## Sign in
+
+Open <http://localhost:3000> and sign in with these values:
+
+- Email address: `erin@example.com`
+- Password: `Demo-Password-1` <!-- betterleaks:allow -->
+
+All demo users have the password `Demo-Password-1`.
+
+If the login says that the email address or the password is wrong, run
+`uv run python -m notes_app.seed` again. It gives all demo users this password, also users
+that an older version of the seed created with another password.
 
 ## Things to try
 
@@ -190,6 +200,7 @@ Before other people use your app, do these things too:
 | Problem | Reason |
 | --- | --- |
 | The app or `notes_app.seed` stops and misses `app-db-encryption-key` | Run `uv run appkit-auth init-db-key` first, in the folder of the example. |
+| The login says that the email address or the password is wrong | Use the password `Demo-Password-1`. If it still fails, run `uv run python -m notes_app.seed` again. |
 | An import of `appkit_user` fails because there is no configuration | `rxconfig.py` has to import your `configuration` module. |
 | A click does nothing | Look at the log. The event guard writes a warning with the name of the handler that it stopped. |
 | After the login you are on `/` and not on the page you asked for | This happens if you reload the login page before you sign in. |

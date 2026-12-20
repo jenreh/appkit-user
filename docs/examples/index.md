@@ -30,9 +30,7 @@ are nearly identical, because they know nothing about FastAPI or Reflex.
 
 ## The demo users
 
-Both examples create the same users. They all have the same random password, which the
-command for the dummy data writes to the file `.env` in the folder of the example. The name
-of the entry is `demo-password`.
+Both examples create the same users. They all have the password `Demo-Password-1`.
 
 | Email address | Role | Can do |
 | --- | --- | --- |
@@ -42,8 +40,9 @@ of the entry is `demo-password`.
 | `nora@example.com` | Viewer | Nothing until Ada approves the account |
 
 > [!WARNING]
-> The demo users are only for your own computer. Never run the command for the dummy data
-> in an app that other people can reach.
+> The password is in this documentation, so everyone knows it. The demo users are only for
+> your own computer. Never run the command for the dummy data in an app that other people
+> can reach.
 
 ## What to look at
 

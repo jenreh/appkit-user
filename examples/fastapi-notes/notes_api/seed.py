@@ -6,28 +6,21 @@ Only for this example. The first administrator of your own app comes from
 
 import asyncio
 import logging
-import secrets
-from pathlib import Path
 from typing import Final
-
-from dotenv import set_key
 
 import notes_api.configuration  # noqa: F401  loads the settings
 from appkit_auth.database import init_user_database
-from appkit_auth.users import EmailAlreadyUsedError, UserCreate
+from appkit_auth.users import UserCreate, UserUpdate
 from appkit_auth.wiring import get_user_service
-from appkit_commons.configuration.secret_provider import (
-    SecretNotFoundError,
-    get_secret,
-)
 from appkit_commons.database.session import get_async_session_manager
 from notes_api.notes import add_note, create_note_table
 from notes_api.roles import EDITOR, VIEWER
 
 logger = logging.getLogger(__name__)
 
-ENV_FILE: Final = Path(".env")
-PASSWORD_ENTRY: Final = "demo-password"  # noqa: S105  the name, not the value
+# All demo users have this password. It is in the documentation, so the users are only
+# for your own computer. Never run this module in an app that other people can reach.
+DEMO_PASSWORD: Final = "Demo-Password-1"  # noqa: S105  betterleaks:allow
 
 # `is_verified` means that an administrator has let the user in.
 USERS: Final = (
@@ -58,7 +51,10 @@ NOTES: Final = {
 
 
 async def seed(password: str) -> None:
-    """Create the tables, the users and their notes. Existing users stay as they are."""
+    """Create the tables, the users and their notes.
+
+    Users from an earlier run keep their data, but get this password.
+    """
     await init_user_database()
     await create_note_table()
     for user in USERS:
@@ -66,34 +62,24 @@ async def seed(password: str) -> None:
 
 
 async def _add_user(new_user: UserCreate, password: str) -> None:
-    new_user = new_user.model_copy(update={"password": password})
-    try:
-        user = await get_user_service().create(new_user)
-    except EmailAlreadyUsedError:
-        logger.info("%s exists already", new_user.email)
+    users = get_user_service()
+    existing = await users.find_by_email(new_user.email)
+    if existing is not None:
+        await users.update(existing.user_id, UserUpdate(password=password))
+        logger.info("%s exists already and gets the password", new_user.email)
         return
+    user = await users.create(new_user.model_copy(update={"password": password}))
     for text in NOTES.get(user.email, []):
         await add_note(user, text)
     logger.info("Created %s", user.email)
 
 
-def demo_password() -> str:
-    """The password of all demo users. The first call writes a random one to `.env`."""
-    try:
-        return get_secret(PASSWORD_ENTRY)
-    except SecretNotFoundError:
-        # The prefix makes sure that all password rules are met.
-        password = f"Demo-1{secrets.token_urlsafe(9)}"
-        set_key(ENV_FILE, PASSWORD_ENTRY, password, quote_mode="never")
-        return password
-
-
 async def main() -> None:
     try:
-        await seed(demo_password())
+        await seed(DEMO_PASSWORD)
     finally:
         await get_async_session_manager().close()
-    logger.info("The password of all users is %s in %s", PASSWORD_ENTRY, ENV_FILE)
+    logger.info("Sign in as erin@example.com with the password %s", DEMO_PASSWORD)
 
 
 if __name__ == "__main__":

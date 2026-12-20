@@ -15,9 +15,18 @@ uv run python -m notes_app.seed
 uv run reflex run
 ```
 
-Open <http://localhost:3000>. Sign in as `erin@example.com`, who may write notes, or as
-`ada@example.com`, who is the administrator. The password is the entry `demo-password` in
-the file `.env`. The command for the dummy data creates it at random.
+## Sign in
+
+Open <http://localhost:3000> and sign in with these values:
+
+- Email address: `erin@example.com`
+- Password: `Demo-Password-1` <!-- betterleaks:allow -->
+
+All demo users have the password `Demo-Password-1`.
+
+If the login says that the email address or the password is wrong, run
+`uv run python -m notes_app.seed` again. It gives all demo users this password, also users
+that an older version of the seed created with another password.
 
 ## Run the tests
 

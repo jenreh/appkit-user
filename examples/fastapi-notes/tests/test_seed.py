@@ -1,27 +1,22 @@
 """The password of the demo users."""
 
-from pathlib import Path
+import asyncio
 
-import pytest
-from dotenv import dotenv_values
+from fastapi.testclient import TestClient
 
 from appkit_auth.passwords.policy import broken_rules
-from notes_api.seed import PASSWORD_ENTRY, demo_password
+from notes_api.seed import DEMO_PASSWORD, main
 
 
-def test_random_password_is_kept_in_the_env_file(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv(PASSWORD_ENTRY, raising=False)
-
-    password = demo_password()
-
-    assert dotenv_values(".env") == {PASSWORD_ENTRY: password}
-    assert not broken_rules(password)
-    assert demo_password() != password  # random, until .env is loaded
+def test_demo_password_meets_the_rules() -> None:
+    assert not broken_rules(DEMO_PASSWORD)
 
 
-def test_existing_password_is_used(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv(PASSWORD_ENTRY, "Chosen-before-1")
-    assert demo_password() == "Chosen-before-1"
+def test_demo_users_sign_in_with_the_demo_password(browser: TestClient) -> None:
+    """Users from an earlier run with another password get the demo password."""
+    asyncio.run(main())
+
+    body = {"email": "erin@example.com", "password": DEMO_PASSWORD}
+    response = browser.post("/api/auth/login", json=body)
+
+    assert response.status_code == 200, response.text

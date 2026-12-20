@@ -20,15 +20,27 @@ uv run uvicorn notes_api.main:app
 
 1. `init-db-key` creates the key that encrypts some columns of the database. It writes the
    key to `.env`.
-2. `notes_api.seed` creates the database `notes.db` with four users and three notes. It
-   writes the password of the users to `.env` as `demo-password`.
+2. `notes_api.seed` creates the database `notes.db` with four users and three notes. All
+   users get the password `Demo-Password-1`.
 3. `uvicorn` starts the app.
 
-Open <http://localhost:8000>. Sign in with `erin@example.com` and the value of
-`demo-password`. The API has its own documentation at <http://localhost:8000/docs>.
+The API has its own documentation at <http://localhost:8000/docs>.
 
 To start again with fresh data, stop the app, delete `notes.db` and run `notes_api.seed`
 again.
+
+## Sign in
+
+Open <http://localhost:8000> and sign in with these values:
+
+- Email address: `erin@example.com`
+- Password: `Demo-Password-1` <!-- betterleaks:allow -->
+
+All demo users have the password `Demo-Password-1`.
+
+If the login says that the email address or the password is wrong, run
+`uv run python -m notes_api.seed` again. It gives all demo users this password, also users
+that an older version of the seed created with another password.
 
 ## Things to try
 
@@ -171,6 +183,7 @@ Before other people use your app, do these things too:
 | Problem | Reason |
 | --- | --- |
 | The app or `notes_api.seed` stops and misses `app-db-encryption-key` | Run `uv run appkit-auth init-db-key` first, in the folder of the example. |
+| The login says that the email address or the password is wrong | Use the password `Demo-Password-1`. If it still fails, run `uv run python -m notes_api.seed` again. |
 | The login works, but the next call answers `401` | Open the app under `localhost`. A browser may refuse the cookie on another address without HTTPS. |
 | A call answers `403` with `origin_refused` | The page has another address than `server_url` and `server_port`. Add it to [`trusted_origins`](../user/configuration.md#address). |
 | The login answers `429` | There were too many failed logins. Wait for the time that the page shows. |
