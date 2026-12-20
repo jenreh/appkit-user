@@ -11,7 +11,14 @@ along. You have to change some imports. Your configuration file, your database a
 sessions of your users stay valid. The pages, events, components and decorators of
 `appkit_user` keep their names.
 
-Version 2.0 needs appkit-commons 2.0 or newer.
+Version 2.0 needs Python 3.14 and appkit-commons 2.0 or newer. Version 1.24.0 also ran
+on Python 3.13. Change the version before you upgrade the packages, in each place that
+names it:
+
+- `requires-python` in `pyproject.toml`, e.g. `">=3.14"`
+- `.python-version`
+- the base image of your Dockerfile, e.g. `python:3.14-slim`
+- the Python version of your CI pipelines
 
 ## 1. Change the imports
 
@@ -148,6 +155,23 @@ uv run appkit-auth init-db
 ```
 
 It can also [manage users and roles](cli.md#manage-users) now.
+
+The setup commands use other names for their secrets:
+
+| Command | Before | Now |
+| --- | --- | --- |
+| `bootstrap-admin` reads | `mn-admin-email`, `mn-admin-password` | `app-admin-email`, `app-admin-password` |
+| `init-db-key` writes | `mn-db-encryption-key` | `app-db-encryption-key` |
+
+Rename the two admin secrets where you create new installations. In an existing
+installation, `bootstrap-admin` does nothing, because it reads the secrets only while no
+active administrator exists.
+
+> [!WARNING]
+> Keep your encryption key. Your configuration names it in `encryption_key`, e.g.
+> `secret:mn-db-encryption-key`, and that keeps working. Don't run `init-db-key` for an
+> existing database, and keep the value if you rename the secret. With another key, nobody
+> can read the stored OAuth tokens.
 
 ## 7. Only for a local checkout
 
