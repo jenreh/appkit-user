@@ -4,6 +4,9 @@ appkit-user gives a [Reflex](https://reflex.dev) application a login, sessions
 and a user administration. You need Python 3.14 or newer. This page takes you
 from installation to a first app with a login and an admin page.
 
+Is your app made with FastAPI and not with Reflex? Then start with
+[FastAPI apps](fastapi.md).
+
 ## 1. Install
 
 Create a project and add the packages. `aiosqlite` is the driver for the SQLite
@@ -23,9 +26,13 @@ Two features need more packages. Add them as extras, e.g.
 | `resend` | [Emails](passwords.md#send-emails) through Resend |
 | `azure` | Emails through Azure Communication Services |
 
-appkit-user builds on [appkit-commons](https://github.com/jenreh/appkit-commons),
-which reads the configuration and opens the database, and on appkit-mantine,
-which has the user interface components.
+appkit-user builds on three packages:
+
+- `appkit-auth` has the login, the sessions and the users. It comes from the same
+  repository and always has the same version.
+- [appkit-commons](https://github.com/jenreh/appkit-commons) reads the configuration and
+  opens the database.
+- appkit-mantine has the user interface components.
 
 ## 2. Add a configuration file
 
@@ -172,4 +179,5 @@ table is at `/admin/users`.
 - [Protect event handlers and REST routes](access.md)
 - [Let users sign in with GitHub or Microsoft](oauth.md)
 - [Approve new users and give them roles](users.md)
+- [Decide what a role may do](roles.md)
 - [Read the checklist before you deploy](https://github.com/jenreh/appkit-user/blob/main/SECURITY.md)

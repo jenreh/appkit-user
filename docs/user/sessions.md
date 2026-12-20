@@ -13,6 +13,8 @@ An open page checks its session every 60 seconds and goes to the login page when
 the session is gone. The decorators from [Access rules](access.md#event-handlers)
 notice it at the next click.
 
+In a [single-page app](spa.md#keep-the-session-alive), your own code prolongs the session.
+
 You can change the three times in the [configuration](configuration.md#sessions).
 
 ## Remove expired sessions
@@ -23,8 +25,8 @@ to the [scheduler](https://github.com/jenreh/appkit-commons/blob/main/docs/user/
 of appkit-commons:
 
 ```python
+from appkit_auth.cleanup import SessionCleanupService
 from appkit_commons.scheduler import PGQueuerScheduler
-from appkit_user.authentication.backend.services import SessionCleanupService
 
 scheduler = PGQueuerScheduler()
 scheduler.add_service(SessionCleanupService(interval_minutes=30))

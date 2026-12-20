@@ -40,6 +40,8 @@ Your app decides which roles there are. `set_available_roles` passes them to the
 dialogs, where they are grouped by `group`. Check a role with
 [`requires_role`](access.md#parts-of-a-page) or with `user.roles` in your code.
 
+Your roles can also have [permissions](roles.md), which REST routes check.
+
 An administrator does not need a role. `is_admin` is a property of the user.
 
 ## Approve new users

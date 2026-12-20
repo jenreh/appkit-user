@@ -15,6 +15,8 @@ app:
   authentication:
     server_url: http://localhost # required
     server_port: 8080            # required; 0 or the scheme default is dropped
+    # frontend_url: https://app.example.com  # frontend outside of this app
+    trusted_origins: []          # other origins that may write with the cookie
     session_timeout: 25          # minutes
     auth_token_refresh_delta: 10 # minutes; active users are prolonged this often
     session_monitor_interval_seconds: 60
@@ -43,12 +45,16 @@ app:
     password_reset:
       token_expiry_minutes: 30
       max_requests_per_hour: 3
+      confirm_route: /password-reset/confirm  # page that the reset link opens
     login_rate_limit:
       enabled: true
       max_attempts: 5            # per normalized email within window_minutes
       max_attempts_per_client: 20  # per client IP (offices share one address)
       window_minutes: 15
       lockout_minutes: 15
+    # jwt:                       # off by default, see fastapi.md
+    #   signing_key: secret:app-jwt-signing-key
+    #   audience: my-api
 ```
 
 Only `server_url` and `server_port` are required. Write the others only to change
@@ -98,8 +104,8 @@ with `unquote` like the session cookie.
 
 ## Login throttle
 
-`LoginState.process_login` consults `get_login_throttle()`
-(`appkit_user.authentication.login_throttle`) before checking the password. A
+`LoginService` in `appkit_auth.login` consults the throttle before checking the
+password, for the Reflex login and for the REST routes. A
 locked email or client is refused with a toast and no password check runs. Only
 `invalid_credentials` counts as a failure; success clears the email's counter.
 Configure it with `login_rate_limit` instead of counting failures in the app.
@@ -114,5 +120,5 @@ a proxy, or all users share the proxy's bucket. `rxconfig.py` has to pass it on
 
 If the password is correct but `needs_password_reset` is set, no session is
 created. The login issues an `ADMIN_FORCED` reset token
-(`password_reset_token_repo.create_token`) and redirects to
+and redirects to
 `/password-reset/confirm?token=...`.

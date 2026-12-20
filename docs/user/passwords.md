@@ -25,7 +25,8 @@ sends no emails.
 
 ### Resend
 
-Install the extra with `uv add "appkit-user[resend]"`.
+Install the extra with `uv add "appkit-user[resend]"`, or `"appkit-auth[resend]"` in an
+app without Reflex.
 
 ```yaml
 app:
@@ -39,7 +40,8 @@ app:
 
 ### Azure Communication Services
 
-Install the extra with `uv add "appkit-user[azure]"`.
+Install the extra with `uv add "appkit-user[azure]"`, or `"appkit-auth[azure]"` in an app
+without Reflex.
 
 ```yaml
 app:
@@ -80,4 +82,4 @@ the [configuration](configuration.md#passwords-and-emails).
 > [!IMPORTANT]
 > Behind a proxy, set `trusted_proxy_hops` in the settings of Reflex to the number
 > of proxies. Otherwise all users have the address of the proxy and lock each
-> other out.
+> other out. For FastAPI see [Behind a proxy](fastapi.md#behind-a-proxy).

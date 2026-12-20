@@ -52,7 +52,8 @@ config = rx.Config(
 | `AuthenticationConfiguration.public_base_url` | `https://x` | `https://x/knai` | not doubled if `server_url` ends in `/knai` |
 | OAuth `redirect_url` | `<public_base_url>/oauth/<provider>/callback` | same, carries `/knai` | `oauth_providers[].redirect_url` |
 
-Read the cookie name with `session_validation.session_cookie_name()`; don't
+Read the cookie name with `get_auth_config().effective_session_cookie_name`
+(`appkit_auth.configuration`); don't
 hardcode it. Apps sharing one Redis also need distinct `app_name`s or Redis DBs.
 
 ## Routes, links and redirects
@@ -67,16 +68,17 @@ hardcode it. Apps sharing one Redis also need distinct `app_name`s or Redis DBs.
 - `self.router.url.path` carries the prefix and is client controlled. Compare
   routes through `strip_public_prefix()`; never authorize on it.
 
-Helpers in `appkit_user.public_path` (no Reflex import needed by callers). Older
-releases had them in `appkit_commons.public_path`; use the module that the installed
-version provides.
+Helpers in `appkit_auth.public_path`. Version 1 has them in `appkit_user.public_path`,
+still older releases in `appkit_commons.public_path`; use the module that the installed
+version provides. Without Reflex, name the prefix with
+`use_public_prefix(lambda: "/knai")` before the settings are loaded.
 
 ```python
 # app/prefix_examples.py
 from typing import Any
 
 import reflex as rx
-from appkit_user.public_path import (
+from appkit_auth.public_path import (
     public_path,  # "/img/logo.svg" -> "/knai/img/logo.svg"; URLs unchanged
     public_url,  # public_url(base, "/api/x") -> "<base>/knai/api/x"
     strip_public_prefix,  # "/knai/login" -> "/login" (router.url.path carries it)

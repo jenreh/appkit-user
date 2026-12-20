@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 424" width="760" height="424" role="img" aria-labelledby="title desc">
-  <title id="title">Modules and their imports</title>
-  <desc id="desc">user_management imports the components and the authentication states. The guards import the states and session_validation. States and session_validation import the backend, which has services and the database. The command line imports the backend. All of them use configuration and public_path.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 472" width="760" height="472" role="img" aria-labelledby="title desc">
+  <title id="title">The two packages and their layers</title>
+  <desc id="desc">appkit-user has pages and components, states and guards. Pages use the states, and the guards use the states too. appkit-auth has the FastAPI routers and the command line above the services. The services use repositories and adapters. The command line uses the repositories. States, guards and routers call the services.</desc>
   <style>
     .bg { fill: url(#paper); stroke: #e3e6ee; }
     .zone { fill: #ffffff; fill-opacity: .55; stroke: #d5d9e4; stroke-dasharray: 2 4; }
@@ -60,49 +60,42 @@
     <marker id="tip-gold" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip-gold" d="M0 1 L10 5 L0 9 z"/></marker>
     <marker id="tip-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip-bad" d="M0 1 L10 5 L0 9 z"/></marker>
   </defs>
-  <rect class="bg" x=".5" y=".5" width="759" height="423" rx="14"/>
-  <rect class="box" x="24" y="28" width="200" height="66" rx="9" filter="url(#lift)"/>
-  <text x="124" y="57" class="title code" text-anchor="middle">user_management</text>
-  <text x="124" y="76" text-anchor="middle">pages, admin table, profile</text>
-  <rect class="box" x="280" y="28" width="200" height="66" rx="9" filter="url(#lift)"/>
-  <text x="380" y="57" class="title code" text-anchor="middle">components</text>
-  <text x="380" y="76" text-anchor="middle">login and password forms</text>
-  <rect class="box" x="536" y="28" width="200" height="66" rx="9" filter="url(#lift)"/>
-  <text x="636" y="57" class="title code" text-anchor="middle">cli</text>
-  <text x="636" y="76" text-anchor="middle">setup commands</text>
-  <rect class="zone" x="24" y="132" width="456" height="170" rx="12"/>
-  <text x="40" y="154" class="zone-name">AUTHENTICATION</text>
-  <rect class="box" x="44" y="168" width="192" height="114" rx="9" filter="url(#lift)"/>
-  <text x="140" y="204" class="title" text-anchor="middle">Guards</text>
-  <text x="140" y="223" text-anchor="middle">http_guard</text>
-  <text x="140" y="240" text-anchor="middle">session_filter, access</text>
-  <text x="140" y="257" text-anchor="middle">decorators</text>
-  <rect class="box" x="268" y="168" width="192" height="50" rx="9" filter="url(#lift)"/>
-  <text x="364" y="189" class="title code" text-anchor="middle">states</text>
-  <text x="364" y="208" text-anchor="middle">login and session</text>
-  <rect class="main" x="268" y="232" width="192" height="50" rx="9" filter="url(#lift)"/>
-  <path class="rule" d="M350 233 h28"/>
-  <text x="364" y="261.5" class="title main-title code" text-anchor="middle">session_validation</text>
-  <rect class="zone" x="536" y="132" width="200" height="170" rx="12"/>
-  <text x="552" y="154" class="zone-name">BACKEND</text>
-  <rect class="box" x="552" y="168" width="168" height="50" rx="9" filter="url(#lift)"/>
-  <text x="636" y="189" class="title code" text-anchor="middle">services</text>
-  <text x="636" y="208" text-anchor="middle">OAuth, email, reset</text>
-  <rect class="box" x="552" y="232" width="168" height="50" rx="9" filter="url(#lift)"/>
-  <text x="636" y="253" class="title code" text-anchor="middle">database</text>
-  <text x="636" y="272" text-anchor="middle">tables, repositories</text>
-  <path class="line" d="M224 61 H280" marker-end="url(#tip)"/>
-  <path class="line" d="M380 94 V168" marker-end="url(#tip)"/>
-  <path class="line" d="M124 94 V132" marker-end="url(#tip)"/>
-  <path class="line" d="M236 193 H268" marker-end="url(#tip)"/>
-  <path class="line" d="M236 257 H268" marker-end="url(#tip)"/>
-  <path class="line" d="M364 218 V232" marker-end="url(#tip)"/>
-  <path class="line" d="M460 193 H552" marker-end="url(#tip)"/>
-  <path class="line" d="M460 257 H552" marker-end="url(#tip)"/>
-  <path class="line" d="M636 218 V232" marker-end="url(#tip)"/>
-  <path class="line" d="M636 94 V132" marker-end="url(#tip)"/>
-  <rect class="zone" x="24" y="336" width="712" height="66" rx="12"/>
-  <text x="40" y="358" class="zone-name">USED BY ALL</text>
-  <text x="260" y="384" class="title code" text-anchor="middle">configuration</text>
-  <text x="500" y="384" class="title code" text-anchor="middle">public_path</text>
+  <rect class="bg" x=".5" y=".5" width="759" height="471" rx="14"/>
+  <rect class="zone" x="24" y="24" width="712" height="112" rx="12"/>
+  <text x="40" y="46" class="zone-name">APPKIT-USER</text>
+  <rect class="box" x="44" y="56" width="200" height="62" rx="9" filter="url(#lift)"/>
+  <text x="144" y="81" class="title" text-anchor="middle">Pages, components</text>
+  <text x="144" y="100" text-anchor="middle">login, users, profile</text>
+  <rect class="box" x="280" y="56" width="200" height="62" rx="9" filter="url(#lift)"/>
+  <text x="380" y="81" class="title" text-anchor="middle">States</text>
+  <text x="380" y="100" text-anchor="middle">messages and redirects</text>
+  <rect class="box" x="516" y="56" width="200" height="62" rx="9" filter="url(#lift)"/>
+  <text x="616" y="81" class="title" text-anchor="middle">Guards</text>
+  <text x="616" y="100" text-anchor="middle">page loads and events</text>
+  <path class="line" d="M244 87 H280" marker-end="url(#tip)"/>
+  <path class="line" d="M516 87 H480" marker-end="url(#tip)"/>
+  <rect class="zone" x="24" y="176" width="712" height="272" rx="12"/>
+  <text x="40" y="198" class="zone-name">APPKIT-AUTH</text>
+  <rect class="box" x="44" y="208" width="200" height="62" rx="9" filter="url(#lift)"/>
+  <text x="144" y="233" class="title code" text-anchor="middle">startup, cli</text>
+  <text x="144" y="252" text-anchor="middle">tables, first administrator</text>
+  <rect class="box" x="516" y="208" width="200" height="62" rx="9" filter="url(#lift)"/>
+  <text x="616" y="233" class="title code" text-anchor="middle">fastapi</text>
+  <text x="616" y="252" text-anchor="middle">routers, dependencies</text>
+  <rect class="main" x="280" y="282" width="200" height="62" rx="9" filter="url(#lift)"/>
+  <text x="380" y="307" class="title main-title" text-anchor="middle">Services</text>
+  <text x="380" y="326" class="main-text" text-anchor="middle">users, sessions, login, …</text>
+  <path class="rule" d="M366 283 h28"/>
+  <rect class="box" x="44" y="368" width="308" height="62" rx="9" filter="url(#lift)"/>
+  <text x="198" y="393" class="title" text-anchor="middle">Repositories</text>
+  <text x="198" y="412" text-anchor="middle">tables and their revisions</text>
+  <rect class="box" x="408" y="368" width="308" height="62" rx="9" filter="url(#lift)"/>
+  <text x="562" y="393" class="title" text-anchor="middle">Adapters</text>
+  <text x="562" y="412" text-anchor="middle">OAuth providers, email, JWT</text>
+  <path class="line" d="M380 118 V282" marker-end="url(#tip)"/>
+  <path class="line" d="M616 118 V152 H420 V282" marker-end="url(#tip)"/>
+  <path class="line" d="M144 270 V368" marker-end="url(#tip)"/>
+  <path class="line" d="M616 270 V313 H480" marker-end="url(#tip)"/>
+  <path class="line" d="M340 344 V368" marker-end="url(#tip)"/>
+  <path class="line" d="M430 344 V368" marker-end="url(#tip)"/>
 </svg>

@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "appkit-user",
   "version": "1.24.0",
-  "description": "appkit-user usage patterns: session guard, login and OAuth, protected pages and handlers, database setup and path prefixes.",
+  "description": "appkit-user and appkit-auth usage patterns: session guard, login and OAuth, protected pages, handlers and REST routes, FastAPI and SPA backends, permissions, database setup and path prefixes.",
   "author": {
     "name": "Jens Rehpöhler"
   },

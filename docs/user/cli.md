@@ -1,11 +1,13 @@
-# appkit-user CLI
+# Command line
 
-The command prepares a project. Run it in the project folder, where `.env` and
+The command `appkit-user` prepares a project. Run it in the project folder, where `.env` and
 `configuration/` are. You can repeat every command.
 
 ```sh
 uv run appkit-user --help
 ```
+
+An app without Reflex has the same commands under the name `appkit-auth`.
 
 | Command | What it does |
 | --- | --- |

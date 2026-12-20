@@ -1,25 +1,36 @@
 ---
 name: appkit-user
 description: >
-  appkit-user usage patterns for Reflex apps: wiring the session guard,
+  appkit-user and appkit-auth usage patterns for Reflex and FastAPI apps: wiring the
+  session guard, REST and JWT login, SPA backends, roles and permissions,
   AuthenticationConfiguration, OAuth providers, the authenticated_page decorator,
   login, password-reset and welcome pages, admin approval of new users, auth
   decorators, role gates and public event markers, auth database tables and the
   first administrator, and path prefix handling (cookie name, app_storage_key,
   redirect URLs). Use it whenever an app adds or changes login, logout, sessions,
   users or roles, reads the signed-in user, protects a page, event handler or
-  REST route, tests guarded code, sets up auth tables or an Alembic migration,
+  REST route, builds a FastAPI backend with a login, tests guarded code, sets up auth tables or an Alembic migration,
   adds rx.LocalStorage fields, or is served below a frontend_path, even if
   appkit-user is not named.
 metadata:
   author: jens-rehpoehler
-  version: "1.6"
+  version: "2.0"
   license: MIT
 ---
 
 # appkit-user
 
-Authentication, sessions and user management for appkit apps (Reflex, Python).
+Authentication, sessions and user management for Python apps. Two packages with the
+same version:
+
+| Package | Content |
+| --- | --- |
+| `appkit-auth` | Users, sessions, roles, services, FastAPI routers. No Reflex |
+| `appkit-user` | States, guards, components and pages for Reflex. Installs `appkit-auth` |
+
+This describes version 2. In version 1 everything is in `appkit_user`:
+[Migrate to 2.0](https://github.com/jenreh/appkit-user/blob/main/docs/user/migration-2.0.md)
+lists the new place of each import.
 
 ## Which reference to read
 
@@ -31,6 +42,7 @@ Read the file for the task before writing code. Each one has complete examples.
 | YAML settings, OAuth providers, email, login throttle, proxy, forced reset | [`references/configuration.md`](references/configuration.md) |
 | Protected, public, admin and profile pages, layouts, login, password-reset and welcome pages | [`references/pages.md`](references/pages.md) |
 | Event handlers, REST routes, current user, roles, public events, admin approval | [`references/access-control.md`](references/access-control.md) |
+| API without Reflex, SPA backend, REST or JWT login, permissions, services | [`references/fastapi.md`](references/fastapi.md) |
 | Links, assets, redirects, storage keys or OAuth below a `frontend_path` | [`references/path-prefix.md`](references/path-prefix.md) |
 | Tests for guarded handlers, REST routes, users or a path prefix | [`references/testing.md`](references/testing.md) |
 
@@ -62,7 +74,7 @@ from typing import Any
 
 import appkit_mantine as mn
 import reflex as rx
-from appkit_user.authentication import RequiredSession
+from appkit_auth.fastapi import RequiredSession
 from appkit_user.authentication.decorators import is_authenticated
 from appkit_user.authentication.states import UserSession
 from appkit_user.authentication.templates import authenticated_page
@@ -115,4 +127,5 @@ Import the module in `app.py` and include `router` in the app's FastAPI app
 | `rx.LocalStorage(name="filter")` | `rx.LocalStorage(name=app_storage_key("filter"))` |
 | `redirect_url: https://x/oauth/github/callback` | Leave it unset; it is derived with the prefix |
 | `op.create_table("auth_users", ...)` or `op.add_column("auth_users", ...)` | Nothing; the start of the app creates and upgrades `auth_*` ([setup.md](references/setup.md#database-tables)) |
+| `user_repo`, entities or own SQL on `auth_*` | `get_user_service()` from `appkit_auth.wiring` ([fastapi.md](references/fastapi.md#services)) |
 | An admin account or password hash in a migration | `uv run appkit-user bootstrap-admin` |

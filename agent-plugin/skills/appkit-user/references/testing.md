@@ -53,13 +53,15 @@ def test_landing_page_works_without_a_session() -> None:
 
 ## REST routes
 
-Replace `require_session` to test a route without a database:
+Replace `require_session` to test a route without a database. It also covers
+`require_role` and `require_permission`. `RequiredAdmin` and `CurrentSession` ask the
+database themselves, so replace `require_admin` and `current_session` for them:
 
 ```python
 # tests/test_api.py
-from appkit_user.authentication import require_session
-from appkit_user.authentication.backend.models import User
-from fastapi import FastAPI
+from appkit_auth.fastapi import require_admin, require_session
+from appkit_auth.users import User
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 from app.api import router
@@ -67,9 +69,16 @@ from app.api import router
 
 def client(**fields: object) -> TestClient:
     user = User(user_id=1, name="Ada", email="a@x.com", is_verified=True, **fields)
+
+    def admin() -> User:
+        if not user.is_admin:
+            raise HTTPException(403)
+        return user
+
     api = FastAPI()
     api.include_router(router)
     api.dependency_overrides[require_session] = lambda: user
+    api.dependency_overrides[require_admin] = admin
     return TestClient(api)
 
 
@@ -95,7 +104,7 @@ def test_route_is_closed_without_a_session() -> None:
 ```python
 # tests/test_prefix.py
 import pytest
-from appkit_user.public_path import public_path
+from appkit_auth.public_path import public_path
 from appkit_user.testing import set_public_path_prefix
 
 

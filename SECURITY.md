@@ -9,9 +9,14 @@ this repository, or contact the maintainers directly.
 
 - Every page route and event handler needs a valid session unless it is marked public.
   Guards check the session in the database.
+- A route of a FastAPI app is open unless it has a dependency such as `RequiredSession`.
+- The session cookie of appkit-auth can't be read by scripts. Writes from pages of unknown
+  origins are refused.
+- JWTs are refused unless you configure them. The app does not start with a key that is too
+  short.
 - New OAuth users have no access until an administrator approves them.
 - Failed password logins are limited per email address and per client address.
-- The package has no default credentials. `appkit-user bootstrap-admin` creates the
+- The packages have no default credentials. `bootstrap-admin` creates the
   first administrator from secrets, and the password has to be changed at first login.
 - Secrets come from the secret provider (environment or `.env` by default). `betterleaks` scans every commit
   and pull request.
@@ -25,7 +30,11 @@ this repository, or contact the maintainers directly.
 
 - [ ] Serve the app over HTTPS and keep `session_cookie_secure` on.
 - [ ] Set `trusted_proxy_hops` in the Reflex settings if the app runs behind a proxy, or
-      the login limit counts all users as one client.
+      the login limit counts all users as one client. Start uvicorn for a FastAPI app with
+      `--forwarded-allow-ips <address of the proxy>`.
+- [ ] Check that each route of a FastAPI app has the right dependency.
+- [ ] List only your own frontends in `trusted_origins`, and no development addresses.
+- [ ] If you use JWTs, keep `access_token_minutes` short. An access token can't be revoked.
 - [ ] Back up `mn-db-encryption-key`. OAuth tokens can't be read without it.
 - [ ] Keep production secrets in a secret manager, not in files on the host.
 - [ ] Run the service as an unprivileged user.

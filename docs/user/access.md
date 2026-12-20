@@ -98,7 +98,7 @@ class ReportState(rx.State):
 Add a `RequiredSession` parameter to a FastAPI route. It is the signed-in user:
 
 ```python
-from appkit_user.authentication import RequiredSession
+from appkit_auth.fastapi import RequiredSession
 from fastapi import APIRouter
 
 router = APIRouter()
@@ -110,7 +110,15 @@ async def me(user: RequiredSession) -> dict[str, str]:
 ```
 
 The route answers `401` without a valid session, and `403` if the user still
-waits for approval.
+waits for approval. `detail.code` says [which error](fastapi.md#errors) it is.
+
+There are more dependencies, e.g. `RequiredAdmin` for administrators and
+`require_permission` for a [permission](roles.md). [FastAPI apps](fastapi.md#protect-your-routes)
+lists them.
+
+A route that changes something also refuses requests from pages of another address.
+Add the address of a frontend that does not belong to the app to
+[`trusted_origins`](configuration.md#address).
 
 > [!WARNING]
 > The page guard lets every path below `/api` pass. A route without

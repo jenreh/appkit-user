@@ -1,6 +1,6 @@
 {
   "title": "appkit-user",
-  "description": "Login, sessions and user management for Reflex apps",
+  "description": "Login, sessions and user management for Reflex and FastAPI apps",
   "styles": ["custom.css"],
   "themeConfig": {
     "nav": [
@@ -19,10 +19,18 @@
           ]
         },
         {
+          "text": "APIs without Reflex",
+          "items": [
+            { "text": "FastAPI apps", "link": "/user/fastapi" },
+            { "text": "Single-page apps", "link": "/user/spa" }
+          ]
+        },
+        {
           "text": "Guides",
           "items": [
             { "text": "Pages and layouts", "link": "/user/pages" },
             { "text": "Access rules", "link": "/user/access" },
+            { "text": "Roles and permissions", "link": "/user/roles" },
             { "text": "OAuth login", "link": "/user/oauth" },
             { "text": "Manage users", "link": "/user/users" },
             { "text": "Passwords and emails", "link": "/user/passwords" },
@@ -34,7 +42,8 @@
         {
           "text": "Reference",
           "items": [
-            { "text": "appkit-user CLI", "link": "/user/cli" }
+            { "text": "Command line", "link": "/user/cli" },
+            { "text": "Migrate to 2.0", "link": "/user/migration-2.0" }
           ]
         }
       ],

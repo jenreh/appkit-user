@@ -2,12 +2,15 @@
 layout: home
 hero:
   name: appkit-user
-  text: Login and user management for Reflex
-  tagline: Sessions, OAuth, access rules and an admin page for your Reflex application.
+  text: Login and user management for Reflex and FastAPI
+  tagline: Sessions, OAuth, access rules and user administration for your application.
   actions:
     - theme: brand
       text: Get started
       link: /user/
+    - theme: alt
+      text: FastAPI apps
+      link: /user/fastapi
     - theme: alt
       text: Developer guide
       link: /developer/
@@ -32,6 +35,16 @@ features:
     details: Reset links by email, with a limit on the number of requests.
     link: /user/passwords
     linkText: Set up emails
+  - icon: "lucide:server"
+    title: FastAPI
+    details: Routers for login, OAuth, passwords and users, without Reflex.
+    link: /user/fastapi
+    linkText: Build an API
+  - icon: "lucide:key-round"
+    title: Roles and permissions
+    details: Declare in code what each role may do, and check it in your routes.
+    link: /user/roles
+    linkText: Declare your roles
 ---
 
 <div class="home-row">
@@ -46,6 +59,9 @@ A browser reaches a Reflex app in three ways. appkit-user guards each of them.
 - REST routes get the signed-in user, or answer with an error.
 
 The session is a row in your database. When you delete it, the user is signed out.
+
+An API without Reflex uses the package `appkit-auth`. It has the same sessions and users,
+and routers for a [FastAPI app](user/fastapi.md) or a [single-page app](user/spa.md).
 
 [Build a first application](user/index.md)
 

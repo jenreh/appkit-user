@@ -14,6 +14,9 @@
 
 ---
 
+For an API without Reflex use [appkit-auth](https://pypi.org/project/appkit-auth/). It has
+the same login and users, and appkit-user builds on it.
+
 ## Features
 
 - Login with a password, or with GitHub, Microsoft Entra ID or Google
@@ -93,6 +96,7 @@ coding agents how to use the package. The plugin lives in `agent-plugin/` and fo
 ## Documentation
 
 - The [user guide](https://github.com/jenreh/appkit-user/blob/main/docs/user/index.md) covers installation, configuration, access rules, OAuth, user administration, emails, sessions, the database, path prefixes, the CLI and testing.
+- [Migrate to 2.0](https://github.com/jenreh/appkit-user/blob/main/docs/user/migration-2.0.md) lists what to change in an app that uses an earlier version.
 - The [developer guide](https://github.com/jenreh/appkit-user/blob/main/docs/developer/index.md) covers the checkout, the architecture and releases.
 
 ## Security

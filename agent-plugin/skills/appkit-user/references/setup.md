@@ -176,7 +176,7 @@ uv run appkit-user bootstrap-admin   # after the tables exist; safe to repeat
 ```
 
 In code, call `await init_user_database()`
-(`appkit_user.authentication.backend.database`) after the service registry is
+(`appkit_auth.database`) after the service registry is
 configured.
 
 ### App with Alembic
@@ -185,7 +185,7 @@ Pass the filter once in `alembic/env.py`. Without it, autogenerate keeps proposi
 changes to `auth_*`:
 
 ```python
-from appkit_user.authentication.backend.database import is_app_object
+from appkit_auth.database import is_app_object
 
 context.configure(
     connection=connection,
@@ -201,10 +201,7 @@ registered configuration or encryption key.
 ```python
 # alembic/versions/0001_appkit_user.py
 from alembic import op
-from appkit_user.authentication.backend.database import (
-    create_user_tables,
-    drop_user_tables,
-)
+from appkit_auth.database import create_user_tables, drop_user_tables
 
 
 def upgrade() -> None:
@@ -240,7 +237,7 @@ def downgrade() -> None:
 `mn-admin-email` and `mn-admin-password` and creates an admin only while no active
 one exists. The password needs 12 characters with upper case, lower case, a digit
 and a special character, and is changed at first login. In code:
-`appkit_user.authentication.backend.services.admin_bootstrap.bootstrap_admin()`.
+`appkit_auth.bootstrap.bootstrap_admin()`.
 
 ```sh
 # .env (keep it out of Git)
@@ -258,8 +255,8 @@ them and stale login-throttle rows. Start it with the scheduler of appkit-common
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
+from appkit_auth.cleanup import SessionCleanupService
 from appkit_commons.scheduler import PGQueuerScheduler  # PostgreSQL, extra "pgqueuer"
-from appkit_user.authentication.backend.services import SessionCleanupService
 
 
 @asynccontextmanager

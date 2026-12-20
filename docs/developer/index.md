@@ -27,7 +27,8 @@ the secret scan.
 
 - Support Python 3.14 and newer.
 - Coverage stays at 80% or more.
-- The package does not import `appkit_ui` or another package that uses it.
+- Neither package imports `appkit_ui` or another package that uses it, and appkit-auth
+  does not import Reflex. See [Import rules](architecture.md#import-rules).
 - Commits follow Conventional Commits, branch names follow
   [BRANCHING.md](https://github.com/jenreh/appkit-user/blob/main/BRANCHING.md).
 
@@ -37,8 +38,12 @@ Create the app from [Get started](../user/index.md) in another folder and use
 your checkout as the source of the package. Changes work after a restart of the
 app.
 
-```sh
-uv add --editable <path to your checkout>
+The checkout has two packages, so name both in the `pyproject.toml` of the app:
+
+```toml
+[tool.uv.sources]
+appkit-auth = { workspace = "<path to your checkout>" }
+appkit-user = { workspace = "<path to your checkout>" }
 ```
 
 ## Preview the documentation

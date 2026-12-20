@@ -86,17 +86,16 @@ class DraftState(rx.State):
 ## REST routes
 
 `RequiredSession` reads the session cookie and gives the route the signed-in user.
-It answers 401 without a valid session and 403 while the user waits for approval.
+It answers 401 without a valid session and 403 while the user waits for approval, or if
+a page of an unknown origin writes with the cookie (`trusted_origins`). More dependencies,
+also for permissions: [fastapi.md](fastapi.md#protect-routes).
 The page guard lets every path below `/api` pass, so a route without
 `RequiredSession` is open to everyone.
 
 ```python
 # app/api.py
-from typing import Annotated
-
-from appkit_user.authentication import RequiredSession
-from appkit_user.authentication.backend.models import User
-from fastapi import APIRouter, Depends, HTTPException
+from appkit_auth.fastapi import RequiredAdmin, RequiredSession
+from fastapi import APIRouter
 
 router = APIRouter()
 
@@ -106,16 +105,8 @@ async def me(user: RequiredSession) -> dict[str, str]:
     return {"name": user.name}
 
 
-def require_admin_user(user: RequiredSession) -> User:
-    if not user.is_admin:
-        raise HTTPException(status_code=403, detail="Admins only")
-    return user
-
-
 @router.delete("/api/reports/{report_id}", status_code=204)
-async def delete_report(
-    report_id: int, admin: Annotated[User, Depends(require_admin_user)]
-) -> None: ...
+async def delete_report(report_id: int, admin: RequiredAdmin) -> None: ...
 ```
 
 ## Event access markers (`appkit_user.authentication.access`)
@@ -173,12 +164,11 @@ class FaqState(rx.State):
 
 With `require_admin_approval` on, new OAuth users are created with
 `is_verified=False` and no roles. Only an admin verifies them
-(`UserState.approve_user` / `user_repo.approve`); an OAuth login never sets
-`is_verified` itself. Active admins get an email per new pending user
-(`schedule_pending_user_notification`).
+(`UserState.approve_user` / `UserService.approve`); an OAuth login never sets
+`is_verified` itself. Active admins get an email per new pending user.
 
-`is_pending_approval(user)` and `is_route_allowed_for_pending(path)`
-(`appkit_user.authentication.session_validation`) are the shared checks:
+`is_pending_approval(user)` (`appkit_auth.users`) and `is_route_allowed_for_pending(path)`
+(`appkit_user.authentication.route_access`) are the shared checks:
 
 | Caller | Pending user gets |
 | --- | --- |
@@ -192,18 +182,21 @@ Register the welcome page
 `require_admin_approval: false`. Turn it off only if everyone in the user directory
 may enter, e.g. with your own `tenant_id`.
 
-To approve in code, use the repository instead of setting `is_verified`. It also
+To approve in code, use the service instead of setting `is_verified`. It also
 gives the user the default role:
 
 ```python
 # app/approve.py
-from appkit_commons.database.session import get_asyncdb_session
-from appkit_user.authentication.backend.database.user_repository import user_repo
+from appkit_auth.users import UserNotFoundError
+from appkit_auth.wiring import get_user_service
 
 
 async def approve(user_id: int) -> bool:
-    async with get_asyncdb_session() as session:
-        return await user_repo.approve(session, user_id) is not None
+    try:
+        await get_user_service().approve(user_id)
+    except UserNotFoundError:
+        return False
+    return True
 ```
 
 ## Mistakes to avoid
@@ -213,4 +206,4 @@ async def approve(user_id: int) -> bool:
 | UI gate (`requires_admin`) or `admin_only=True` as the only check | `@requires_admin` / `RequiredSession` on the server |
 | Admin state without a class marker | `@admin_state` on the class, so sync setters are covered too |
 | Route in `public_routes` for a page with its own handlers | Also mark those handlers public |
-| Setting `is_verified=True` during login | Only admins approve (`user_repo.approve`) |
+| Setting `is_verified=True` during login | Only admins approve (`UserService.approve`) |
