@@ -135,6 +135,17 @@ def test_init_db_then_bootstrap_admin_sets_up_an_empty_database(
     assert rows == [("root@example.com",)]
 
 
+def test_init_db_reports_tables_it_cannot_upgrade(project: Path) -> None:
+    with sqlite3.connect(project / "app.db") as database:
+        database.execute("ALTER TABLE auth_users DROP COLUMN is_verified")
+
+    result = _run(project, "init-db")
+
+    assert result.returncode == 1
+    assert "auth_users.is_verified" in result.stderr
+    assert "Traceback" not in result.stderr
+
+
 def test_init_db_needs_the_configuration_folder(tmp_path: Path) -> None:
     result = _run(tmp_path, "init-db")
 

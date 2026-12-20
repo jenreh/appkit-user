@@ -35,6 +35,7 @@ from appkit_user.authentication.session_validation import (
     SessionValidator,
     _auth_config,
 )
+from appkit_user.authentication.startup import user_database_lifespan
 from appkit_user.authentication.states import (
     LoginState,
     UserSession,
@@ -584,6 +585,7 @@ class TestInstall:
         app.add_middleware.assert_called_once()
         (middleware,) = app.add_middleware.call_args.args
         assert isinstance(middleware, SessionFilter)
+        app.register_lifespan_task.assert_called_once_with(user_database_lifespan)
 
 
 class TestRedirectTargetSanitisation:

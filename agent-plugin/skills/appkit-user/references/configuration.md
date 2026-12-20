@@ -33,6 +33,7 @@ app:
     session_filter_enabled: true # kill switch for the guard
     session_filter_state: true   # gate WS events by handler, not route
     public_states: []            # dotted class paths of states public pages use
+    auto_migrate: true           # create and upgrade auth_* tables at the start
     oauth_providers: []          # see below
     email_provider:              # sends reset and approval emails
       provider: resend           # resend (api_key) | azure (connection_string) | mock
@@ -103,8 +104,8 @@ locked email or client is refused with a toast and no password check runs. Only
 `invalid_credentials` counts as a failure; success clears the email's counter.
 Configure it with `login_rate_limit` instead of counting failures in the app.
 
-Counters are rows in `auth_login_throttle` (SHA-256 keys, fixed window; create the
-table with `init-db` or an Alembic migration), so workers and restarts share them.
+Counters are rows in `auth_login_throttle` (SHA-256 keys, fixed window), so
+workers and restarts share them.
 `SessionCleanupService` prunes stale rows. Set `reflex.trusted_proxy_hops` behind
 a proxy, or all users share the proxy's bucket. `rxconfig.py` has to pass it on
 ([path-prefix.md](path-prefix.md)).

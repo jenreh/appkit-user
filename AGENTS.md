@@ -33,8 +33,9 @@ it when the public API changes, then run `task skill:sync` to copy it into the
   at import time.
 - Modules below `appkit_user/authentication` import each other in one direction.
   `access` and `session_validation` must not import `states`.
-- A new or changed table column needs a migration in every app that uses the
-  package, because `create_user_tables` never alters a table.
+- A new or changed table column needs a revision in
+  `appkit_user/authentication/backend/database/migrations/versions`. Apps upgrade
+  at their start. See "Database revisions" in docs/developer/architecture.md.
 - Grep sibling projects before you remove or rename public API.
 - `appkit_commons` loads `.env` with `override=True` at import. Tests of the
   command line fail if this folder has a `.env` file that sets a vault provider.

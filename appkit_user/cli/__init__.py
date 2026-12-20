@@ -49,10 +49,15 @@ def _init_db(_args: argparse.Namespace) -> int:
 
     # The entities need the registered configuration.
     from appkit_user.authentication.backend.database.schema import (  # noqa: PLC0415
+        UserSchemaError,
         init_user_database,
     )
 
-    asyncio.run(init_user_database())
+    try:
+        asyncio.run(init_user_database())
+    except UserSchemaError as e:
+        logger.error("%s", e)
+        return 1
     return 0
 
 
@@ -90,7 +95,7 @@ def _parser() -> argparse.ArgumentParser:
 
     tables = commands.add_parser(
         "init-db",
-        help="create the missing database tables, keeping existing ones",
+        help="create the database tables, or upgrade existing ones",
     )
     tables.set_defaults(run=_init_db)
 

@@ -11,6 +11,15 @@ task test
 task lint
 ```
 
+The tests of the database upgrade also run on PostgreSQL if you give them a server.
+They are skipped without it, but not in CI. Each test creates its own database and
+deletes it.
+
+```sh
+docker run --rm -d -p 127.0.0.1:5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18.7-alpine
+TEST_POSTGRES_URL=postgresql+psycopg://postgres@127.0.0.1:5432/postgres task test
+```
+
 `task --list` shows all commands. `task pre-commit` runs every hook, including
 the secret scan.
 

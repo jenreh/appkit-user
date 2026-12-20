@@ -164,17 +164,14 @@ install_session_filter(app)
 
 ## Database tables
 
-Never write table definitions, seed scripts or key generators in the app. Use one
-of these methods per database. If the app's migrations already create `auth_*`
-tables, running `init-db` first makes them fail.
-
-### Command line (app without Alembic)
-
-Run in the project folder, next to `.env` and `configuration/`:
+Never write table definitions, migrations of `auth_*` tables, seed scripts or key
+generators in the app. `install_session_filter(app)` creates the tables and
+upgrades them when the app starts. A failed upgrade changes nothing and stops the
+start. `init-db` runs the same upgrade by hand, e.g. before `bootstrap-admin`:
 
 ```bash
 uv run appkit-user init-db-key       # mn-db-encryption-key -> .env, keeps existing
-uv run appkit-user init-db           # creates missing auth_* tables; safe to repeat
+uv run appkit-user init-db           # creates or upgrades auth_* tables; repeatable
 uv run appkit-user bootstrap-admin   # after the tables exist; safe to repeat
 ```
 
@@ -182,9 +179,23 @@ In code, call `await init_user_database()`
 (`appkit_user.authentication.backend.database`) after the service registry is
 configured.
 
-### Alembic
+### App with Alembic
 
-Add one revision instead of running `init-db`. Importing the helpers needs no
+Pass the filter once in `alembic/env.py`. Without it, autogenerate keeps proposing
+changes to `auth_*`:
+
+```python
+from appkit_user.authentication.backend.database import is_app_object
+
+context.configure(
+    connection=connection,
+    target_metadata=target_metadata,
+    include_object=is_app_object,
+)
+```
+
+Only an app with its own foreign keys to `auth_users` needs a revision, so that the
+table exists when `alembic upgrade` refers to it. Importing the helpers needs no
 registered configuration or encryption key.
 
 ```python
@@ -204,25 +215,21 @@ def downgrade() -> None:
     drop_user_tables(op.get_bind())  # deletes all users and their data
 ```
 
-When a new appkit-user release adds a column, existing databases need a migration.
-A new database already gets the column from `create_user_tables`, so check first:
-
-```python
-# alembic/versions/0002_appkit_user_phone.py
-import sqlalchemy as sa
-from alembic import op
-
-
-def upgrade() -> None:
-    columns = {c["name"] for c in sa.inspect(op.get_bind()).get_columns("auth_users")}
-    if "phone" not in columns:  # example column; take it from the release notes
-        op.add_column("auth_users", sa.Column("phone", sa.String(50)))
-```
-
 ### Behavior to know
 
-- Existing tables are skipped, never altered. Upgrades still need a migration.
-- The tables follow the installed appkit-user version, not the revision date.
+- The database user needs the right to create and change tables. Where it has none,
+  set `authentication.auto_migrate: false` and run `init-db` in the deployment with
+  another user. The app then refuses to start on outdated tables.
+- Keep existing revisions that call `create_user_tables`. It creates missing tables
+  and never alters one; the start of the app does the upgrade.
+- If revisions of the app create `auth_*` tables with `op.create_table`, run
+  `alembic upgrade head` before the app starts or `init-db` runs, or they fail.
+- The applied revision is recorded in `auth_schema_version`, not in
+  `alembic_version`. Never edit it.
+- Tables without a record are compared first. Missing tables, columns and indexes
+  are added. A wrong type or a missing required column raises `UserSchemaError`,
+  which lists the differences. Fix those by hand.
+- Register lifespan tasks that use the tables after `install_session_filter(app)`.
 - `alembic upgrade --sql` works; it writes all tables because it cannot check.
 - `drop_user_tables` also drops tables that existed before the revision, and fails
   while app tables still reference `auth_users`.
