@@ -27,6 +27,7 @@ class UserStore(Protocol):
     """
 
     async def find(self, user_id: int) -> User | None: ...
+    async def find_by_email(self, email: str) -> User | None: ...
     async def find_page(self, limit: int, offset: int) -> list[User]: ...
     async def add(self, user: User, password_hash: str | None = None) -> User: ...
     async def save(self, user: User) -> User: ...
@@ -74,6 +75,11 @@ class UserService:
         async with self._unit_of_work() as work:
             return await self._require(work, user_id)
 
+    async def find_by_email(self, email: str) -> User | None:
+        """The user with exactly this address."""
+        async with self._unit_of_work() as work:
+            return await work.users.find_by_email(email)
+
     async def create(self, user: UserCreate) -> User:
         """Create a user. Without a password it can only sign in with OAuth.
 
@@ -106,14 +112,32 @@ class UserService:
         )
         async with self._unit_of_work() as work:
             before = await self._require(work, user_id)
-            self._check_roles(changes.roles or [], already_given=before.roles)
-            after = await work.users.save(changes.apply_to(before))
-            if password_hash:
-                await work.users.set_password(user_id, password_hash)
-            if password_hash or loses_rights(before, after):
-                await work.sessions.remove_all(user_id)
-        logger.info("Updated user_id=%s", user_id)
-        return after
+            return await self._change(work, before, changes, password_hash)
+
+    async def grant_roles(self, user_id: int, roles: list[str]) -> User:
+        """Give a user more roles. Roles that the user already has are no error.
+
+        Raises:
+            UserNotFoundError: If there is no such user.
+            UnknownRoleError: If the app does not declare a new role.
+        """
+        async with self._unit_of_work() as work:
+            user = await self._require(work, user_id)
+            changes = UserUpdate(roles=list(dict.fromkeys([*user.roles, *roles])))
+            return await self._change(work, user, changes)
+
+    async def revoke_roles(self, user_id: int, roles: list[str]) -> User:
+        """Take roles away, which ends the sessions of the user.
+
+        Roles that the user does not have are no error.
+
+        Raises:
+            UserNotFoundError: If there is no such user.
+        """
+        async with self._unit_of_work() as work:
+            user = await self._require(work, user_id)
+            changes = UserUpdate(roles=[r for r in user.roles if r not in roles])
+            return await self._change(work, user, changes)
 
     async def delete(self, user_id: int) -> None:
         """Delete a user and everything that belongs to it.
@@ -138,6 +162,22 @@ class UserService:
             approved = await work.users.save(approval.apply_to(user))
         logger.info("Approved user_id=%s", user_id)
         return approved
+
+    async def _change(
+        self,
+        work: UserUnitOfWork,
+        before: User,
+        changes: UserUpdate,
+        password_hash: str | None = None,
+    ) -> User:
+        self._check_roles(changes.roles or [], already_given=before.roles)
+        after = await work.users.save(changes.apply_to(before))
+        if password_hash:
+            await work.users.set_password(before.user_id, password_hash)
+        if password_hash or loses_rights(before, after):
+            await work.sessions.remove_all(before.user_id)
+        logger.info("Updated user_id=%s", before.user_id)
+        return after
 
     def _check_roles(self, roles: list[str], already_given: Iterable[str] = ()) -> None:
         if self._known_roles is None:

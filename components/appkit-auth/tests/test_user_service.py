@@ -114,6 +114,12 @@ class TestRead:
         with pytest.raises(UserNotFoundError):
             await service.get(99)
 
+    async def test_find_by_email(self, service: UserService) -> None:
+        created = await service.create(UserCreate(email="ada@example.com"))
+
+        assert await service.find_by_email("ada@example.com") == created
+        assert await service.find_by_email("bob@example.com") is None
+
 
 class TestUpdate:
     async def test_changes_only_the_given_fields(
@@ -257,6 +263,48 @@ class TestApprove:
             await service.approve(99)
 
 
+class TestGrantAndRevokeRoles:
+    async def test_grant_adds_to_the_roles(
+        self, service: UserService, auth_database: Database
+    ) -> None:
+        user = await service.create(UserCreate(email="a@x.de", roles=["editor"]))
+        await _add_session(auth_database, user.user_id)
+
+        changed = await service.grant_roles(user.user_id, ["editor", "auditor"])
+
+        assert changed.roles == ["editor", "auditor"]
+        assert await service.get(user.user_id) == changed
+        assert await _session_count(auth_database) == 1
+
+    async def test_revoke_ends_the_sessions(
+        self, service: UserService, auth_database: Database
+    ) -> None:
+        user = await service.create(
+            UserCreate(email="a@x.de", roles=["editor", "auditor"])
+        )
+        await _add_session(auth_database, user.user_id)
+
+        changed = await service.revoke_roles(user.user_id, ["editor", "absent"])
+
+        assert changed.roles == ["auditor"]
+        assert await _session_count(auth_database) == 0
+
+    async def test_the_default_role_replaces_the_last_one(
+        self, service: UserService
+    ) -> None:
+        user = await service.create(UserCreate(email="a@x.de", roles=["editor"]))
+
+        changed = await service.revoke_roles(user.user_id, ["editor"])
+
+        assert changed.roles == ["user"]
+
+    async def test_unknown_user(self, service: UserService) -> None:
+        with pytest.raises(UserNotFoundError):
+            await service.grant_roles(99, ["editor"])
+        with pytest.raises(UserNotFoundError):
+            await service.revoke_roles(99, ["editor"])
+
+
 class TestKnownRoles:
     @pytest.fixture
     def strict(self, auth_database: Database) -> UserService:  # noqa: ARG002
@@ -294,6 +342,17 @@ class TestKnownRoles:
         with pytest.raises(UnknownRoleError):
             await strict.update(user.user_id, UserUpdate(roles=["other"]))
         assert (await strict.get(user.user_id)).roles == ["retired", "editor"]
+
+    async def test_grant_refuses_an_unknown_role(
+        self, strict: UserService, service: UserService
+    ) -> None:
+        user = await service.create(UserCreate(email="a@x.de", roles=["retired"]))
+
+        with pytest.raises(UnknownRoleError) as refused:
+            await strict.grant_roles(user.user_id, ["editor", "edtor"])
+
+        assert refused.value.roles == ["edtor"]
+        assert (await strict.get(user.user_id)).roles == ["retired"]
 
     async def test_registered_policy_decides(self, auth_database: Database) -> None:  # noqa: ARG002
         service_registry().register(
