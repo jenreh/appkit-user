@@ -44,7 +44,7 @@ def report_actions() -> rx.Component:
         requires_role(mn.text("For editors"), role="editor"),
         requires_authenticated(
             mn.button("Save", on_click=ReportState.save),
-            fallback=mn.text("Please sign in"),  # always pass it, see below
+            fallback=mn.text("Please sign in"),
         ),
     )
 ```
@@ -53,8 +53,6 @@ def report_actions() -> rx.Component:
   that reads or writes protected data checks on the server.
 - Both decorators check the session in the database on every call. They only
   guard `async` handlers; on a synchronous one they raise `TypeError` at import.
-- `requires_authenticated` without `fallback` raises `ChildrenTypeError` when the
-  page is built.
 - `requires_role` looks only at the roles. An admin without the role doesn't see
   the content.
 
