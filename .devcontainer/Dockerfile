@@ -65,9 +65,12 @@ RUN set -eu; \
 # tools, plus the logins and plugins of the agent CLIs.
 # A new volume copies the image's folders and their owner, so the subfolders exist
 # on first start; the home paths are symlinks into it.
+# VS Code: only the extensions and the profiles' extension lists. It writes the
+# settings from devcontainer.json only when data/Machine/settings.json is missing, so
+# keeping that file would hide later changes. Its other state has its own volume.
 ARG PERSIST=/home/vscode/.persist
 RUN set -eu; \
-    mkdir -p /home/vscode/.local/share; \
+    mkdir -p /home/vscode/.local/share /home/vscode/.vscode-server/data/User; \
     link() { \
         mkdir -p "${PERSIST}/$1"; \
         rm -rf "/home/vscode/$2"; \
@@ -77,7 +80,11 @@ RUN set -eu; \
     link cache .cache; \
     link uv .local/share/uv; \
     link claude .claude; \
-    chown -R vscode:vscode "${PERSIST}" /home/vscode/.local
+    link codex .codex; \
+    link copilot .copilot; \
+    link vscode/extensions .vscode-server/extensions; \
+    link vscode/profiles .vscode-server/data/User/profiles; \
+    chown -R vscode:vscode "${PERSIST}" /home/vscode/.local /home/vscode/.vscode-server
 
 # Package caches that the dev containers of all projects share. New volumes take over
 # the owner of these folders (dev-uv-cache and dev-npm-cache in docker-compose.yml).

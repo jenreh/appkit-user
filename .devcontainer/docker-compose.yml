@@ -12,8 +12,9 @@ services:
       # Only this project: sibling repos and their .env files stay out of reach of
       # the tools and coding agents running in the container.
       - ..:/workspaces/appkit-user:rw,cached
-      # Survives rebuilds: pre-commit and antidote caches, uv-managed Python and
-      # tools, claude logins and plugins (symlinked, see Dockerfile)
+      # Survives rebuilds: the container's .venv, pre-commit and antidote caches,
+      # uv-managed Python and tools, and the Claude Code, Codex and Copilot logins and
+      # plugins (symlinked, see Dockerfile)
       - dev-state:/home/vscode/.persist
       # uv, npm and bun downloads, shared by the dev containers of all projects
       - uv-cache:/cache/uv
@@ -23,7 +24,12 @@ services:
       UV_CACHE_DIR: /cache/uv
       npm_config_cache: /cache/npm
       BUN_INSTALL_CACHE_DIR: /cache/npm/bun
-    command: sleep infinity
+    # VS Code connects before post-create.sh is done and needs these folders, which a
+    # volume from an older image lacks
+    command:
+      - bash
+      - -c
+      - install -d -o vscode -g vscode /home/vscode/.persist/vscode/{,extensions,profiles} && exec sleep infinity
     networks:
       - appkit-user-network
 

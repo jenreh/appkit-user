@@ -8,9 +8,10 @@
 	"workspaceFolder": "/workspaces/appkit-user",
 	"containerEnv": {
 		"WORKSPACE": "/workspaces/appkit-user",
-		"UV_PROJECT_ENVIRONMENT": ".venv",
-		"VIRTUAL_ENV": "/workspaces/appkit-user/.venv",
-		// The uv cache volume and the workspace are different filesystems
+		// Keep the virtualenv in the dev-state volume: faster than the bind-mounted project
+		"UV_PROJECT_ENVIRONMENT": "/home/vscode/.persist/.venv",
+		"VIRTUAL_ENV": "/home/vscode/.persist/.venv",
+		// The uv cache and the dev-state volume are different filesystems
 		"UV_LINK_MODE": "copy",
 		// Keep .claude.json inside the persisted ~/.claude volume
 		"CLAUDE_CONFIG_DIR": "/home/vscode/.claude"
@@ -18,7 +19,10 @@
 	"customizations": {
 		"vscode": {
 			"settings": {
-				"python.defaultInterpreterPath": "/usr/local/bin/python",
+				"python.defaultInterpreterPath": "/home/vscode/.persist/.venv/bin/python",
+				// zsh-autoswitch-virtualenv activates this .venv; the extension would
+				// also offer a host venv such as .venv.mac
+				"python-envs.terminal.autoActivationType": "off",
 				"python.envFile": "${workspaceFolder}/.env"
 			},
 			"extensions": [
