@@ -179,6 +179,11 @@ filename = "README.md"
 search = '  ![Version](https://img.shields.io/badge/version-{current_version}-blue)'
 replace = '  ![Version](https://img.shields.io/badge/version-{new_version}-blue)'
 
+[[tool.bumpversion.files]]
+filename = "components/appkit-user/README.md"
+search = '  ![Version](https://img.shields.io/badge/version-{current_version}-blue)'
+replace = '  ![Version](https://img.shields.io/badge/version-{new_version}-blue)'
+
 [tool.ruff]
 cache-dir = ".cache/ruff"
 indent-width = 4
