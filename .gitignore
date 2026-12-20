@@ -126,6 +126,8 @@ secrets.*
 .scrapy
 .webassets-cache
 *.db
+*.db-shm
+*.db-wal
 *.mo
 *.pot
 *.sage.py
