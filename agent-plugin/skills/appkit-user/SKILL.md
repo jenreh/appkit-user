@@ -114,5 +114,5 @@ Import the module in `app.py` and include `router` in the app's FastAPI app
 | `self.router.url.path == "/login"` | `strip_public_prefix(self.router.url.path) == "/login"` |
 | `rx.LocalStorage(name="filter")` | `rx.LocalStorage(name=app_storage_key("filter"))` |
 | `redirect_url: https://x/oauth/github/callback` | Leave it unset; it is derived with the prefix |
-| `op.create_table("auth_users", ...)` | `create_user_tables(op.get_bind())` |
+| `op.create_table("auth_users", ...)` or `op.add_column("auth_users", ...)` | Nothing; the start of the app creates and upgrades `auth_*` ([setup.md](references/setup.md#database-tables)) |
 | An admin account or password hash in a migration | `uv run appkit-user bootstrap-admin` |

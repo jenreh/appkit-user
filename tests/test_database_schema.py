@@ -1,7 +1,7 @@
 """Tests for creating the appkit-user tables."""
 
 import io
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 
 import pytest
 from alembic import op
@@ -22,6 +22,7 @@ from appkit_user.authentication.backend.database import (
     UserEntity,
     create_user_tables,
     drop_user_tables,
+    schema_migrations,
 )
 
 TABLES = {
@@ -34,11 +35,14 @@ TABLES = {
     "auth_password_reset_requests",
     "auth_login_throttle",
 }
+RECORD = "auth_schema_version"
 
 
 @pytest.fixture
-def engine() -> Engine:
-    return create_engine("sqlite://")
+def engine() -> Iterator[Engine]:
+    engine = create_engine("sqlite://")
+    yield engine
+    engine.dispose()
 
 
 def test_creates_every_appkit_user_table(engine: Engine) -> None:
@@ -46,7 +50,7 @@ def test_creates_every_appkit_user_table(engine: Engine) -> None:
         created = create_user_tables(connection)
 
     assert set(created) == TABLES
-    assert set(inspect(engine).get_table_names()) == TABLES
+    assert set(inspect(engine).get_table_names()) == {*TABLES, RECORD}
 
 
 def test_leaves_other_tables_of_the_shared_metadata_alone(engine: Engine) -> None:
@@ -72,6 +76,8 @@ def test_creates_only_the_missing_tables_and_keeps_data(engine: Engine) -> None:
     with engine.connect() as connection:
         emails = connection.exec_driver_sql("SELECT email FROM auth_users").all()
     assert set(created) == TABLES - {"auth_users"}
+    # The age of the existing table is unknown, so nothing is recorded.
+    assert not inspect(engine).has_table(RECORD)
     assert emails == [("a@example.com",)]
 
 
@@ -107,7 +113,7 @@ def test_runs_inside_an_alembic_migration(engine: Engine) -> None:
             drop_user_tables(op.get_bind())
         left = inspect(connection).get_table_names()
 
-    assert created == TABLES
+    assert created == {*TABLES, RECORD}
     assert left == []
 
 
@@ -135,5 +141,31 @@ def test_offline_alembic_migration_writes_the_sql(
     with Operations.context(context):
         migrate(op.get_bind())
 
-    for table in TABLES:
+    for table in (*TABLES, RECORD):
         assert f"{statement} {table}" in sql.getvalue()
+
+
+def test_offline_alembic_migration_records_the_newest_revision() -> None:
+    sql = io.StringIO()
+    context = MigrationContext.configure(
+        dialect_name="postgresql", opts={"as_sql": True, "output_buffer": sql}
+    )
+
+    with Operations.context(context):
+        create_user_tables(op.get_bind())
+
+    newest = schema_migrations.newest_revision()
+    statement = f"INSERT INTO {RECORD} (version_num) VALUES ('{newest}')"  # noqa: S608
+    assert statement in sql.getvalue()
+
+
+def test_a_new_record_replaces_an_outdated_one(engine: Engine) -> None:
+    with engine.begin() as connection:
+        schema_migrations.record_newest(connection)
+        connection.exec_driver_sql("UPDATE auth_schema_version SET version_num = 'old'")
+        create_user_tables(connection)
+
+        assert (
+            schema_migrations.current_revision(connection)
+            == schema_migrations.newest_revision()
+        )

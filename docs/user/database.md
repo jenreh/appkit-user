@@ -15,25 +15,96 @@ for SQLite.
 | `auth_password_reset_requests` | Reset requests, to limit them |
 | `auth_password_history` | Earlier password hashes |
 | `auth_login_throttle` | Failed logins, to limit them |
+| `auth_schema_version` | Revision of the tables above |
 
-## Create the tables
+## Create and upgrade the tables
 
-Choose one of these ways for each database.
+You have nothing to do. When the app starts, `install_session_filter(app)` creates
+the tables, or upgrades them to the installed version of appkit-user. The app
+answers requests only after that. If the upgrade fails, nothing is changed and the
+app does not start.
 
-### Without Alembic
+You can run the same upgrade by hand, for example before you create the first
+administrator:
 
-Run `uv run appkit-user init-db` in your project folder, or call it from your
-code after the settings are registered:
-
-```python
-from appkit_user.authentication.backend.database import init_user_database
-
-await init_user_database()
+```sh
+uv run appkit-user init-db
 ```
 
-### With Alembic
+Several processes can start at the same time. One of them upgrades the tables,
+and the others wait.
 
-Add one revision to your app:
+> [!IMPORTANT]
+> The database user of the app needs the right to create and change tables. If it
+> must not have this right, [turn the upgrade off](#upgrade-in-the-deployment).
+
+Register your own lifespan tasks after `install_session_filter(app)` if they use
+these tables, because Reflex runs the tasks in the order of their registration.
+
+### Tables from an earlier version
+
+Tables that were created before appkit-user recorded revisions are compared with
+the expected ones at the first start:
+
+| Found | What happens |
+| --- | --- |
+| Everything matches | The revision is recorded |
+| A table, a column or an index is missing | It is added and logged |
+| A small difference, e.g. a shorter text column or a missing `ON DELETE` rule | It is logged as a warning and stays |
+| A wrong column type, or a missing required column without a default | Nothing is changed. The app lists the differences and does not start |
+
+Your own columns and indexes in these tables are kept. SQLite can't add a missing
+`created`, `updated`, `last_login` or `changed_at` column, so the app does not
+start in that case either.
+
+The comparison sees only the structure. If an earlier version stored session IDs
+without hashing them, these users have to log in again.
+
+### Upgrade in the deployment
+
+Turn the upgrade at the start off:
+
+```yaml
+app:
+  authentication:
+    auto_migrate: false
+```
+
+Then run `uv run appkit-user init-db` in every deployment, with a database user
+that may change tables. The app still checks the tables when it starts, and it does
+not start if they are out of date.
+
+### Go back to an earlier version
+
+Tables are never downgraded. An appkit-user version that does not know the recorded
+revision refuses to start, so restore a backup of the database or install the newer
+version again.
+
+## Use Alembic in your app
+
+Your own revisions and the ones of appkit-user don't affect each other. appkit-user
+uses `auth_schema_version`, and your app uses `alembic_version`.
+
+Pass `is_app_object` to Alembic in your `env.py`, so that
+`alembic revision --autogenerate` does not propose changes to the `auth_*` tables:
+
+```python
+from appkit_user.authentication.backend.database import is_app_object
+
+context.configure(
+    connection=connection,
+    target_metadata=target_metadata,
+    include_object=is_app_object,
+)
+```
+
+If you have an `include_object` function already, return `False` from it when
+`is_app_object` does.
+
+### Tables with a foreign key to auth_users
+
+`alembic upgrade` needs `auth_users` before it can create a table that refers to
+it. Create the tables in a revision that runs earlier:
 
 ```python
 from alembic import op
@@ -51,14 +122,19 @@ def downgrade() -> None:
     drop_user_tables(op.get_bind())
 ```
 
+`create_user_tables` creates only missing tables and never changes one. If you have
+this revision already, keep it as it is.
+
 > [!CAUTION]
 > `drop_user_tables` deletes all users and their data. It fails while tables of
 > your app still refer to `auth_users`.
 
-Both ways create only the missing tables. They never change an existing table. If
-a new version of appkit-user adds a column, write a migration for it. That
-migration should check whether the column is missing, because a new database
-already gets it from `create_user_tables`.
+### Revisions that create auth tables themselves
+
+Some apps have older revisions that create `auth_*` tables with `op.create_table`.
+Keep them, and run `alembic upgrade head` before the app starts. Otherwise
+appkit-user creates the tables first, and your revisions fail because the tables
+exist.
 
 ## Encryption key
 
