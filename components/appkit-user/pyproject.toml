@@ -22,8 +22,8 @@ dependencies = [
     "appkit-auth==1.24.0",
     "appkit-commons>=2.0.0",
     "appkit-mantine>=1.24.0",
-    "fastapi>=0.167.0",
-    "reflex>=0.12.0",
+    "fastapi>=0.168.3",
+    "reflex>=0.12.1",
 ]
 
 [project.optional-dependencies]
