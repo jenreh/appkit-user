@@ -31,9 +31,12 @@ from appkit_user.authentication.backend.database.password_reset_request_reposito
     password_reset_request_repo,
 )
 from appkit_user.authentication.backend.database.schema import (
+    UserSchemaError,
+    check_user_database,
     create_user_tables,
     drop_user_tables,
     init_user_database,
+    is_app_object,
 )
 from appkit_user.authentication.backend.database.user_repository import (
     DefaultUserRoles,
@@ -62,11 +65,14 @@ __all__ = [
     "PasswordResetTokenRepository",
     "UserEntity",
     "UserRepository",
+    "UserSchemaError",
     "UserSessionEntity",
     "UserSessionRepository",
+    "check_user_database",
     "create_user_tables",
     "drop_user_tables",
     "init_user_database",
+    "is_app_object",
     "login_throttle_repo",
     "oauth_state_repo",
     "password_history_repo",

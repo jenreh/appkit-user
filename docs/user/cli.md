@@ -10,7 +10,7 @@ uv run appkit-user --help
 | Command | What it does |
 | --- | --- |
 | `init-db-key` | Writes a new `mn-db-encryption-key` to `.env`, unless there is one |
-| `init-db` | Creates the missing [tables](database.md) |
+| `init-db` | Creates the [tables](database.md), or upgrades them |
 | `bootstrap-admin` | Creates the first administrator, unless there is an active one |
 
 `init-db-key --env-file <path>` writes the key to another file.
@@ -29,5 +29,7 @@ writes a warning and creates nothing.
 
 ## Exit codes
 
-The exit code is `1` if `configuration/config.yaml` is missing, or if the email
-address or the password is not acceptable. Otherwise it is `0`.
+The exit code is `0` if the command worked. It is not `0` if
+`configuration/config.yaml` is missing, if the email address or the password is
+not acceptable, or if the tables can't be
+[upgraded](database.md#tables-from-an-earlier-version).

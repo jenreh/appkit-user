@@ -192,6 +192,10 @@ class AuthenticationConfiguration(BaseSettings):
     # session_filter_state is on.
     public_states: list[str] = []
 
+    # Create and upgrade the appkit-user tables when the app starts. When off,
+    # the app refuses to start on an outdated schema.
+    auto_migrate: bool = True
+
     oauth_providers: list[AnyOAuthSetting] = []
 
     # Users created by a first OAuth login start unverified (no access) and are

@@ -20,6 +20,7 @@ classifiers = [
 ]
 
 dependencies = [
+    "alembic>=1.20.1",
     "appkit-commons>=2.0.0",
     "appkit-mantine>=1.24.0",
     "cryptography>=51.0.1",
@@ -43,11 +44,11 @@ resend = [
 dev = [
     "appkit-user[azure,resend]",
     "aiosqlite==0.22.1",
-    "alembic==1.20.1",
     "bump-my-version==1.8.8",
     "faker==40.83.0",
     "git-cliff==2.14.2",
     "pre-commit==4.7.0",
+    "psycopg[binary]==3.3.10",
     "pytest==9.2.0",
     "pytest-asyncio==1.5.0",
     "pytest-cov==7.1.0",

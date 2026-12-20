@@ -82,6 +82,7 @@ from appkit_user.authentication.session_validation import (
     safe_redirect_path,
     welcome_route,
 )
+from appkit_user.authentication.startup import user_database_lifespan
 from appkit_user.authentication.states import (
     AUTH_TOKEN_LOCAL_STORAGE_KEY,
     SESSION_COOKIE_NAME,
@@ -414,7 +415,12 @@ class SessionFilter(Middleware):
 def install_session_filter(app: rx.App) -> None:
     """Register the session filter on a Reflex app. Consumer apps call this once.
 
+    Also upgrades the appkit-user tables when the app starts. Lifespan tasks run
+    in the order of their registration, so register tasks that use the tables
+    after this call.
+
     Args:
         app: The Reflex app to guard.
     """
     app.add_middleware(SessionFilter())
+    app.register_lifespan_task(user_database_lifespan)

@@ -68,6 +68,12 @@ app:
 
 [Access rules](access.md) explains these settings.
 
+## Database
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `auto_migrate` | `true` | Create and [upgrade the tables](database.md#create-and-upgrade-the-tables) when the app starts. If it is off, the app does not start on outdated tables |
+
 ## New users
 
 | Setting | Default | Meaning |
