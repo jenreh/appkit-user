@@ -6,8 +6,7 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from appkit_auth.access import AccessPolicy, RoleDefinition
-from appkit_auth.passwords.services import EMAIL_REGEX
-from appkit_auth.users import User
+from appkit_auth.users import EMAIL_REGEX, User
 
 type EmailAddress = Annotated[
     str, StringConstraints(strip_whitespace=True, pattern=EMAIL_REGEX.pattern)

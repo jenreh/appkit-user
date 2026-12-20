@@ -7,21 +7,27 @@ requires-python = ">=3.14"
 dependencies = []
 
 [dependency-groups]
-dev = [
+# Enough for the tests of appkit-auth. CI installs only this group to prove that the
+# package works without Reflex.
+auth-test = [
     "appkit-auth[azure,resend]",
-    "appkit-user[azure,resend]",
     "aiosqlite==0.22.1",
-    "bump-my-version==1.8.8",
     "faker==40.83.0",
-    "git-cliff==2.14.2",
-    "pre-commit==4.7.0",
     "psycopg[binary]==3.3.10",
     "pytest==9.2.0",
     "pytest-asyncio==1.5.0",
     "pytest-cov==7.1.0",
     "pytest-timeout==2.4.0",
+]
+dev = [
+    { include-group = "auth-test" },
+    "appkit-user[azure,resend]",
+    "bump-my-version==1.8.8",
+    "git-cliff==2.14.2",
+    "pre-commit==4.7.0",
     "ruff==0.17.8",
     "ty==1.5.0",
+    "import-linter==2.18",
 ]
 
 [tool.uv]
@@ -33,6 +39,96 @@ members = ["components/*"]
 [tool.uv.sources]
 appkit-auth = { workspace = true }
 appkit-user = { workspace = true }
+
+# Where code may live and which way it may import. `task lint` and CI check this. If a
+# contract fails, fix the import and not the contract.
+[tool.importlinter]
+root_packages = ["appkit_auth", "appkit_user", "appkit_commons.database"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "appkit-auth works without Reflex"
+type = "forbidden"
+source_modules = ["appkit_auth"]
+forbidden_modules = ["reflex", "appkit_mantine", "appkit_ui", "appkit_user"]
+
+[[tool.importlinter.contracts]]
+name = "Layouts belong to the app"
+type = "forbidden"
+source_modules = ["appkit_user"]
+forbidden_modules = ["appkit_ui"]
+
+[[tool.importlinter.contracts]]
+name = "Slices depend on each other in one direction"
+type = "layers"
+containers = ["appkit_auth"]
+layers = [
+    "fastapi",
+    "wiring",
+    "unit_of_work | mail",
+    "login | oauth | tokens",
+    "passwords",
+    "sessions | access",
+    "users",
+    "database",
+    "configuration",
+    "clock | hashing | background | origins | public_path",
+]
+
+[[tool.importlinter.contracts]]
+name = "Rules and services know neither framework nor database"
+type = "forbidden"
+source_modules = [
+    "appkit_auth.*.domain",
+    "appkit_auth.*.services",
+    "appkit_auth.login.throttle",
+    "appkit_auth.passwords.policy",
+    "appkit_auth.users.approval",
+]
+forbidden_modules = [
+    "appkit_auth.*.adapters",
+    "appkit_auth.*.repositories",
+    "appkit_auth.database",
+    "appkit_auth.fastapi",
+    "appkit_auth.mail",
+    "appkit_auth.oauth.provider",
+    "appkit_auth.unit_of_work",
+    "appkit_auth.wiring",
+    "appkit_commons.database",
+    "alembic",
+    "fastapi",
+    "jwt",
+    "sqlalchemy",
+    "starlette",
+]
+
+[[tool.importlinter.contracts]]
+name = "Routes and states use services instead of the database"
+type = "forbidden"
+source_modules = ["appkit_auth.fastapi", "appkit_user"]
+forbidden_modules = [
+    "appkit_auth.*.repositories",
+    "appkit_auth.database",
+    "appkit_auth.unit_of_work",
+    "appkit_commons.database",
+    "sqlalchemy",
+]
+# The services reach the database, of course.
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Guards do not import the states"
+type = "forbidden"
+source_modules = [
+    "appkit_user.authentication.access",
+    "appkit_user.authentication.http_guard",
+    "appkit_user.authentication.route_access",
+]
+forbidden_modules = [
+    "appkit_user.authentication.states",
+    "appkit_user.authentication.password_reset_states",
+    "appkit_user.user_management",
+]
 
 [tool.bumpversion]
 commit = false

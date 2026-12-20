@@ -17,7 +17,7 @@ from appkit_auth.configuration import (
     ResendEmailConfig,
     get_auth_config,
 )
-from appkit_auth.passwords.domain import PasswordResetType
+from appkit_auth.passwords import PasswordResetType
 
 logger = logging.getLogger(__name__)
 

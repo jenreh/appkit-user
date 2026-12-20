@@ -22,8 +22,7 @@ from appkit_auth.oauth.domain import (
     ProviderTokens,
     UnsupportedProviderError,
 )
-from appkit_auth.sessions import SessionIssuer
-from appkit_auth.sessions.services import SessionAdder
+from appkit_auth.sessions import SessionAdder, SessionIssuer
 from appkit_auth.users import EmailAlreadyUsedError, User, is_pending_approval
 
 logger = logging.getLogger(__name__)

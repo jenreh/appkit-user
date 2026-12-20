@@ -55,9 +55,15 @@ repos:
     hooks:
       - id: ty
         stages: [pre-commit]
-  # Runs from this checkout, so there is nothing to pin.
+  # Run from this checkout, so there is nothing to pin here.
   - repo: local
     hooks:
+      - id: import-contracts
+        name: import contracts
+        entry: uv run --no-sync lint-imports
+        language: system
+        files: '^(components/.*\.py|pyproject\.toml)$'
+        pass_filenames: false
       - id: conventional-commit
         name: conventional commit message
         entry: uv run --no-sync python scripts/check_commit_msg.py

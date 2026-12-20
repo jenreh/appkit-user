@@ -1,7 +1,6 @@
 """Resets and changes passwords."""
 
 import logging
-import re
 import secrets
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
@@ -22,11 +21,10 @@ from appkit_auth.passwords.domain import (
     TokenInspection,
 )
 from appkit_auth.passwords.policy import broken_rules
-from appkit_auth.users import User, get_name_from_email
+from appkit_auth.users import EMAIL_REGEX, User, get_name_from_email
 
 logger = logging.getLogger(__name__)
 
-EMAIL_REGEX: Final = re.compile(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$")
 
 _TOKEN_BYTES: Final = 48
 # How many of the latest passwords can't be used again.

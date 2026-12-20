@@ -9,10 +9,8 @@ from typing import Protocol
 from appkit_auth.hashing import verify_password
 from appkit_auth.login.domain import LoginOutcome, LoginResult
 from appkit_auth.login.throttle import LoginThrottle
-from appkit_auth.passwords import PasswordResetType, ResetTokenIssuer
-from appkit_auth.passwords.services import ResetTokenAdder
-from appkit_auth.sessions import SessionIssuer
-from appkit_auth.sessions.services import SessionAdder
+from appkit_auth.passwords import PasswordResetType, ResetTokenAdder, ResetTokenIssuer
+from appkit_auth.sessions import SessionAdder, SessionIssuer
 from appkit_auth.users import User
 
 logger = logging.getLogger(__name__)

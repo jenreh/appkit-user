@@ -2,6 +2,7 @@
 
 from appkit_auth.users.approval import ApprovalNotifier
 from appkit_auth.users.domain import (
+    EMAIL_REGEX,
     DefaultUserRoles,
     EmailAlreadyUsedError,
     UnknownRoleError,
@@ -16,6 +17,7 @@ from appkit_auth.users.domain import (
 from appkit_auth.users.services import UserService
 
 __all__ = [
+    "EMAIL_REGEX",
     "ApprovalNotifier",
     "DefaultUserRoles",
     "EmailAlreadyUsedError",

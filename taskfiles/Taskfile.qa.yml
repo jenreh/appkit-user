@@ -18,10 +18,11 @@ tasks:
     cmd: "{{.RUNNER}} pytest --cov"
 
   lint:
-    desc: Run linting with ruff and type checking with ty
+    desc: Run linting with ruff, type checking with ty and the import contracts
     cmds:
       - task: format
       - task: typecheck
+      - task: boundaries
 
   format:
     desc: Format code with ruff
@@ -32,6 +33,10 @@ tasks:
   typecheck:
     desc: Run ty type checking
     cmd: "{{.RUNNER}} ty check {{.SRC_DIRS}}"
+
+  boundaries:
+    desc: Check with import-linter which module may import which
+    cmd: "{{.RUNNER}} lint-imports"
 
   pre-commit:
     desc: Run all pre-commit hooks (incl. betterleaks) on every file

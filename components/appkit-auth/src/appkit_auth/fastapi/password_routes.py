@@ -15,8 +15,8 @@ from appkit_auth.passwords import (
     ChangePasswordOutcome,
     ConfirmResetOutcome,
     RequestResetOutcome,
+    broken_rules,
 )
-from appkit_auth.passwords.policy import broken_rules
 from appkit_auth.wiring import get_password_reset_service
 
 __all__ = ["password_router"]

@@ -10,7 +10,11 @@ from appkit_auth.passwords.domain import (
     TokenInspection,
 )
 from appkit_auth.passwords.policy import PasswordRule, broken_rules
-from appkit_auth.passwords.services import PasswordResetService, ResetTokenIssuer
+from appkit_auth.passwords.services import (
+    PasswordResetService,
+    ResetTokenAdder,
+    ResetTokenIssuer,
+)
 
 __all__ = [
     "ChangePasswordOutcome",
@@ -20,6 +24,7 @@ __all__ = [
     "PasswordRule",
     "RequestResetOutcome",
     "ResetToken",
+    "ResetTokenAdder",
     "ResetTokenIssuer",
     "ResetTokenStatus",
     "TokenInspection",
