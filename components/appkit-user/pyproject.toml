@@ -30,9 +30,6 @@ dependencies = [
 azure = ["appkit-auth[azure]"]
 resend = ["appkit-auth[resend]"]
 
-[project.scripts]
-appkit-user = "appkit_auth.cli:main"
-
 [project.urls]
 Homepage = "https://github.com/jenreh/appkit-user"
 Documentation = "https://github.com/jenreh/appkit-user/tree/main/docs"

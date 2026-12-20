@@ -53,9 +53,9 @@ app:
 Create the encryption key, the tables and the first administrator:
 
 ```sh
-uv run appkit-user init-db-key
-uv run appkit-user init-db
-uv run appkit-user bootstrap-admin
+uv run appkit-auth init-db-key
+uv run appkit-auth init-db
+uv run appkit-auth bootstrap-admin
 ```
 
 Add the login page, a protected page and the guards to your app:

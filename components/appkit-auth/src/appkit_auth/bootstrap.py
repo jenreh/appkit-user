@@ -1,6 +1,6 @@
 """Create the first administrator from secrets.
 
-appkit-user ships no default credentials. `appkit-user bootstrap-admin` runs this
+appkit-auth ships no default credentials. `appkit-auth bootstrap-admin` runs this
 safely any number of times: it does nothing while an active administrator exists.
 The password has to be changed at first login.
 """

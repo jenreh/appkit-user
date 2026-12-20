@@ -29,7 +29,7 @@ You can run the same upgrade by hand, for example before you create the first
 administrator:
 
 ```sh
-uv run appkit-user init-db
+uv run appkit-auth init-db
 ```
 
 Without Reflex, the command is called `appkit-auth`.
@@ -73,7 +73,7 @@ app:
     auto_migrate: false
 ```
 
-Then run `uv run appkit-user init-db` in every deployment, with a database user
+Then run `uv run appkit-auth init-db` in every deployment, with a database user
 that may change tables. The app still checks the tables when it starts, and it does
 not start if they are out of date.
 
@@ -146,7 +146,7 @@ app:
     encryption_key: secret:app-db-encryption-key
 ```
 
-`uv run appkit-user init-db-key` writes a new key to `.env`. It keeps an existing
+`uv run appkit-auth init-db-key` writes a new key to `.env`. It keeps an existing
 key. In production, store the key in your
 [secret store](https://github.com/jenreh/appkit-commons/blob/main/docs/user/secrets.md)
 and keep a backup.
@@ -154,6 +154,6 @@ and keep a backup.
 ## First administrator
 
 There is no default account. Set the secrets `app-admin-email` and
-`app-admin-password`, then run `uv run appkit-user bootstrap-admin`. It creates
+`app-admin-password`, then run `uv run appkit-auth bootstrap-admin`. It creates
 the administrator only if there is no active one, so it can run on every
 deployment. The password has to be changed at the first login.

@@ -1,4 +1,4 @@
-"""Tests for `appkit-user init-db-key`."""
+"""Tests for `appkit-auth init-db-key`."""
 
 import logging
 import stat

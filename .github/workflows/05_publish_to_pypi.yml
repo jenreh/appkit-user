@@ -73,7 +73,8 @@ jobs:
         run: |
           uv venv "$RUNNER_TEMP/user"
           uv pip install --python "$RUNNER_TEMP/user" dist/appkit_auth-*.whl dist/appkit_user-*.whl
-          "$RUNNER_TEMP/user/bin/appkit-user" --help
+          "$RUNNER_TEMP/user/bin/appkit-auth" --help
+          "$RUNNER_TEMP/user/bin/python" -c "import appkit_user.configuration"
 
       - name: Upload the distributions
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

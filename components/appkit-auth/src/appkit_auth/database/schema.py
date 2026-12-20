@@ -1,7 +1,7 @@
 """Create, upgrade and drop the appkit-user database tables.
 
 `init_user_database` is the one upgrade routine. The app start runs it, and so
-does `appkit-user init-db`. It creates the tables of a new database, and brings
+does `appkit-auth init-db`. It creates the tables of a new database, and brings
 an existing one to the newest revision.
 
 An app that needs the tables in its own Alembic history can create them there:
@@ -140,7 +140,7 @@ async def check_user_database() -> None:
     if not await _in_transaction(_is_up_to_date):
         raise UserSchemaError(
             "The appkit-user tables are missing or out of date. "
-            "Run `appkit-user init-db`, or turn on `authentication.auto_migrate`."
+            "Run `appkit-auth init-db`, or turn on `authentication.auto_migrate`."
         )
 
 

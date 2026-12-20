@@ -153,9 +153,9 @@ app-admin-password=<a first password>
 Then run the setup commands:
 
 ```sh
-uv run appkit-user init-db-key
-uv run appkit-user init-db
-uv run appkit-user bootstrap-admin
+uv run appkit-auth init-db-key
+uv run appkit-auth init-db
+uv run appkit-auth bootstrap-admin
 ```
 
 They create the encryption key in `.env`, the tables and the administrator. You

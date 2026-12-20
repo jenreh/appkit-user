@@ -1,13 +1,12 @@
 # Command line
 
-The command `appkit-user` prepares a project. Run it in the project folder, where `.env` and
-`configuration/` are. You can repeat every command.
+The command `appkit-auth` prepares a project. It comes with both packages, so Reflex apps
+use it too. Run it in the project folder, where `.env` and `configuration/` are. You can
+repeat every command.
 
 ```sh
-uv run appkit-user --help
+uv run appkit-auth --help
 ```
-
-An app without Reflex has the same commands under the name `appkit-auth`.
 
 | Command | What it does |
 | --- | --- |

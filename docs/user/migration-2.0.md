@@ -138,7 +138,16 @@ The messages of the login, the sessions and the emails now come from the logger
 `appkit_auth`. If your `logging.yaml` has an entry for `appkit_user`, add the same one for
 `appkit_auth`.
 
-## 6. Only for a local checkout
+## 6. Change the name of the command
+
+The command `appkit-user` is gone. `appkit-auth` has the same commands and comes with
+`appkit-user`. Change it in your scripts, Dockerfiles and pipelines:
+
+```sh
+uv run appkit-auth init-db
+```
+
+## 7. Only for a local checkout
 
 If your project uses a checkout of appkit-user as its source, name both packages. The
 checkout is a uv workspace now:

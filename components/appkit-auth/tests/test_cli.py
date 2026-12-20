@@ -1,4 +1,4 @@
-"""Tests for the `appkit-user` command line.
+"""Tests for the `appkit-auth` command line.
 
 The commands run in a fresh interpreter inside an empty project folder, because
 that is how an app calls them: nothing is configured or registered yet.
