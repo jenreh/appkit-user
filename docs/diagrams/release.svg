@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 324" width="760" height="324" role="img" aria-labelledby="title desc">
   <title id="title">From a commit to PyPI</title>
-  <desc id="desc">You run release:suggest and release:build. The build task bumps the version, commits, pushes and creates a GitHub release. The release starts a workflow that tests, builds and publishes to PyPI without a stored token.</desc>
+  <desc id="desc">You run release:suggest and release:build. The build task bumps the version, commits, pushes and creates a GitHub release. The release starts a workflow that tests, builds and publishes both packages to PyPI without a stored token.</desc>
   <style>
     .bg { fill: url(#paper); stroke: #e3e6ee; }
     .zone { fill: #ffffff; fill-opacity: .55; stroke: #d5d9e4; stroke-dasharray: 2 4; }
@@ -87,7 +87,7 @@
   <rect class="box" x="213" y="216" width="154" height="70" rx="9" filter="url(#lift)"/>
   <text x="290" y="238" class="title" text-anchor="middle">Build</text>
   <text x="290" y="257" text-anchor="middle">checks the tag</text>
-  <text x="290" y="274" text-anchor="middle">and the wheel</text>
+  <text x="290" y="274" text-anchor="middle">and both wheels</text>
   <rect class="box" x="386" y="216" width="154" height="70" rx="9" filter="url(#lift)"/>
   <text x="463" y="238" class="title" text-anchor="middle">Publish</text>
   <text x="463" y="257" text-anchor="middle">trusted publishing,</text>
@@ -96,6 +96,7 @@
   <path class="line" d="M367 251 H386" marker-end="url(#tip)"/>
   <path class="line gold" d="M540 251 H596" marker-end="url(#tip-gold)"/>
   <rect class="box" x="596" y="216" width="140" height="70" rx="9" filter="url(#lift)"/>
-  <text x="666" y="247" class="title" text-anchor="middle">PyPI</text>
-  <text x="666" y="266" text-anchor="middle">appkit-user</text>
+  <text x="666" y="238" class="title" text-anchor="middle">PyPI</text>
+  <text x="666" y="257" text-anchor="middle">appkit-auth, then</text>
+  <text x="666" y="274" text-anchor="middle">appkit-user</text>
 </svg>

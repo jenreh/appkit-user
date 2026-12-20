@@ -2,20 +2,23 @@
 
 # appkit-user
 
-  **Login, sessions and user management for Reflex apps**
+  **User management for [Reflex](https://reflex.dev) apps, with login pages, guards and an admin page**
 
   ![Version](https://img.shields.io/badge/version-1.24.0-blue)
   [![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/jenreh/appkit-user/blob/main/LICENSE.md)
   [![Python](https://img.shields.io/badge/python-3.14%2B-orange)](https://www.python.org)
 
-  [Quick start](#quick-start) • [User guide](https://github.com/jenreh/appkit-user/blob/main/docs/user/index.md) • [Developer guide](https://github.com/jenreh/appkit-user/blob/main/docs/developer/index.md) • [Branching](#branching)
+  [Quick start](#quick-start) • [User guide](https://github.com/jenreh/appkit-user/blob/main/docs/user/reflex.md) • [Developer guide](https://github.com/jenreh/appkit-user/blob/main/docs/developer/index.md) • [Branching](#branching)
 
 </div>
 
 ---
 
-For an API without Reflex use [appkit-auth](https://pypi.org/project/appkit-auth/). It has
-the same login and users, and appkit-user builds on it.
+Is your app made with FastAPI and not with Reflex? Then use
+[appkit-auth](https://pypi.org/project/appkit-auth/). It has the same login and users as
+REST routes, and appkit-user builds on it.
+
+![A FastAPI app uses appkit-auth. A Reflex app uses appkit-user, which uses appkit-auth. appkit-auth stores the users and sessions in your database](https://raw.githubusercontent.com/jenreh/appkit-user/main/docs/diagrams/packages.svg)
 
 ## Features
 
@@ -77,7 +80,7 @@ app = rx.App(api_transformer=add_session_guard)
 install_session_filter(app)
 ```
 
-This is only an excerpt. [Get started](https://github.com/jenreh/appkit-user/blob/main/docs/user/index.md) has the complete app with all files.
+This is only an excerpt. [Reflex apps](https://github.com/jenreh/appkit-user/blob/main/docs/user/reflex.md) has the complete app with all files.
 
 > [!NOTE]
 > The texts of the pages, components and emails are in German.

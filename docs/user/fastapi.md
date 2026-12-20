@@ -1,8 +1,8 @@
 # FastAPI apps
 
 The package `appkit-auth` gives a [FastAPI](https://fastapi.tiangolo.com) app a login,
-sessions, roles and a user administration. It does not need Reflex. Reflex apps use
-`appkit-user`, which builds on the same services.
+sessions, roles and a user administration. It does not need Reflex. For a Reflex app, use
+[`appkit-user`](reflex.md).
 
 ## 1. Install
 
@@ -119,6 +119,8 @@ The routes are at <http://localhost:8000/docs>. The administrator has to set a n
 password at the first login, see [The first login](#the-first-login).
 
 ## Protect your routes
+
+![A browser sends a cookie, a script a bearer token and another client a JWT. The dependency checks it and runs your route, or answers 401 or 403](https://raw.githubusercontent.com/jenreh/appkit-user/main/docs/diagrams/fastapi.svg)
 
 Add one of these parameters to a route. Each one is the signed-in user.
 

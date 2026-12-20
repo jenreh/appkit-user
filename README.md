@@ -2,43 +2,87 @@
 
 # appkit-user
 
-  **Login, sessions and user management for Reflex and FastAPI apps**
+  **Authentication for FastAPI and user management for Reflex**
 
   ![Version](https://img.shields.io/badge/version-1.24.0-blue)
   [![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/jenreh/appkit-user/blob/main/LICENSE.md)
   [![Python](https://img.shields.io/badge/python-3.14%2B-orange)](https://www.python.org)
 
-  [Quick start](#quick-start) • [User guide](https://github.com/jenreh/appkit-user/blob/main/docs/user/index.md) • [Developer guide](https://github.com/jenreh/appkit-user/blob/main/docs/developer/index.md) • [Branching](#branching)
+  [FastAPI](#appkit-auth-for-fastapi) • [Reflex](#appkit-user-for-reflex) • [User guide](https://github.com/jenreh/appkit-user/blob/main/docs/user/index.md) • [Developer guide](https://github.com/jenreh/appkit-user/blob/main/docs/developer/index.md) • [Branching](#branching)
 
 </div>
 
 ---
 
-This repository has two packages:
+This repository has two packages. Choose the one for the framework of your app:
 
-| Package | Use it for |
-| --- | --- |
-| [appkit-user](https://pypi.org/project/appkit-user/) | [Reflex](https://reflex.dev) apps. It brings appkit-auth along |
-| [appkit-auth](https://pypi.org/project/appkit-auth/) | [FastAPI apps](https://github.com/jenreh/appkit-user/blob/main/docs/user/fastapi.md) without Reflex, also as the backend of a [single-page app](https://github.com/jenreh/appkit-user/blob/main/docs/user/spa.md) |
+| Your app | Package | What you get |
+| --- | --- | --- |
+| [FastAPI](https://fastapi.tiangolo.com), also as the backend of a single-page app | [appkit-auth](#appkit-auth-for-fastapi) | Authentication with REST routes and dependencies, without Reflex |
+| [Reflex](https://reflex.dev) | [appkit-user](#appkit-user-for-reflex) | User management with pages, components and guards |
 
-## Features
+![A FastAPI app uses appkit-auth. A Reflex app uses appkit-user, which uses appkit-auth. appkit-auth stores the users and sessions in your database](https://raw.githubusercontent.com/jenreh/appkit-user/main/docs/diagrams/packages.svg)
+
+Both packages can do this:
 
 - Login with a password, or with GitHub, Microsoft Entra ID or Google
-- Guards for pages, Reflex event handlers and REST routes that check the session in the database
-- Administrators approve new OAuth users before they get access
-- Ready-made pages and components for login, password reset, user administration and the user profile
+- Sessions in your database, which you can end at any time
+- Roles and permissions, which you declare in code
+- Approval of new OAuth users by an administrator
 - Limits for failed logins and password reset requests
 - Password reset emails through Resend or Azure Communication Services
-- The `appkit-user` command, which creates the tables, the encryption key and the first administrator
-- REST routes for login, OAuth, passwords, JWTs and users, also without Reflex
-- Roles and permissions, which you declare in code
+- A command that creates the tables, the encryption key and the first administrator
 - Support for several apps on one domain, each below its own path
 
+## appkit-auth for FastAPI
+
+- Routers for login, OAuth, passwords and the administration of users
+- Dependencies that protect a route and give it the signed-in user
+- A cookie for browsers, a bearer token or a JWT for other clients
+- Protection against requests from pages of other origins
+
+![A browser sends a cookie, a script a bearer token and another client a JWT. The dependency checks it and runs your route, or answers 401 or 403](https://raw.githubusercontent.com/jenreh/appkit-user/main/docs/diagrams/fastapi.svg)
+
+```sh
+uv add appkit-auth
+```
+
+```python
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+
+from appkit_auth.fastapi import RequiredSession, auth_router, users_router
+from appkit_auth.startup import user_database_lifespan
+from fastapi import FastAPI
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
+    async with user_database_lifespan():  # creates and upgrades the tables
+        yield
+
+
+app = FastAPI(lifespan=lifespan)
+app.include_router(auth_router, prefix="/api")
+app.include_router(users_router, prefix="/api")
+
+
+@app.get("/api/notes")
+async def notes(user: RequiredSession) -> list[str]:
+    return [f"First note of {user.name}"]
+```
+
+This is only an excerpt. [FastAPI apps](https://github.com/jenreh/appkit-user/blob/main/docs/user/fastapi.md) has the complete app with its
+settings. [Single-page apps](https://github.com/jenreh/appkit-user/blob/main/docs/user/spa.md) explains the login from the browser.
+
+## appkit-user for Reflex
+
+- Ready-made pages for login, password reset and new users
+- A user table for administrators, and a user profile
+- Guards for page loads, event handlers and REST routes
+- The REST routes and services of appkit-auth, which is installed too
+
 ![The browser loads pages, sends events and calls REST routes. Each way has its own guard, and all guards check the session in the database](https://raw.githubusercontent.com/jenreh/appkit-user/main/docs/diagrams/overview.svg)
-
-## Quick start
-
-This is a Reflex app. [FastAPI apps](https://github.com/jenreh/appkit-user/blob/main/docs/user/fastapi.md) has the same for an API without Reflex.
 
 ```sh
 uv add appkit-user
@@ -85,7 +129,7 @@ app = rx.App(api_transformer=add_session_guard)
 install_session_filter(app)
 ```
 
-This is only an excerpt. [Get started](https://github.com/jenreh/appkit-user/blob/main/docs/user/index.md) has the complete app with all files.
+This is only an excerpt. [Reflex apps](https://github.com/jenreh/appkit-user/blob/main/docs/user/reflex.md) has the complete app with all files.
 
 > [!NOTE]
 > The texts of the pages, components and emails are in German.
@@ -103,7 +147,9 @@ coding agents how to use the package. The plugin lives in `agent-plugin/` and fo
 
 ## Documentation
 
-- The [user guide](https://github.com/jenreh/appkit-user/blob/main/docs/user/index.md) covers installation, configuration, access rules, OAuth, user administration, emails, sessions, the database, path prefixes, the CLI and testing.
+- [FastAPI apps](https://github.com/jenreh/appkit-user/blob/main/docs/user/fastapi.md) is the guide for appkit-auth.
+- [Reflex apps](https://github.com/jenreh/appkit-user/blob/main/docs/user/reflex.md) is the guide for appkit-user.
+- The [user guide](https://github.com/jenreh/appkit-user/blob/main/docs/user/index.md) lists all pages, e.g. about the configuration, OAuth, emails and testing.
 - [Migrate to 2.0](https://github.com/jenreh/appkit-user/blob/main/docs/user/migration-2.0.md) lists what to change in an app that uses an earlier version.
 - The [developer guide](https://github.com/jenreh/appkit-user/blob/main/docs/developer/index.md) covers the checkout, the architecture and releases.
 

@@ -1,15 +1,17 @@
 # Sessions
 
-A login creates a row in the table `auth_sessions`. The browser keeps the token of
-the session in its local storage and in a cookie. The row decides whether the
+A login creates a row in the table `auth_sessions`. The row decides whether the
 session is valid, so a deleted row signs the user out.
+
+A browser keeps the token of the session in a cookie. In a Reflex app it is also in the
+local storage. In a FastAPI app, scripts can't read the cookie.
 
 ## Lifetime
 
-A session ends after 25 minutes without use. While the user works on a page from
-`authenticated_page`, the page renews the session every 10 minutes.
+A session ends after 25 minutes without use. In a Reflex app, while the user works on a
+page from `authenticated_page`, the page renews the session every 10 minutes.
 
-An open page checks its session every 60 seconds and goes to the login page when
+An open Reflex page checks its session every 60 seconds and goes to the login page when
 the session is gone. The decorators from [Access rules](access.md#event-handlers)
 notice it at the next click.
 

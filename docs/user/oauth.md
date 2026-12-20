@@ -3,8 +3,9 @@
 Users can sign in with an account they already have. The login page shows one
 button for each provider in your configuration, next to the form for a password.
 
-This page is about Reflex apps. A FastAPI app needs only step 2 and
-[another callback address](fastapi.md#oauth-login).
+> [!NOTE]
+> This page is about Reflex apps and `appkit-user`. A FastAPI app needs only step 2 and
+> [another callback address](fastapi.md#oauth-login).
 
 | Provider | `provider` | Where you register your app |
 | --- | --- | --- |

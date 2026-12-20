@@ -34,7 +34,8 @@ the secret scan.
 
 ## Try it in an app
 
-Create the app from [Get started](../user/index.md) in another folder and use
+Create the app from [Reflex apps](../user/reflex.md) or
+[FastAPI apps](../user/fastapi.md) in another folder and use
 your checkout as the source of the package. Changes work after a restart of the
 app.
 
@@ -53,7 +54,8 @@ as described in its repository, then run `pypress docs`. Update
 `docs/pypress.json` when you add a page.
 
 The diagrams are plain SVG files in `docs/diagrams/`. Edit them by hand, and check
-them in light and dark mode. When you change the code they show, update them too.
+them in light and dark mode. The pages load them from the `main` branch on GitHub, so
+open the changed file itself in a browser. When you change the code they show, update them too.
 
 ## History
 

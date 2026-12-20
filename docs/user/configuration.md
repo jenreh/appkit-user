@@ -19,7 +19,7 @@ loads the file. Its documentation explains profiles, environment variables and
 
 > [!IMPORTANT]
 > In a Reflex app, register the settings before you import `appkit_user.authentication.states` or
-> a module that uses it. [Get started](index.md#3-load-the-settings) shows how.
+> a module that uses it. [Reflex apps](reflex.md#3-load-the-settings) shows how.
 
 ## Address
 

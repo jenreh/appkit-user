@@ -1,9 +1,13 @@
 # Access rules
 
-A browser reaches your app in three ways. Each way has its own guard, and all of
+A browser reaches a Reflex app in three ways. Each way has its own guard, and all of
 them look the session up in the database.
 
-![Page loads, events and REST routes pass different guards. Without a session, a page load goes to the login page, an event does not run and a REST route answers 401](../diagrams/access.svg)
+![Page loads, events and REST routes pass different guards. Without a session, a page load goes to the login page, an event does not run and a REST route answers 401](https://raw.githubusercontent.com/jenreh/appkit-user/main/docs/diagrams/access.svg)
+
+> [!NOTE]
+> This page is about Reflex apps and `appkit-user`. In a FastAPI app, each route
+> [has its own dependency](fastapi.md#protect-your-routes).
 
 | Guard | Protects | Switched on by |
 | --- | --- | --- |
