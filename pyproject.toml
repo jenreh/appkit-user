@@ -2,7 +2,7 @@
 # published. The packages live in components/.
 [project]
 name = "appkit-user-workspace"
-version = "1.24.0"
+version = "2.0.0"
 requires-python = ">=3.14"
 dependencies = []
 
@@ -133,7 +133,7 @@ forbidden_modules = [
 
 [tool.bumpversion]
 commit = false
-current_version = "1.24.0"
+current_version = "2.0.0"
 tag = false
 allow-dirty = false
 
