@@ -2,6 +2,11 @@
 
 ![The dialog to edit a user, in front of the user table](../user_manager.png)
 
+> [!NOTE]
+> This page is about Reflex apps and `appkit-user`. In a FastAPI app, `users_router` has
+> the [REST routes](fastapi.md#routers) for the same tasks. The
+> [command line](cli.md#manage-users) works in both.
+
 ## Add the admin page
 
 ```python
@@ -40,6 +45,8 @@ Your app decides which roles there are. `set_available_roles` passes them to the
 dialogs, where they are grouped by `group`. Check a role with
 [`requires_role`](access.md#parts-of-a-page) or with `user.roles` in your code.
 
+Your roles can also have [permissions](roles.md), which REST routes check.
+
 An administrator does not need a role. `is_admin` is a property of the user.
 
 ## Approve new users
@@ -66,7 +73,8 @@ app:
 
 ## Add a user yourself
 
-An administrator can add users with an email address and a first password. Switch
+An administrator can add users with an email address and a first password, which
+has to meet the [password rules](passwords.md#password-rules). Switch
 on "Verifiziert", or the user can't sign in. The user has to set a new password
 at the first login.
 

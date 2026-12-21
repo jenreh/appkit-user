@@ -1,7 +1,11 @@
 # appkit-user
 
-Login, sessions, access control and user management for Reflex apps.
-Published on PyPI and used by appkit and other apps.
+Login, sessions, access control and user management. One repository, two packages on PyPI
+with one version, used by appkit and other apps:
+
+- `components/appkit-auth`: services, tables and FastAPI routers. Must never import Reflex.
+- `components/appkit-user`: states, guards and pages for Reflex, on top of appkit-auth.
+
 Usage patterns: agent-plugin/skills/appkit-user/SKILL.md. Notes: docs/developer/.
 `agent-plugin/` is the published agent plugin, not a skill of this repository. Update
 it when the public API changes, then run `task skill:sync` to copy it into the
@@ -18,23 +22,28 @@ it when the public API changes, then run `task skill:sync` to copy it into the
 ## Commands
 
 - `task test`: pytest, coverage must stay at 80% or more.
-- `task lint`: ruff (rewrites files) and ty.
-- Add dependencies with `uv add`, so uv.lock stays in step.
+- `task lint`: ruff (rewrites files), ty and import-linter.
+- Add dependencies with `uv add --package <name>`, so uv.lock stays in step.
 
 ## Things the code doesn't tell you
 
-- The package requires Python 3.14 or newer.
-- This package holds only authentication and user management. Page layouts belong
-  to the app, general UI parts to appkit-mantine. It must not import `appkit_ui`.
+- The packages require Python 3.14 or newer.
+- They hold only authentication and user management. Page layouts belong
+  to the app, general UI parts to appkit-mantine. They must not import `appkit_ui`.
+- Rules belong into a service or `domain.py` of appkit-auth, so that both adapters use
+  them. States and routers only translate results. See docs/developer/architecture.md.
+- If import-linter reports a broken contract, fix the import and not the contract.
 - The session guard and the decorators are the security boundary. Page gates such
   as `requires_admin(...)` in the UI only hide content.
 - Importing `appkit_user.authentication.states` needs a registered
   `AuthenticationConfiguration`, because the cookie and storage names are fixed
   at import time.
 - Modules below `appkit_user/authentication` import each other in one direction.
-  `access` and `session_validation` must not import `states`.
+  `access` and `route_access` must not import `states`.
+- `require_session` checks a JWT without the database. Use `RequiredAdmin` or
+  `CurrentSession` where a lost right has to count at once.
 - A new or changed table column needs a revision in
-  `appkit_user/authentication/backend/database/migrations/versions`. Apps upgrade
+  `appkit_auth/database/migrations/versions`. Apps upgrade
   at their start. See "Database revisions" in docs/developer/architecture.md.
 - Grep sibling projects before you remove or rename public API.
 - `appkit_commons` loads `.env` with `override=True` at import. Tests of the
@@ -49,6 +58,14 @@ it when the public API changes, then run `task skill:sync` to copy it into the
   `docs/pypress.json`, because pypress doesn't do it for you.
 - Link to files outside `docs/` with their full GitHub URL, because pypress
   serves only `docs/`.
+- In `docs/`, link to images with a relative path, e.g. `../diagrams/spa.svg`, so that
+  pypress shows the files of the checkout. In a README, link to images and other
+  embedded files with their full GitHub URL, or pypi.org doesn't show them.
+- Write every diagram as an SVG file in `docs/diagrams/`, in the style of the other
+  files there. Don't use Mermaid or other diagram code in Markdown.
+- Always draw a flow in BPMN notation, e.g. a login, a request or a release. Use
+  events, tasks and gateways, and a lane for each one who acts. Diagrams that show no
+  flow, e.g. an architecture, don't need BPMN.
 - Use `> [!NOTE]` alerts, not `:::` containers, which GitHub shows as plain
   text. Put `<name>` placeholders in backticks, or they disappear.
 

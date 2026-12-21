@@ -30,22 +30,23 @@ matchesAny(attributes["path"], [
 
 # Discard findings whose value is known not to be a secret. Each pattern is anchored to the
 # whole value, so a real secret that merely contains one of these strings is still reported.
-#   - `secret:mn-db-password` names an entry in the secret provider and holds no value.
+#   - `secret:app-db-password` names an entry in the secret provider and holds no value.
 filter = '''
 matchesAny(finding["secret"], [
   `^secret:[a-z0-9]+([-_][a-z0-9]+)*$`
 ]) || (
   // User-facing error messages of constants such as INCORRECT_CURRENT_PASSWORD.
   matchesAny(attributes["path"], [
-    `^appkit_user/user_management/states/profile_states\.py$`
+    `^(components/appkit-user/src/)?appkit_user/user_management/states/profile_states\.py$`
   ]) &&
   matchesAny(finding["secret"], [
     `^(Incorrect current password|Password does not meet the requirements)$`
   ])
 ) || (
   // Fake passwords and connection strings in test fixtures. Limited to the generic
-  // rules, so a provider-specific key in a test is still reported.
-  matchesAny(attributes["path"], [`^tests/`]) &&
+  // rules, so a provider-specific key in a test is still reported. The paths without
+  // `components/` are the layout before 2.0, which the scan of the history still reads.
+  matchesAny(attributes["path"], [`^(components/[a-z-]+/)?tests/`]) &&
   finding["rule_id"] in ["generic-password", "generic-credential-uri"]
 )
 '''

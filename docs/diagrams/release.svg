@@ -1,101 +1,108 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 324" width="760" height="324" role="img" aria-labelledby="title desc">
-  <title id="title">From a commit to PyPI</title>
-  <desc id="desc">You run release:suggest and release:build. The build task bumps the version, commits, pushes and creates a GitHub release. The release starts a workflow that tests, builds and publishes to PyPI without a stored token.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 426" width="920" height="426" role="img" aria-labelledby="title desc">
+  <title id="title">How a release works</title>
+  <desc id="desc">You look at the suggested version, run release:build and confirm. Your machine pushes the new version and creates the GitHub release. The workflow on GitHub tests and builds both packages and publishes them to PyPI, appkit-auth first. Nothing is published if a test or the build fails.</desc>
   <style>
     .bg { fill: url(#paper); stroke: #e3e6ee; }
-    .zone { fill: #ffffff; fill-opacity: .55; stroke: #d5d9e4; stroke-dasharray: 2 4; }
-    .box { fill: #ffffff; stroke: #dde1ea; }
-    .main { fill: url(#ink); stroke: #1a2340; }
-    .stop { fill: #fdf5f4; stroke: #dcaea9; }
-    .rule { stroke: #c2a15f; stroke-width: 2; }
+    .pool { fill: #ffffff; fill-opacity: .55; stroke: #a9b1c4; }
+    .task { fill: #ffffff; stroke: #7c859b; }
+    .shape { fill: #ffffff; stroke: #7c859b; stroke-width: 1.4; }
+    .end { stroke-width: 3; }
+    .fail { fill: #fdf5f4; stroke: #b8574e; }
+    .bolt { fill: #b8574e; }
     .line { fill: none; stroke: #7c859b; stroke-width: 1.3; }
-    .gold { stroke: #b08d48; }
     .bad { stroke: #b8574e; }
-    .life { stroke: #d0d5e1; stroke-dasharray: 2 4; }
-    .dash { stroke-dasharray: 4 4; }
+    .mark { stroke: #7c859b; stroke-width: 2.4; }
     .tip { fill: #7c859b; }
-    .tip-gold { fill: #b08d48; }
     .tip-bad { fill: #b8574e; }
-    text { font: 12.5px Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #5b6479; }
-    .title { font-size: 14.5px; font-weight: 600; fill: #182036; letter-spacing: -.1px; }
-    .label { font-size: 12px; fill: #454e65; }
-    .zone-name { font-size: 10.5px; font-weight: 600; letter-spacing: 1.6px; fill: #866a2e; }
-    .num { font-size: 12.5px; font-weight: 600; fill: #866a2e; }
-    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
-    .main-title { fill: #ffffff; }
-    .main-text { fill: #c6cde0; }
-    .red { fill: #9c3f37; }
+    text { font: 12px Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #454e65; }
+    .name { font-weight: 500; fill: #182036; }
+    .lane { font-size: 12px; font-weight: 600; fill: #866a2e; }
     @media (prefers-color-scheme: dark) {
       .bg { stroke: #2b3040; }
       .p1 { stop-color: #1b1f2b; }
       .p2 { stop-color: #14171f; }
-      .i1 { stop-color: #33416b; }
-      .i2 { stop-color: #232d4c; }
-      .zone { fill: #ffffff; fill-opacity: .025; stroke: #3b4257; }
-      .box { fill: #232836; stroke: #394056; }
-      .main { stroke: #5a6a9c; }
-      .stop { fill: #35252a; stroke: #8a5450; }
-      .rule { stroke: #d9b978; }
-      .line { stroke: #8d97b0; }
-      .gold { stroke: #d0ae69; }
+      .pool { fill-opacity: .025; stroke: #4a5269; }
+      .task, .shape { fill: #232836; stroke: #8d97b0; }
+      .fail { fill: #35252a; stroke: #de8a82; }
+      .bolt, .tip-bad { fill: #de8a82; }
+      .line, .mark { stroke: #8d97b0; }
       .bad { stroke: #de8a82; }
-      .life { stroke: #3f465b; }
       .tip { fill: #8d97b0; }
-      .tip-gold { fill: #d0ae69; }
-      .tip-bad { fill: #de8a82; }
-      text { fill: #a3acc2; }
-      .title { fill: #eef0f7; }
-      .label { fill: #c3cade; }
-      .zone-name, .num { fill: #d9b978; }
-      .main-title { fill: #ffffff; }
-      .main-text { fill: #c6cde0; }
-      .red { fill: #f0a7a0; }
+      text { fill: #c3cade; }
+      .name { fill: #eef0f7; }
+      .lane { fill: #d9b978; }
     }
   </style>
   <defs>
     <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop class="p1" offset="0" stop-color="#fcfdfe"/><stop class="p2" offset="1" stop-color="#f3f5f9"/></linearGradient>
-    <linearGradient id="ink" x1="0" y1="0" x2="0" y2="1"><stop class="i1" offset="0" stop-color="#2a3558"/><stop class="i2" offset="1" stop-color="#1a2340"/></linearGradient>
-    <filter id="lift" x="-10%" y="-20%" width="120%" height="150%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#10182f" flood-opacity=".09"/></filter>
     <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0 1 L10 5 L0 9 z"/></marker>
-    <marker id="tip-gold" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip-gold" d="M0 1 L10 5 L0 9 z"/></marker>
     <marker id="tip-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip-bad" d="M0 1 L10 5 L0 9 z"/></marker>
   </defs>
-  <rect class="bg" x=".5" y=".5" width="759" height="323" rx="14"/>
-  <rect class="zone" x="20" y="20" width="720" height="124" rx="12"/>
-  <text x="36" y="42" class="zone-name">YOUR MACHINE</text>
-  <rect class="box" x="40" y="56" width="190" height="70" rx="9" filter="url(#lift)"/>
-  <text x="135" y="78" class="title code" text-anchor="middle">release:suggest</text>
-  <text x="135" y="97" text-anchor="middle">version and notes</text>
-  <text x="135" y="114" text-anchor="middle">from the commits</text>
-  <rect class="main" x="285" y="56" width="190" height="70" rx="9" filter="url(#lift)"/>
-  <path class="rule" d="M366 57 h28"/>
-  <text x="380" y="78" class="title main-title code" text-anchor="middle">release:build</text>
-  <text x="380" y="97" class="main-text" text-anchor="middle">bumps the version,</text>
-  <text x="380" y="114" class="main-text" text-anchor="middle">commits and pushes</text>
-  <rect class="box" x="530" y="56" width="190" height="70" rx="9" filter="url(#lift)"/>
-  <text x="625" y="87" class="title" text-anchor="middle">GitHub release</text>
-  <text x="625" y="106" text-anchor="middle">tag and notes</text>
-  <path class="line" d="M230 91 H285" marker-end="url(#tip)"/>
-  <path class="line gold" d="M475 91 H530" marker-end="url(#tip-gold)"/>
-  <rect class="zone" x="20" y="180" width="540" height="124" rx="12"/>
-  <text x="544" y="202" class="zone-name" text-anchor="end">PUBLISH WORKFLOW ON GITHUB</text>
-  <path class="line gold" d="M625 126 V162 H117 V216" marker-end="url(#tip-gold)"/>
-  <text x="637" y="170" class="label">starts</text>
-  <rect class="box" x="40" y="216" width="154" height="70" rx="9" filter="url(#lift)"/>
-  <text x="117" y="247" class="title" text-anchor="middle">Test</text>
-  <text x="117" y="266" text-anchor="middle">runs pytest</text>
-  <rect class="box" x="213" y="216" width="154" height="70" rx="9" filter="url(#lift)"/>
-  <text x="290" y="238" class="title" text-anchor="middle">Build</text>
-  <text x="290" y="257" text-anchor="middle">checks the tag</text>
-  <text x="290" y="274" text-anchor="middle">and the wheel</text>
-  <rect class="box" x="386" y="216" width="154" height="70" rx="9" filter="url(#lift)"/>
-  <text x="463" y="238" class="title" text-anchor="middle">Publish</text>
-  <text x="463" y="257" text-anchor="middle">trusted publishing,</text>
-  <text x="463" y="274" text-anchor="middle">no stored token</text>
-  <path class="line" d="M194 251 H213" marker-end="url(#tip)"/>
-  <path class="line" d="M367 251 H386" marker-end="url(#tip)"/>
-  <path class="line gold" d="M540 251 H596" marker-end="url(#tip-gold)"/>
-  <rect class="box" x="596" y="216" width="140" height="70" rx="9" filter="url(#lift)"/>
-  <text x="666" y="247" class="title" text-anchor="middle">PyPI</text>
-  <text x="666" y="266" text-anchor="middle">appkit-user</text>
+  <rect class="bg" x=".5" y=".5" width="919" height="425" rx="14"/>
+  <rect class="pool" x="16" y="20" width="888" height="104"/>
+  <path class="pool" d="M44 20 V124"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 72) rotate(-90)">You</text>
+  <rect class="pool" x="16" y="124" width="888" height="104"/>
+  <path class="pool" d="M44 124 V228"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 176) rotate(-90)">Your machine</text>
+  <rect class="pool" x="16" y="228" width="888" height="178"/>
+  <path class="pool" d="M44 228 V406"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 317) rotate(-90)">GitHub Actions</text>
+  <path class="line" d="M90 72 H128" marker-end="url(#tip)"/>
+  <path class="line" d="M232 72 H258" marker-end="url(#tip)"/>
+  <path class="line" d="M362 72 H400" marker-end="url(#tip)"/>
+  <path class="line" d="M440 72 H508" marker-end="url(#tip)"/>
+  <path class="line" d="M420 92 V148" marker-end="url(#tip)"/>
+  <path class="line" d="M472 176 H498" marker-end="url(#tip)"/>
+  <path class="line" d="M550 204 V246" marker-end="url(#tip)"/>
+  <path class="line bad" d="M550 312 V336" marker-end="url(#tip-bad)"/>
+  <path class="line" d="M602 274 H624" marker-end="url(#tip)"/>
+  <path class="line bad" d="M676 312 V336" marker-end="url(#tip-bad)"/>
+  <path class="line" d="M728 274 H750" marker-end="url(#tip)"/>
+  <path class="line" d="M854 274 H868" marker-end="url(#tip)"/>
+  <circle class="shape" cx="78" cy="72" r="12"/>
+  <text x="78" y="101" text-anchor="middle">Start</text>
+  <rect class="task" x="128" y="44" width="104" height="56" rx="9"/>
+  <text x="180" y="68.5" class="name" text-anchor="middle">Run</text>
+  <text x="180" y="83.5" class="name" text-anchor="middle">release:suggest</text>
+  <rect class="task" x="258" y="44" width="104" height="56" rx="9"/>
+  <text x="310" y="68.5" class="name" text-anchor="middle">Run</text>
+  <text x="310" y="83.5" class="name" text-anchor="middle">release:build</text>
+  <path class="shape" d="M420 52 L440 72 L420 92 L400 72 z"/>
+  <path class="mark" d="M414.5 66.5 L425.5 77.5 M425.5 66.5 L414.5 77.5"/>
+  <text x="434" y="101" text-anchor="start"></text>
+  <text x="420" y="41" text-anchor="middle">Version confirmed?</text>
+  <text x="447" y="67" text-anchor="start">no</text>
+  <circle class="shape end" cx="520" cy="72" r="12"/>
+  <text x="520" y="101" text-anchor="middle">Stopped</text>
+  <text x="427" y="112" text-anchor="start">yes</text>
+  <rect class="task" x="368" y="148" width="104" height="56" rx="9"/>
+  <text x="420" y="172.5" class="name" text-anchor="middle">Set version,</text>
+  <text x="420" y="187.5" class="name" text-anchor="middle">commit, push</text>
+  <rect class="task" x="498" y="148" width="104" height="56" rx="9"/>
+  <text x="550" y="172.5" class="name" text-anchor="middle">Create the</text>
+  <text x="550" y="187.5" class="name" text-anchor="middle">GitHub release</text>
+  <rect class="task" x="498" y="246" width="104" height="56" rx="9"/>
+  <text x="550" y="278" class="name" text-anchor="middle">Run the tests</text>
+  <circle class="shape fail" cx="550" cy="302" r="10"/><circle class="shape fail" cx="550" cy="302" r="7.5"/>
+  <path class="bolt" transform="translate(550 302) scale(.75)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <circle class="shape end fail" cx="550" cy="350.0" r="12"/>
+  <path class="bolt" transform="translate(550 350.0)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <text x="550" y="379" text-anchor="middle">Nothing is</text>
+  <text x="550" y="394" text-anchor="middle">published</text>
+  <rect class="task" x="624" y="246" width="104" height="56" rx="9"/>
+  <text x="676" y="270.5" class="name" text-anchor="middle">Build and check</text>
+  <text x="676" y="285.5" class="name" text-anchor="middle">both packages</text>
+  <circle class="shape fail" cx="676" cy="302" r="10"/><circle class="shape fail" cx="676" cy="302" r="7.5"/>
+  <path class="bolt" transform="translate(676 302) scale(.75)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <circle class="shape end fail" cx="676" cy="350.0" r="12"/>
+  <path class="bolt" transform="translate(676 350.0)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <text x="676" y="379" text-anchor="middle">Nothing is</text>
+  <text x="676" y="394" text-anchor="middle">published</text>
+  <rect class="task" x="750" y="246" width="104" height="56" rx="9"/>
+  <text x="802" y="270.5" class="name" text-anchor="middle">Publish both,</text>
+  <text x="802" y="285.5" class="name" text-anchor="middle">auth first</text>
+  <circle class="shape end" cx="880" cy="274" r="12"/>
+  <text x="880" y="303" text-anchor="middle">On</text>
+  <text x="880" y="318" text-anchor="middle">PyPI</text>
 </svg>

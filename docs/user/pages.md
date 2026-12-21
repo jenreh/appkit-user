@@ -3,6 +3,9 @@
 appkit-user has functions that create the pages every login needs. You decide how
 they look and which pages of your own need a login.
 
+> [!NOTE]
+> This page is about Reflex apps and `appkit-user`. `appkit-auth` has no pages.
+
 ## Protected pages
 
 Use `authenticated_page` instead of `rx.page` for every page that needs a login:

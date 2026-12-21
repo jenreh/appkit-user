@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "appkit-user",
   "version": "1.24.0",
-  "description": "appkit-user usage patterns: session guard, login and OAuth, protected pages and handlers, database setup and path prefixes.",
+  "description": "Login, sessions, roles and user management with appkit-auth (FastAPI) and appkit-user (Reflex): protected pages, handlers and REST routes, OAuth and JWT, SPA backends, permissions, database setup, command line, path prefixes and the move from 1.x to 2.0.",
   "author": {
     "name": "Jens Rehpöhler"
   },
@@ -12,6 +12,9 @@
   "keywords": [
     "agent-skills",
     "appkit",
-    "python"
+    "authentication",
+    "fastapi",
+    "python",
+    "reflex"
   ]
 }

@@ -1,6 +1,6 @@
 {
   "name": "appkit-user",
-  "description": "Agent skills for the appkit-user package.",
+  "description": "Agent skills for the appkit-auth and appkit-user packages.",
   "owner": {
     "name": "Jens Rehpöhler",
     "url": "https://github.com/jenreh"
@@ -9,7 +9,7 @@
     {
       "name": "appkit-user",
       "source": "./agent-plugin",
-      "description": "appkit-user usage patterns: session guard, login and OAuth, protected pages and handlers, database setup and path prefixes."
+      "description": "Login, sessions, roles and user management with appkit-auth (FastAPI) and appkit-user (Reflex): protected pages, handlers and REST routes, OAuth and JWT, SPA backends, permissions, database setup, command line, path prefixes and the move from 1.x to 2.0."
     }
   ]
 }

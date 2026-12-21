@@ -6,11 +6,7 @@ silent: true
 
 vars:
   RUNNER: uv run
-  # App package plus every component source dir (components/*/src).
-  SRC_DIRS:
-    sh: |
-      printf '%s' "{{.PROJECT}}"
-      for d in components/*/src; do if [ -d "$d" ]; then printf ' %s' "$d"; fi; done
+  SRC_DIRS: components examples scripts tests
 
 tasks:
   # ----------------------------------------------------------------------------
@@ -21,11 +17,20 @@ tasks:
     desc: Run pytest with coverage
     cmd: "{{.RUNNER}} pytest --cov"
 
+  test:examples:
+    desc: Run the tests of the examples
+    # With the environment of this checkout. Each example has a configuration of its
+    # own, so it needs its own process and folder.
+    cmds:
+      - for: [fastapi-notes, reflex-notes]
+        cmd: cd examples/{{.ITEM}} && {{.RUNNER}} --project ../.. pytest
+
   lint:
-    desc: Run linting with ruff and type checking with ty
+    desc: Run linting with ruff, type checking with ty and the import contracts
     cmds:
       - task: format
       - task: typecheck
+      - task: boundaries
 
   format:
     desc: Format code with ruff
@@ -36,6 +41,10 @@ tasks:
   typecheck:
     desc: Run ty type checking
     cmd: "{{.RUNNER}} ty check {{.SRC_DIRS}}"
+
+  boundaries:
+    desc: Check with import-linter which module may import which
+    cmd: "{{.RUNNER}} lint-imports"
 
   pre-commit:
     desc: Run all pre-commit hooks (incl. betterleaks) on every file

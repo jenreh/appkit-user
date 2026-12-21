@@ -6,24 +6,9 @@ includes:
   qa:
     taskfile: ./taskfiles/Taskfile.qa.yml
     flatten: true
-    vars:
-      PROJECT: "{{.PROJECT}}"
   release: ./taskfiles/Taskfile.release.yml
 
 silent: true
-
-vars:
-  # Derived from the wheel package declared in pyproject.toml, so it always
-  # matches the real package name (no template substitution needed here).
-  # Shell built-ins only (no awk/grep/sed), so it also runs on Windows, where
-  # Task's shell has just a small set of core utils.
-  PROJECT:
-    sh: |
-      while IFS= read -r line; do
-        case "$line" in
-          'packages = ['*) p="${line#*\"}"; printf '%s' "${p%%\"*}"; break ;;
-        esac
-      done < pyproject.toml
 
 tasks:
   default:
@@ -63,7 +48,7 @@ tasks:
   sync:
     desc: Install all dependencies (including the dev group) with uv
     aliases: [install]
-    cmd: uv sync
+    cmd: uv sync --all-packages
 
   upgrade:
     desc: Upgrade all dependencies to the latest versions pyproject.toml allows, then sync and audit
@@ -77,8 +62,8 @@ tasks:
       - echo "✅ Done. Review the uv.lock diff, then run task lint and task test."
 
   build:
-    desc: Build the wheel and the source distribution
-    cmd: uv build
+    desc: Build the wheels and the source distributions of all packages
+    cmd: uv build --all-packages
 
   clean:
     desc: Clean cache and build artifacts

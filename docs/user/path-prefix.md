@@ -23,7 +23,7 @@ Build the frontend again when you change the path, because the names are part of
 
 ## In your own code
 
-`appkit_user.public_path` has helpers for addresses:
+`appkit_auth.public_path` has helpers for addresses:
 
 | Function | Result with `/crm` |
 | --- | --- |

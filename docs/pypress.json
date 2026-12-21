@@ -1,10 +1,11 @@
 {
   "title": "appkit-user",
-  "description": "Login, sessions and user management for Reflex apps",
+  "description": "Authentication for FastAPI and user management for Reflex",
   "styles": ["custom.css"],
   "themeConfig": {
     "nav": [
       { "text": "User", "link": "/user/", "activeMatch": "^/user/" },
+      { "text": "Examples", "link": "/examples/", "activeMatch": "^/examples/" },
       { "text": "Developer", "link": "/developer/", "activeMatch": "^/developer/" }
     ],
     "sidebar": {
@@ -13,28 +14,48 @@
         {
           "text": "Start",
           "items": [
-            { "text": "Get started", "link": "/user/" },
-            { "text": "Configuration", "link": "/user/configuration" },
-            { "text": "Database", "link": "/user/database" }
+            { "text": "Choose your package", "link": "/user/" },
+            { "text": "Migrate to 2.0", "link": "/user/migration-2.0" }
           ]
         },
         {
-          "text": "Guides",
+          "text": "appkit-auth for FastAPI",
           "items": [
+            { "text": "FastAPI apps", "link": "/user/fastapi" },
+            { "text": "Single-page apps", "link": "/user/spa" }
+          ]
+        },
+        {
+          "text": "appkit-user for Reflex",
+          "items": [
+            { "text": "Reflex apps", "link": "/user/reflex" },
             { "text": "Pages and layouts", "link": "/user/pages" },
             { "text": "Access rules", "link": "/user/access" },
+            { "text": "Manage users", "link": "/user/users" }
+          ]
+        },
+        {
+          "text": "For both packages",
+          "items": [
+            { "text": "Configuration", "link": "/user/configuration" },
+            { "text": "Database", "link": "/user/database" },
+            { "text": "Roles and permissions", "link": "/user/roles" },
             { "text": "OAuth login", "link": "/user/oauth" },
-            { "text": "Manage users", "link": "/user/users" },
             { "text": "Passwords and emails", "link": "/user/passwords" },
             { "text": "Sessions", "link": "/user/sessions" },
             { "text": "Path prefix", "link": "/user/path-prefix" },
-            { "text": "Testing your app", "link": "/user/testing" }
+            { "text": "Testing your app", "link": "/user/testing" },
+            { "text": "Command line", "link": "/user/cli" }
           ]
-        },
+        }
+      ],
+      "/examples/": [
         {
-          "text": "Reference",
+          "text": "Examples",
           "items": [
-            { "text": "appkit-user CLI", "link": "/user/cli" }
+            { "text": "Overview", "link": "/examples/" },
+            { "text": "FastAPI and JavaScript", "link": "/examples/fastapi" },
+            { "text": "Reflex", "link": "/examples/reflex" }
           ]
         }
       ],

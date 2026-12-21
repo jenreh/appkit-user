@@ -1,88 +1,85 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 256" width="860" height="256" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 352" width="920" height="352" role="img" aria-labelledby="title desc">
   <title id="title">Approval of a new user</title>
-  <desc id="desc">After the first login the user sees the welcome page. An email goes to all administrators. After an administrator approves the user, the user has access with the role user.</desc>
+  <desc id="desc">After the first login with OAuth, the app creates the user without access. The user waits on the welcome page while the administrators get an email. An administrator approves the user, who gets the role user and has access.</desc>
   <style>
     .bg { fill: url(#paper); stroke: #e3e6ee; }
-    .zone { fill: #ffffff; fill-opacity: .55; stroke: #d5d9e4; stroke-dasharray: 2 4; }
-    .box { fill: #ffffff; stroke: #dde1ea; }
-    .main { fill: url(#ink); stroke: #1a2340; }
-    .stop { fill: #fdf5f4; stroke: #dcaea9; }
-    .rule { stroke: #c2a15f; stroke-width: 2; }
+    .pool { fill: #ffffff; fill-opacity: .55; stroke: #a9b1c4; }
+    .task { fill: #ffffff; stroke: #7c859b; }
+    .shape { fill: #ffffff; stroke: #7c859b; stroke-width: 1.4; }
+    .end { stroke-width: 3; }
+    .fail { fill: #fdf5f4; stroke: #b8574e; }
+    .bolt { fill: #b8574e; }
     .line { fill: none; stroke: #7c859b; stroke-width: 1.3; }
-    .gold { stroke: #b08d48; }
     .bad { stroke: #b8574e; }
-    .life { stroke: #d0d5e1; stroke-dasharray: 2 4; }
-    .dash { stroke-dasharray: 4 4; }
+    .mark { stroke: #7c859b; stroke-width: 2.4; }
     .tip { fill: #7c859b; }
-    .tip-gold { fill: #b08d48; }
     .tip-bad { fill: #b8574e; }
-    text { font: 12.5px Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #5b6479; }
-    .title { font-size: 14.5px; font-weight: 600; fill: #182036; letter-spacing: -.1px; }
-    .label { font-size: 12px; fill: #454e65; }
-    .zone-name { font-size: 10.5px; font-weight: 600; letter-spacing: 1.6px; fill: #866a2e; }
-    .num { font-size: 12.5px; font-weight: 600; fill: #866a2e; }
-    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
-    .main-title { fill: #ffffff; }
-    .main-text { fill: #c6cde0; }
-    .red { fill: #9c3f37; }
+    text { font: 12px Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #454e65; }
+    .name { font-weight: 500; fill: #182036; }
+    .lane { font-size: 12px; font-weight: 600; fill: #866a2e; }
     @media (prefers-color-scheme: dark) {
       .bg { stroke: #2b3040; }
       .p1 { stop-color: #1b1f2b; }
       .p2 { stop-color: #14171f; }
-      .i1 { stop-color: #33416b; }
-      .i2 { stop-color: #232d4c; }
-      .zone { fill: #ffffff; fill-opacity: .025; stroke: #3b4257; }
-      .box { fill: #232836; stroke: #394056; }
-      .main { stroke: #5a6a9c; }
-      .stop { fill: #35252a; stroke: #8a5450; }
-      .rule { stroke: #d9b978; }
-      .line { stroke: #8d97b0; }
-      .gold { stroke: #d0ae69; }
+      .pool { fill-opacity: .025; stroke: #4a5269; }
+      .task, .shape { fill: #232836; stroke: #8d97b0; }
+      .fail { fill: #35252a; stroke: #de8a82; }
+      .bolt, .tip-bad { fill: #de8a82; }
+      .line, .mark { stroke: #8d97b0; }
       .bad { stroke: #de8a82; }
-      .life { stroke: #3f465b; }
       .tip { fill: #8d97b0; }
-      .tip-gold { fill: #d0ae69; }
-      .tip-bad { fill: #de8a82; }
-      text { fill: #a3acc2; }
-      .title { fill: #eef0f7; }
-      .label { fill: #c3cade; }
-      .zone-name, .num { fill: #d9b978; }
-      .main-title { fill: #ffffff; }
-      .main-text { fill: #c6cde0; }
-      .red { fill: #f0a7a0; }
+      text { fill: #c3cade; }
+      .name { fill: #eef0f7; }
+      .lane { fill: #d9b978; }
     }
   </style>
   <defs>
     <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop class="p1" offset="0" stop-color="#fcfdfe"/><stop class="p2" offset="1" stop-color="#f3f5f9"/></linearGradient>
-    <linearGradient id="ink" x1="0" y1="0" x2="0" y2="1"><stop class="i1" offset="0" stop-color="#2a3558"/><stop class="i2" offset="1" stop-color="#1a2340"/></linearGradient>
-    <filter id="lift" x="-10%" y="-20%" width="120%" height="150%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#10182f" flood-opacity=".09"/></filter>
     <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0 1 L10 5 L0 9 z"/></marker>
-    <marker id="tip-gold" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip-gold" d="M0 1 L10 5 L0 9 z"/></marker>
     <marker id="tip-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip-bad" d="M0 1 L10 5 L0 9 z"/></marker>
   </defs>
-  <rect class="bg" x=".5" y=".5" width="859" height="255" rx="14"/>
-  <rect class="box" x="20" y="40" width="160" height="76" rx="9" filter="url(#lift)"/>
-  <text x="100" y="65.5" class="title" text-anchor="middle">First login</text>
-  <text x="100" y="84.5" text-anchor="middle">with GitHub, Microsoft</text>
-  <text x="100" y="101.5" text-anchor="middle">or another provider</text>
-  <rect class="stop" x="240" y="40" width="160" height="76" rx="9" filter="url(#lift)"/>
-  <text x="320" y="65.5" class="title" text-anchor="middle">Welcome page</text>
-  <text x="320" y="84.5" text-anchor="middle">the user waits and has</text>
-  <text x="320" y="101.5" text-anchor="middle">no access</text>
-  <rect class="main" x="460" y="40" width="160" height="76" rx="9" filter="url(#lift)"/>
-  <path class="rule" d="M526 41 h28"/>
-  <text x="540" y="65.5" class="title main-title" text-anchor="middle">Approval</text>
-  <text x="540" y="84.5" class="main-text" text-anchor="middle">an administrator</text>
-  <text x="540" y="101.5" class="main-text" text-anchor="middle">checks the user</text>
-  <rect class="box" x="680" y="40" width="160" height="76" rx="9" filter="url(#lift)"/>
-  <text x="760" y="74" class="title" text-anchor="middle">Access</text>
-  <text x="760" y="93" text-anchor="middle">with the role user</text>
-  <path class="line" d="M180 78 H240" marker-end="url(#tip)"/>
-  <path class="line" d="M400 78 H460" marker-end="url(#tip)"/>
-  <path class="line gold" d="M620 78 H680" marker-end="url(#tip-gold)"/>
-  <rect class="box" x="240" y="168" width="160" height="62" rx="9" filter="url(#lift)"/>
-  <text x="320" y="195" class="title" text-anchor="middle">Email</text>
-  <text x="320" y="214" text-anchor="middle">to all administrators</text>
-  <path class="line" d="M320 116 V168" marker-end="url(#tip)"/>
-  <path class="line" d="M400 199 H540 V116" marker-end="url(#tip)"/>
+  <rect class="bg" x=".5" y=".5" width="919" height="351" rx="14"/>
+  <rect class="pool" x="16" y="20" width="888" height="104"/>
+  <path class="pool" d="M44 20 V124"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 72) rotate(-90)">New user</text>
+  <rect class="pool" x="16" y="124" width="888" height="104"/>
+  <path class="pool" d="M44 124 V228"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 176) rotate(-90)">Your app</text>
+  <rect class="pool" x="16" y="228" width="888" height="104"/>
+  <path class="pool" d="M44 228 V332"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 280) rotate(-90)">Administrator</text>
+  <path class="line" d="M90 72 H180 V148" marker-end="url(#tip)"/>
+  <path class="line" d="M232 176 H256" marker-end="url(#tip)"/>
+  <path class="line" d="M276 156 V72 H340" marker-end="url(#tip)"/>
+  <path class="line" d="M296 176 H340" marker-end="url(#tip)"/>
+  <path class="line" d="M444 176 H510 V252" marker-end="url(#tip)"/>
+  <path class="line" d="M562 280 H628 V204" marker-end="url(#tip)"/>
+  <path class="line" d="M680 176 H728 V92" marker-end="url(#tip)"/>
+  <path class="line" d="M444 72 H708" marker-end="url(#tip)"/>
+  <path class="line" d="M748 72 H852" marker-end="url(#tip)"/>
+  <circle class="shape" cx="78" cy="72" r="12"/>
+  <text x="78" y="101" text-anchor="middle">First</text>
+  <text x="78" y="116" text-anchor="middle">login</text>
+  <rect class="task" x="128" y="148" width="104" height="56" rx="9"/>
+  <text x="180" y="172.5" class="name" text-anchor="middle">Create the user</text>
+  <text x="180" y="187.5" class="name" text-anchor="middle">without access</text>
+  <path class="shape" d="M276 156 L296 176 L276 196 L256 176 z"/>
+  <path class="mark" d="M268 176 H284 M276 168 V184"/>
+  <rect class="task" x="340" y="44" width="104" height="56" rx="9"/>
+  <text x="392" y="68.5" class="name" text-anchor="middle">Wait on the</text>
+  <text x="392" y="83.5" class="name" text-anchor="middle">welcome page</text>
+  <rect class="task" x="340" y="148" width="104" height="56" rx="9"/>
+  <text x="392" y="172.5" class="name" text-anchor="middle">Email the</text>
+  <text x="392" y="187.5" class="name" text-anchor="middle">administrators</text>
+  <rect class="task" x="458" y="252" width="104" height="56" rx="9"/>
+  <text x="510" y="276.5" class="name" text-anchor="middle">Approve in the</text>
+  <text x="510" y="291.5" class="name" text-anchor="middle">user table</text>
+  <rect class="task" x="576" y="148" width="104" height="56" rx="9"/>
+  <text x="628" y="172.5" class="name" text-anchor="middle">Give the role</text>
+  <text x="628" y="187.5" class="name" text-anchor="middle">user</text>
+  <path class="shape" d="M728 52 L748 72 L728 92 L708 72 z"/>
+  <path class="mark" d="M720 72 H736 M728 64 V80"/>
+  <circle class="shape end" cx="864" cy="72" r="12"/>
+  <text x="864" y="101" text-anchor="middle">User has</text>
+  <text x="864" y="116" text-anchor="middle">access</text>
 </svg>

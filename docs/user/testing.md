@@ -18,7 +18,7 @@ A `User` is not verified by default, which means that it waits for approval. Set
 `is_verified` for a user who has access:
 
 ```python
-from appkit_user.authentication.backend.models import User
+from appkit_auth.users import User
 
 user = User(user_id=1, name="Ada", email="ada@example.com", is_verified=True)
 ```
@@ -28,7 +28,7 @@ user = User(user_id=1, name="Ada", email="ada@example.com", is_verified=True)
 Replace `require_session` in your FastAPI app to test a route without a database:
 
 ```python
-from appkit_user.authentication import require_session
+from appkit_auth.fastapi import require_session
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -40,6 +40,9 @@ app.dependency_overrides[require_session] = lambda: user
 def test_me() -> None:
     assert TestClient(app).get("/api/me").json() == {"name": "Ada"}
 ```
+
+For a route with `RequiredAdmin` replace `require_admin`, and for `CurrentSession`
+replace `current_session`.
 
 ## Guarded handlers
 
@@ -62,7 +65,7 @@ one test:
 
 ```python
 import pytest
-from appkit_user.public_path import public_path
+from appkit_auth.public_path import public_path
 from appkit_user.testing import set_public_path_prefix
 
 

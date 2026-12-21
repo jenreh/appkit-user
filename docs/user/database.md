@@ -1,6 +1,6 @@
 # Database
 
-appkit-user stores its data in the database that you configure for
+appkit-auth stores its data in the database that you configure for
 [appkit-commons](https://github.com/jenreh/appkit-commons/blob/main/docs/user/database.md).
 You need an asynchronous driver, e.g. `psycopg` for PostgreSQL or `aiosqlite`
 for SQLite.
@@ -8,7 +8,7 @@ for SQLite.
 | Table | Content |
 | --- | --- |
 | `auth_users` | Users, their password hash and their roles |
-| `auth_sessions` | Active sessions |
+| `auth_sessions` | Active sessions, and refresh tokens of [JWTs](fastapi.md#jwt) |
 | `auth_oauth_accounts` | Linked OAuth accounts |
 | `auth_oauth_states` | OAuth logins in progress |
 | `auth_password_reset_tokens` | Open reset links |
@@ -19,17 +19,20 @@ for SQLite.
 
 ## Create and upgrade the tables
 
-You have nothing to do. When the app starts, `install_session_filter(app)` creates
-the tables, or upgrades them to the installed version of appkit-user. The app
-answers requests only after that. If the upgrade fails, nothing is changed and the
+In a Reflex app you have nothing to do. When the app starts, `install_session_filter(app)`
+creates the tables, or upgrades them to the installed version. A FastAPI app does the same
+with [`user_database_lifespan`](fastapi.md#3-write-the-app). The app answers requests only
+after that. If the upgrade fails, nothing is changed and the
 app does not start.
 
 You can run the same upgrade by hand, for example before you create the first
 administrator:
 
 ```sh
-uv run appkit-user init-db
+uv run appkit-auth init-db
 ```
+
+Without Reflex, the command is called `appkit-auth`.
 
 Several processes can start at the same time. One of them upgrades the tables,
 and the others wait.
@@ -70,7 +73,7 @@ app:
     auto_migrate: false
 ```
 
-Then run `uv run appkit-user init-db` in every deployment, with a database user
+Then run `uv run appkit-auth init-db` in every deployment, with a database user
 that may change tables. The app still checks the tables when it starts, and it does
 not start if they are out of date.
 
@@ -89,7 +92,7 @@ Pass `is_app_object` to Alembic in your `env.py`, so that
 `alembic revision --autogenerate` does not propose changes to the `auth_*` tables:
 
 ```python
-from appkit_user.authentication.backend.database import is_app_object
+from appkit_auth.database import is_app_object
 
 context.configure(
     connection=connection,
@@ -108,10 +111,7 @@ it. Create the tables in a revision that runs earlier:
 
 ```python
 from alembic import op
-from appkit_user.authentication.backend.database import (
-    create_user_tables,
-    drop_user_tables,
-)
+from appkit_auth.database import create_user_tables, drop_user_tables
 
 
 def upgrade() -> None:
@@ -143,17 +143,17 @@ Encrypted columns use the key from the database settings:
 ```yaml
 app:
   database:
-    encryption_key: secret:mn-db-encryption-key
+    encryption_key: secret:app-db-encryption-key
 ```
 
-`uv run appkit-user init-db-key` writes a new key to `.env`. It keeps an existing
+`uv run appkit-auth init-db-key` writes a new key to `.env`. It keeps an existing
 key. In production, store the key in your
 [secret store](https://github.com/jenreh/appkit-commons/blob/main/docs/user/secrets.md)
 and keep a backup.
 
 ## First administrator
 
-There is no default account. Set the secrets `mn-admin-email` and
-`mn-admin-password`, then run `uv run appkit-user bootstrap-admin`. It creates
+There is no default account. Set the secrets `app-admin-email` and
+`app-admin-password`, then run `uv run appkit-auth bootstrap-admin`. It creates
 the administrator only if there is no active one, so it can run on every
 deployment. The password has to be changed at the first login.

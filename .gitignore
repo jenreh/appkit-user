@@ -120,12 +120,14 @@ secrets.*
 # Database dumps
 *.dump
 *.sql
-!tests/legacy_schemas/*.sql
+!components/*/tests/legacy_schemas/*.sql
 
 # ─── Framework / tool artifacts ──────────────────────────────────────────────
 .scrapy
 .webassets-cache
 *.db
+*.db-shm
+*.db-wal
 *.mo
 *.pot
 *.sage.py
@@ -155,6 +157,12 @@ backend.prod.hcl
 .web
 .states
 assets/external/
+
+# ─── Examples ─────────────────────────────────────────────────────────────────
+# They use the packages of this checkout, whose version changes with every release.
+examples/*/uv.lock
+# Reflex writes it at every start.
+examples/*/reflex.lock/
 
 # ─── App data / uploads ──────────────────────────────────────────────────────
 stores/

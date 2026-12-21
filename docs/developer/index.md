@@ -8,8 +8,14 @@ The dev container has both.
 ```sh
 task init
 task test
+task test:examples
 task lint
 ```
+
+`task test:examples` runs the tests of the apps in
+[examples](https://github.com/jenreh/appkit-user/tree/main/examples). The examples use the
+packages of this checkout, so these tests fail if a change breaks an app. Update the page
+of an [example](../examples/index.md) when you change its code.
 
 The tests of the database upgrade also run on PostgreSQL if you give them a server.
 They are skipped without it, but not in CI. Each test creates its own database and
@@ -27,18 +33,24 @@ the secret scan.
 
 - Support Python 3.14 and newer.
 - Coverage stays at 80% or more.
-- The package does not import `appkit_ui` or another package that uses it.
+- Neither package imports `appkit_ui` or another package that uses it, and appkit-auth
+  does not import Reflex. See [Import rules](architecture.md#import-rules).
 - Commits follow Conventional Commits, branch names follow
   [BRANCHING.md](https://github.com/jenreh/appkit-user/blob/main/BRANCHING.md).
 
 ## Try it in an app
 
-Create the app from [Get started](../user/index.md) in another folder and use
+Create the app from [Reflex apps](../user/reflex.md) or
+[FastAPI apps](../user/fastapi.md) in another folder and use
 your checkout as the source of the package. Changes work after a restart of the
 app.
 
-```sh
-uv add --editable <path to your checkout>
+The checkout has two packages, so name both in the `pyproject.toml` of the app:
+
+```toml
+[tool.uv.sources]
+appkit-auth = { workspace = "<path to your checkout>" }
+appkit-user = { workspace = "<path to your checkout>" }
 ```
 
 ## Preview the documentation
@@ -48,7 +60,12 @@ as described in its repository, then run `pypress docs`. Update
 `docs/pypress.json` when you add a page.
 
 The diagrams are plain SVG files in `docs/diagrams/`. Edit them by hand, and check
-them in light and dark mode. When you change the code they show, update them too.
+them in light and dark mode. When you change the code they show, update them too. The pages
+in `docs/` link to them with a relative path, so `pypress docs` shows your changes. The
+READMEs load them from the `main` branch on GitHub, because PyPI needs a full URL.
+
+Draw a flow in BPMN notation. `docs/diagrams/example-fastapi-login.svg` is an example to copy
+from.
 
 ## History
 

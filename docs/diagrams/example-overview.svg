@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 250" width="880" height="250" role="img" aria-labelledby="title desc">
+  <title id="title">How the examples use the packages</title>
+  <desc id="desc">The JavaScript frontend calls the FastAPI routes, which use appkit-auth. The Reflex pages send events to the Reflex states, which use appkit-user. appkit-user uses appkit-auth. appkit-auth stores its data in the SQLite file of the example.</desc>
+  <style>
+    .bg { fill: url(#paper); stroke: #e3e6ee; }
+    .zone { fill: #ffffff; fill-opacity: .55; stroke: #d5d9e4; stroke-dasharray: 2 4; }
+    .box { fill: #ffffff; stroke: #dde1ea; }
+    .main { fill: url(#ink); stroke: #1a2340; }
+    .stop { fill: #fdf5f4; stroke: #dcaea9; }
+    .rule { stroke: #c2a15f; stroke-width: 2; }
+    .line { fill: none; stroke: #7c859b; stroke-width: 1.3; }
+    .gold { stroke: #b08d48; }
+    .bad { stroke: #b8574e; }
+    .life { stroke: #d0d5e1; stroke-dasharray: 2 4; }
+    .dash { stroke-dasharray: 4 4; }
+    .tip { fill: #7c859b; }
+    .tip-gold { fill: #b08d48; }
+    .tip-bad { fill: #b8574e; }
+    text { font: 12.5px Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #5b6479; }
+    .title { font-size: 14.5px; font-weight: 600; fill: #182036; letter-spacing: -.1px; }
+    .label { font-size: 12px; fill: #454e65; }
+    .zone-name { font-size: 10.5px; font-weight: 600; letter-spacing: 1.6px; fill: #866a2e; }
+    .num { font-size: 12.5px; font-weight: 600; fill: #866a2e; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+    .main-title { fill: #ffffff; }
+    .main-text { fill: #c6cde0; }
+    .red { fill: #9c3f37; }
+    @media (prefers-color-scheme: dark) {
+      .bg { stroke: #2b3040; }
+      .p1 { stop-color: #1b1f2b; }
+      .p2 { stop-color: #14171f; }
+      .i1 { stop-color: #33416b; }
+      .i2 { stop-color: #232d4c; }
+      .zone { fill: #ffffff; fill-opacity: .025; stroke: #3b4257; }
+      .box { fill: #232836; stroke: #394056; }
+      .main { stroke: #5a6a9c; }
+      .stop { fill: #35252a; stroke: #8a5450; }
+      .rule { stroke: #d9b978; }
+      .line { stroke: #8d97b0; }
+      .gold { stroke: #d0ae69; }
+      .bad { stroke: #de8a82; }
+      .life { stroke: #3f465b; }
+      .tip { fill: #8d97b0; }
+      .tip-gold { fill: #d0ae69; }
+      .tip-bad { fill: #de8a82; }
+      text { fill: #a3acc2; }
+      .title { fill: #eef0f7; }
+      .label { fill: #c3cade; }
+      .zone-name, .num { fill: #d9b978; }
+      .main-title { fill: #ffffff; }
+      .main-text { fill: #c6cde0; }
+      .red { fill: #f0a7a0; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop class="p1" offset="0" stop-color="#fcfdfe"/><stop class="p2" offset="1" stop-color="#f3f5f9"/></linearGradient>
+    <linearGradient id="ink" x1="0" y1="0" x2="0" y2="1"><stop class="i1" offset="0" stop-color="#2a3558"/><stop class="i2" offset="1" stop-color="#1a2340"/></linearGradient>
+    <filter id="lift" x="-10%" y="-20%" width="120%" height="150%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#10182f" flood-opacity=".09"/></filter>
+    <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0 1 L10 5 L0 9 z"/></marker>
+    <marker id="tip-gold" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip-gold" d="M0 1 L10 5 L0 9 z"/></marker>
+    <marker id="tip-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip-bad" d="M0 1 L10 5 L0 9 z"/></marker>
+  </defs>
+  <rect class="bg" x=".5" y=".5" width="879" height="249" rx="14"/>
+  <text x="24" y="36" class="zone-name">FASTAPI-NOTES</text>
+  <text x="24" y="146" class="zone-name">REFLEX-NOTES</text>
+  <rect class="box" x="24" y="46" width="140" height="66" rx="9" filter="url(#lift)"/>
+  <text x="94" y="75.5" class="title" text-anchor="middle">Frontend</text>
+  <text x="94" y="94.5" text-anchor="middle">JavaScript</text>
+  <path class="line" d="M164 79 H244" marker-end="url(#tip)"/>
+  <text x="203" y="70" class="label" text-anchor="middle">REST</text>
+  <rect class="box" x="244" y="46" width="130" height="66" rx="9" filter="url(#lift)"/>
+  <text x="309" y="75.5" class="title" text-anchor="middle">Routes</text>
+  <text x="309" y="94.5" text-anchor="middle">FastAPI</text>
+  <path class="line" d="M374 79 H612" marker-end="url(#tip)"/>
+  <rect class="box" x="24" y="156" width="140" height="66" rx="9" filter="url(#lift)"/>
+  <text x="94" y="185.5" class="title" text-anchor="middle">Pages</text>
+  <text x="94" y="204.5" text-anchor="middle">Reflex</text>
+  <path class="line" d="M164 189 H244" marker-end="url(#tip)"/>
+  <text x="203" y="180" class="label" text-anchor="middle">events</text>
+  <rect class="box" x="244" y="156" width="130" height="66" rx="9" filter="url(#lift)"/>
+  <text x="309" y="185.5" class="title" text-anchor="middle">States</text>
+  <text x="309" y="204.5" text-anchor="middle">Reflex</text>
+  <path class="line" d="M374 189 H422" marker-end="url(#tip)"/>
+  <rect class="main" x="422" y="156" width="142" height="66" rx="9" filter="url(#lift)"/>
+  <path class="rule" d="M479 157 h28"/>
+  <text x="493" y="185.5" class="title main-title" text-anchor="middle">appkit-user</text>
+  <text x="493" y="204.5" class="main-text" text-anchor="middle">pages and guards</text>
+  <path class="line" d="M564 189 H612" marker-end="url(#tip)"/>
+  <rect class="main" x="612" y="46" width="130" height="176" rx="9" filter="url(#lift)"/>
+  <path class="rule" d="M663 47 h28"/>
+  <text x="677" y="122" class="title main-title" text-anchor="middle">appkit-auth</text>
+  <text x="677" y="141" class="main-text" text-anchor="middle">login, sessions,</text>
+  <text x="677" y="158" class="main-text" text-anchor="middle">roles, users</text>
+  <path class="line gold" d="M742 134 H772" marker-end="url(#tip-gold)"/>
+  <rect class="box" x="772" y="99" width="96" height="70" rx="9" filter="url(#lift)"/>
+  <text x="820" y="130.5" class="title" text-anchor="middle">SQLite</text>
+  <text x="820" y="149.5" text-anchor="middle">one file each</text>
+</svg>

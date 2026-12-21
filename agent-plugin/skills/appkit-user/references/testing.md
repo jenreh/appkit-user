@@ -1,10 +1,11 @@
-# Testing code that uses appkit-user
+# Testing code that uses appkit-auth or appkit-user
 
 ## Contents
 
 - [Settings](#settings)
 - [Guarded handlers](#guarded-handlers)
 - [REST routes](#rest-routes)
+- [Services and the database](#services-and-the-database)
 - [Path prefix](#path-prefix)
 
 The examples test the modules from [access-control.md](access-control.md).
@@ -20,10 +21,16 @@ in the `conftest.py` in the top folder of the project:
 pytest_plugins = ["appkit_commons.testing"]
 ```
 
+A FastAPI app has only `appkit-auth`. Add the plugin that registers its settings:
+`["appkit_commons.testing", "appkit_auth.testing"]`. Both need
+`uv add --dev pytest pytest-asyncio faker`, and `httpx2` for the `TestClient`.
+
 Build an approved user with `User(..., is_verified=True)`. The default is `False`,
 which means that the user waits for approval and is refused everywhere.
 
 ## Guarded handlers
+
+Only for Reflex apps.
 
 The decorators set `GUARD_ATTRIBUTE` on the handler. Test that nobody removed the
 guard, and that every handler of an admin state is covered:
@@ -53,13 +60,15 @@ def test_landing_page_works_without_a_session() -> None:
 
 ## REST routes
 
-Replace `require_session` to test a route without a database:
+Replace `require_session` to test a route without a database. It also covers
+`require_role` and `require_permission`. `RequiredAdmin` and `CurrentSession` ask the
+database themselves, so replace `require_admin` and `current_session` for them:
 
 ```python
 # tests/test_api.py
-from appkit_user.authentication import require_session
-from appkit_user.authentication.backend.models import User
-from fastapi import FastAPI
+from appkit_auth.fastapi import require_admin, require_session
+from appkit_auth.users import User
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 from app.api import router
@@ -67,9 +76,16 @@ from app.api import router
 
 def client(**fields: object) -> TestClient:
     user = User(user_id=1, name="Ada", email="a@x.com", is_verified=True, **fields)
+
+    def admin() -> User:
+        if not user.is_admin:
+            raise HTTPException(403)
+        return user
+
     api = FastAPI()
     api.include_router(router)
     api.dependency_overrides[require_session] = lambda: user
+    api.dependency_overrides[require_admin] = admin
     return TestClient(api)
 
 
@@ -88,14 +104,43 @@ def test_route_is_closed_without_a_session() -> None:
     assert TestClient(api).get("/api/me").status_code == 401
 ```
 
+A test without an override runs the real check, which reads the registered settings. It
+fails with `LookupError: No AuthConfiguration is registered` unless `conftest.py` loads
+the plugins of [Settings](#settings), or the test imports the module of the app that
+registers them.
+
+## Services and the database
+
+The fixture `auth_database` of `appkit_auth.testing` lets all services work on a new
+SQLite database in memory, so a test needs no mocks:
+
+```python
+# tests/test_invite.py
+import pytest
+from appkit_auth.wiring import get_user_service
+
+from demo.invite import invite
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("auth_database")
+async def test_invited_user_is_approved() -> None:
+    user_id = await invite("ada@example.com")
+    assert user_id is not None
+    assert (await get_user_service().get(user_id)).is_verified
+```
+
+Patch names where 2.0 has them, e.g. `patch("appkit_auth.wiring.get_user_service")`.
+
 ## Path prefix
 
-`set_public_path_prefix` serves the app below a prefix for one test:
+`set_public_path_prefix` serves the app below a prefix for one test. A FastAPI app imports
+it from `appkit_auth.testing` instead:
 
 ```python
 # tests/test_prefix.py
 import pytest
-from appkit_user.public_path import public_path
+from appkit_auth.public_path import public_path
 from appkit_user.testing import set_public_path_prefix
 
 

@@ -1,76 +1,135 @@
-
+# The root of the uv workspace. It holds the shared tools and settings and is never
+# published. The packages live in components/.
 [project]
-name = "appkit-user"
+name = "appkit-user-workspace"
 version = "1.24.0"
-description = "Login, sessions, access control and user management for Reflex apps"
-readme = "README.md"
 requires-python = ">=3.14"
-license = { text = "MIT" }
-authors = [{ name = "Jens Rehpöhler" }]
-keywords = ["reflex", "authentication", "oauth", "sessions", "user-management", "appkit"]
-classifiers = [
-    "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
-    "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3 :: Only",
-    "Programming Language :: Python :: 3.14",
-    "Topic :: Software Development :: Libraries :: Python Modules",
-    "Topic :: Software Development :: User Interfaces",
-    "Typing :: Typed",
-]
-
-dependencies = [
-    "alembic>=1.20.1",
-    "appkit-commons>=2.0.0",
-    "appkit-mantine>=1.24.0",
-    "cryptography>=51.0.1",
-    "fastapi>=0.167.0",
-    "greenlet>=3.5.6",
-    "jinja2>=3.1.6",
-    "python-dotenv>=1.2.4",
-    "reflex>=0.12.0",
-    "requests_oauthlib>=2.0.0",
-    "urllib3>=2.8.0",
-]
-
-[project.optional-dependencies]
-azure = ["azure-communication-email>=1.1.0"]
-resend = [
-    "resend>=2.57.1",
-    "httpx2>=2.18.1",
-]
+dependencies = []
 
 [dependency-groups]
-dev = [
-    "appkit-user[azure,resend]",
+# Enough for the tests of appkit-auth. CI installs only this group to prove that the
+# package works without Reflex.
+auth-test = [
+    "appkit-auth[azure,resend]",
     "aiosqlite==0.22.1",
-    "bump-my-version==1.8.8",
     "faker==40.83.0",
-    "git-cliff==2.14.2",
-    "pre-commit==4.7.0",
     "psycopg[binary]==3.3.10",
     "pytest==9.2.0",
     "pytest-asyncio==1.5.0",
     "pytest-cov==7.1.0",
     "pytest-timeout==2.4.0",
+]
+dev = [
+    { include-group = "auth-test" },
+    "appkit-user[azure,resend]",
+    "bump-my-version==1.8.8",
+    "git-cliff==2.14.2",
+    "pre-commit==4.7.0",
     "ruff==0.17.8",
     "ty==1.5.0",
+    "pypress-toolkit==1.0.2",
+    "import-linter==2.18",
 ]
 
-[project.scripts]
-appkit-user = "appkit_user.cli:main"
+[tool.uv]
+package = false
 
-[project.urls]
-Homepage = "https://github.com/jenreh/appkit-user"
-Documentation = "https://github.com/jenreh/appkit-user/tree/main/docs"
-Repository = "https://github.com/jenreh/appkit-user"
-Issues = "https://github.com/jenreh/appkit-user/issues"
+[tool.uv.workspace]
+members = ["components/*"]
 
-[tool.hatch.build.targets.wheel]
-packages = ["appkit_user"]
+[tool.uv.sources]
+appkit-auth = { workspace = true }
+appkit-user = { workspace = true }
 
-[tool.hatch.build.targets.sdist]
-include = ["/appkit_user", "README.md", "pyproject.toml"]
+# Where code may live and which way it may import. `task lint` and CI check this. If a
+# contract fails, fix the import and not the contract.
+[tool.importlinter]
+root_packages = ["appkit_auth", "appkit_user", "appkit_commons.database"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "appkit-auth works without Reflex"
+type = "forbidden"
+source_modules = ["appkit_auth"]
+forbidden_modules = ["reflex", "appkit_mantine", "appkit_ui", "appkit_user"]
+
+[[tool.importlinter.contracts]]
+name = "Layouts belong to the app"
+type = "forbidden"
+source_modules = ["appkit_user"]
+forbidden_modules = ["appkit_ui"]
+
+[[tool.importlinter.contracts]]
+name = "Slices depend on each other in one direction"
+type = "layers"
+containers = ["appkit_auth"]
+layers = [
+    "fastapi",
+    "wiring",
+    "unit_of_work | mail",
+    "login | oauth | tokens",
+    "passwords",
+    "sessions | access",
+    "users",
+    "database",
+    "configuration",
+    "clock | hashing | background | origins | public_path",
+]
+
+[[tool.importlinter.contracts]]
+name = "Rules and services know neither framework nor database"
+type = "forbidden"
+source_modules = [
+    "appkit_auth.*.domain",
+    "appkit_auth.*.services",
+    "appkit_auth.login.throttle",
+    "appkit_auth.users.password_policy",
+    "appkit_auth.users.approval",
+]
+forbidden_modules = [
+    "appkit_auth.*.adapters",
+    "appkit_auth.*.repositories",
+    "appkit_auth.database",
+    "appkit_auth.fastapi",
+    "appkit_auth.mail",
+    "appkit_auth.oauth.provider",
+    "appkit_auth.unit_of_work",
+    "appkit_auth.wiring",
+    "appkit_commons.database",
+    "alembic",
+    "fastapi",
+    "jwt",
+    "sqlalchemy",
+    "starlette",
+]
+
+[[tool.importlinter.contracts]]
+name = "Routes and states use services instead of the database"
+type = "forbidden"
+source_modules = ["appkit_auth.fastapi", "appkit_user"]
+forbidden_modules = [
+    "appkit_auth.*.repositories",
+    "appkit_auth.database",
+    "appkit_auth.unit_of_work",
+    "appkit_commons.database",
+    "sqlalchemy",
+]
+# The services reach the database, of course.
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Guards do not import the states"
+type = "forbidden"
+source_modules = [
+    "appkit_user.authentication.access",
+    "appkit_user.authentication.http_guard",
+    "appkit_user.authentication.route_access",
+]
+forbidden_modules = [
+    "appkit_user.authentication.states",
+    "appkit_user.authentication.password_reset_states",
+    "appkit_user.user_management",
+]
 
 [tool.bumpversion]
 commit = false
@@ -90,6 +149,23 @@ search = 'current_version = "{current_version}"'
 replace = 'current_version = "{new_version}"'
 
 [[tool.bumpversion.files]]
+filename = "components/appkit-auth/pyproject.toml"
+search = '^version = "{current_version}"$'
+replace = 'version = "{new_version}"'
+regex = true
+
+[[tool.bumpversion.files]]
+filename = "components/appkit-user/pyproject.toml"
+search = '"appkit-auth=={current_version}"'
+replace = '"appkit-auth=={new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "components/appkit-user/pyproject.toml"
+search = '^version = "{current_version}"$'
+replace = 'version = "{new_version}"'
+regex = true
+
+[[tool.bumpversion.files]]
 filename = "agent-plugin/plugin.json"
 search = '"version": "{current_version}"'
 replace = '"version": "{new_version}"'
@@ -103,6 +179,17 @@ replace = '"version": "{new_version}"'
 filename = "README.md"
 search = '  ![Version](https://img.shields.io/badge/version-{current_version}-blue)'
 replace = '  ![Version](https://img.shields.io/badge/version-{new_version}-blue)'
+
+[[tool.bumpversion.files]]
+filename = "components/appkit-auth/README.md"
+search = '  ![Version](https://img.shields.io/badge/version-{current_version}-blue)'
+replace = '  ![Version](https://img.shields.io/badge/version-{new_version}-blue)'
+
+[[tool.bumpversion.files]]
+filename = "components/appkit-user/README.md"
+search = '  ![Version](https://img.shields.io/badge/version-{current_version}-blue)'
+replace = '  ![Version](https://img.shields.io/badge/version-{new_version}-blue)'
+
 [tool.ruff]
 cache-dir = ".cache/ruff"
 indent-width = 4
@@ -227,11 +314,11 @@ docstring-code-line-length = "dynamic"
 exclude = ["*.pyi"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["appkit_*"]
+known-first-party = ["appkit_*", "notes_*"]
 
 [tool.pytest.ini_options]
 cache_dir = ".cache/pytest"
-testpaths = ["tests"]
+testpaths = ["tests", "components/*/tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 
@@ -258,7 +345,7 @@ import-not-found = "warn"
 # (~, .contains, comparisons), and event handlers and provider overrides are not
 # modelled either, so ty reports false positives.
 [[tool.ty.overrides]]
-include = ["appkit_user/**"]
+include = ["components/*/src/**", "examples/reflex-notes/notes_app/**"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
@@ -274,14 +361,18 @@ deprecated = "ignore"
 # UI modules read attributes of optional state vars such as `User | None`. These
 # are Var operations, not Python attribute access.
 [[tool.ty.overrides]]
-include = ["appkit_user/**/components/**", "appkit_user/**/templates.py"]
+include = [
+    "components/appkit-user/src/**/components/**",
+    "components/appkit-user/src/**/templates.py",
+    "examples/reflex-notes/notes_app/layout.py",
+]
 
 [tool.ty.overrides.rules]
 missing-union-attribute = "ignore"
 
 # Tests use fakes, partial entity construction and monkeypatching.
 [[tool.ty.overrides]]
-include = ["tests/**"]
+include = ["tests/**", "components/*/tests/**", "examples/*/tests/**"]
 
 [tool.ty.overrides.rules]
 missing-union-attribute = "ignore"
@@ -304,14 +395,15 @@ pydantic-discarded-extra-argument = "ignore"
 [tool.coverage.run]
 data_file = ".cache/coverage/.coverage"
 branch = true
-source = ["appkit_user"]
+source = ["appkit_auth", "appkit_user"]
 omit = [
     # Reflex UI rendering and route registration, not unit-testable.
     "*/components/*.py",
     "*/pages.py",
     "*/templates.py",
     # Test helpers for consumers, exercised by their test suites.
-    "appkit_user/testing.py",
+    "*/appkit_auth/testing.py",
+    "*/appkit_user/testing.py",
 ]
 
 [tool.coverage.report]
@@ -325,7 +417,3 @@ output = ".cache/coverage/coverage.xml"
 
 [tool.coverage.html]
 directory = ".cache/coverage/html"
-
-[build-system]
-requires = ["hatchling>=1.33.0"]
-build-backend = "hatchling.build"

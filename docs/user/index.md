@@ -1,175 +1,40 @@
-# Get started
+# Choose your package
 
-appkit-user gives a [Reflex](https://reflex.dev) application a login, sessions
-and a user administration. You need Python 3.14 or newer. This page takes you
-from installation to a first app with a login and an admin page.
+This project has two packages. The framework of your app decides which one you install.
 
-## 1. Install
+![A FastAPI app uses appkit-auth. A Reflex app uses appkit-user, which uses appkit-auth. appkit-auth stores the users and sessions in your database](../diagrams/packages.svg)
 
-Create a project and add the packages. `aiosqlite` is the driver for the SQLite
-database of this example.
+| Your app | Install | Start with |
+| --- | --- | --- |
+| A REST API made with [FastAPI](https://fastapi.tiangolo.com) | `appkit-auth` | [FastAPI apps](fastapi.md) |
+| A single-page app, e.g. made with React, with a FastAPI backend | `appkit-auth` in the backend | [FastAPI apps](fastapi.md), then [Single-page apps](spa.md) |
+| A web app made with [Reflex](https://reflex.dev) | `appkit-user` | [Reflex apps](reflex.md) |
 
-```sh
-uv init --bare demo
-cd demo
-uv add appkit-user aiosqlite
-```
+To see a finished app first, start one of the [example apps](../examples/index.md).
 
-Two features need more packages. Add them as extras, e.g.
-`uv add "appkit-user[resend]"`.
+## What each package has
 
-| Extra | You need it for |
-| --- | --- |
-| `resend` | [Emails](passwords.md#send-emails) through Resend |
-| `azure` | Emails through Azure Communication Services |
+| | `appkit-auth` | `appkit-user` |
+| --- | --- | --- |
+| Made for | FastAPI | Reflex |
+| Login with a password or with OAuth | REST routes | Login page |
+| Password reset | REST routes | Pages |
+| User administration | REST routes | User table with dialogs |
+| Protects | Each route with a dependency | Page loads, events and REST routes |
+| Bearer tokens and JWTs for other clients | Yes | Through `appkit-auth` |
+| Needs Reflex | No | Yes |
 
-appkit-user builds on [appkit-commons](https://github.com/jenreh/appkit-commons),
-which reads the configuration and opens the database, and on appkit-mantine,
-which has the user interface components.
+`appkit-user` installs `appkit-auth` in the same version, and both use the same services.
+The rules for passwords, sessions and roles, the tables and the settings are therefore the
+same.
 
-## 2. Add a configuration file
+## REST routes in a Reflex app
 
-Create `configuration/config.yaml`:
+A Reflex app can have its own REST routes. Protect them with the
+[dependencies of appkit-auth](fastapi.md#protect-your-routes). You don't have to install
+anything else.
 
-```yaml
-profile: local
-app:
-  version: "0.1.0"
-  name: demo
-  logging: logging.yaml
-  database:
-    type: sqlite
-    url: sqlite+aiosqlite:///demo.db
-    encryption_key: secret:mn-db-encryption-key
-  authentication:
-    server_url: http://localhost
-    server_port: 3000
-    email_provider:
-      provider: mock
-```
+## Coming from version 1
 
-`server_url` and `server_port` are the address your users see. The `mock`
-provider writes emails to the log, so you don't need a mail service yet.
-
-## 3. Load the settings
-
-Create an empty file `demo/__init__.py`, and `demo/configuration.py`:
-
-```python
-from appkit_commons.configuration.configuration import ApplicationConfig
-from appkit_commons.registry import service_registry
-from appkit_user.configuration import AuthenticationConfiguration
-
-
-class AppConfig(ApplicationConfig):
-    authentication: AuthenticationConfiguration
-
-
-service_registry().configure(AppConfig)
-```
-
-appkit-user reads its settings when you import it, so they have to be loaded
-first. Reflex reads `rxconfig.py` before your app, which makes it the right place:
-
-```python
-import reflex as rx
-
-import demo.configuration  # noqa: F401  loads the settings first
-
-config = rx.Config(app_name="demo")
-```
-
-## 4. Write the app
-
-Create `demo/demo.py`:
-
-```python
-import appkit_mantine as mn
-import reflex as rx
-from appkit_user.authentication import add_session_guard, install_session_filter
-from appkit_user.authentication.components import logout_button
-from appkit_user.authentication.states import UserSession
-from appkit_user.authentication.templates import authenticated_page
-from appkit_user.user_management.components import users_table
-from appkit_user.user_management.pages import (
-    create_login_page,
-    create_password_reset_confirm_page,
-    create_password_reset_request_page,
-    create_welcome_page,
-)
-from appkit_user.user_management.states import UserState
-
-create_login_page(rx.page)
-create_password_reset_request_page(rx.page)
-create_password_reset_confirm_page(rx.page)
-create_welcome_page(rx.page)
-
-
-@authenticated_page(route="/", title="Home")
-def home() -> rx.Component:
-    return mn.stack(mn.title("Hello ", UserSession.user.name), logout_button())
-
-
-@authenticated_page(
-    route="/admin/users",
-    title="Users",
-    admin_only=True,
-    on_load=UserState.load_users,
-)
-def users() -> rx.Component:
-    return users_table()
-
-
-app = rx.App(api_transformer=add_session_guard)
-install_session_filter(app)
-```
-
-The last two lines switch on the [guards](access.md). Don't leave them out.
-
-The pages show `assets/img/appkit_logo.svg` and `assets/img/appkit_logo_dark.svg`.
-Add your own files with these names, or the browser shows a broken image. You can
-also [pass other paths](pages.md#logos).
-
-## 5. Create the database and the administrator
-
-Write the email address and the first password of the administrator to `.env` in
-your project folder. The password needs 12 characters with an upper case letter,
-a lower case letter, a digit and a special character.
-
-```sh
-mn-admin-email=<your email address>
-mn-admin-password=<a first password>
-```
-
-Then run the setup commands:
-
-```sh
-uv run appkit-user init-db-key
-uv run appkit-user init-db
-uv run appkit-user bootstrap-admin
-```
-
-They create the encryption key in `.env`, the tables and the administrator. You
-can run them again, because they keep what exists.
-
-> [!WARNING]
-> Keep `.env` out of Git, and back up `mn-db-encryption-key`. Nobody can read the
-> encrypted columns without it.
-
-## 6. Start the app
-
-```sh
-uv run reflex run
-```
-
-Open <http://localhost:3000>. You are sent to the login page. After the first
-login you have to set a new password, and then you log in with it. The user
-table is at `/admin/users`.
-
-## Next steps
-
-- [Give the pages your own layout and logo](pages.md)
-- [Protect event handlers and REST routes](access.md)
-- [Let users sign in with GitHub or Microsoft](oauth.md)
-- [Approve new users and give them roles](users.md)
-- [Read the checklist before you deploy](https://github.com/jenreh/appkit-user/blob/main/SECURITY.md)
+Version 1 had only the package `appkit-user`. [Migrate to 2.0](migration-2.0.md) lists what
+to change.

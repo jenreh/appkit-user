@@ -1,9 +1,13 @@
 # Access rules
 
-A browser reaches your app in three ways. Each way has its own guard, and all of
+A browser reaches a Reflex app in three ways. Each way has its own guard, and all of
 them look the session up in the database.
 
 ![Page loads, events and REST routes pass different guards. Without a session, a page load goes to the login page, an event does not run and a REST route answers 401](../diagrams/access.svg)
+
+> [!NOTE]
+> This page is about Reflex apps and `appkit-user`. In a FastAPI app, each route
+> [has its own dependency](fastapi.md#protect-your-routes).
 
 | Guard | Protects | Switched on by |
 | --- | --- | --- |
@@ -98,7 +102,7 @@ class ReportState(rx.State):
 Add a `RequiredSession` parameter to a FastAPI route. It is the signed-in user:
 
 ```python
-from appkit_user.authentication import RequiredSession
+from appkit_auth.fastapi import RequiredSession
 from fastapi import APIRouter
 
 router = APIRouter()
@@ -110,7 +114,15 @@ async def me(user: RequiredSession) -> dict[str, str]:
 ```
 
 The route answers `401` without a valid session, and `403` if the user still
-waits for approval.
+waits for approval. `detail.code` says [which error](fastapi.md#errors) it is.
+
+There are more dependencies, e.g. `RequiredAdmin` for administrators and
+`require_permission` for a [permission](roles.md). [FastAPI apps](fastapi.md#protect-your-routes)
+lists them.
+
+A route that changes something also refuses requests from pages of another address.
+Add the address of a frontend that does not belong to the app to
+[`trusted_origins`](configuration.md#address).
 
 > [!WARNING]
 > The page guard lets every path below `/api` pass. A route without

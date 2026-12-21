@@ -3,8 +3,9 @@
 ## Password rules
 
 A password has at least 12 characters, with an upper case letter, a lower case
-letter, a digit and a special character. The last 6 passwords can't be used
-again. The database holds only a hash of each password.
+letter, a digit and a special character. The rules also hold for a password that
+an administrator sets. The last 6 passwords can't be used again. The database
+holds only a hash of each password.
 
 ## Password reset
 
@@ -16,7 +17,8 @@ and only for 30 minutes.
 The page always shows the same answer, so nobody can find out which addresses are
 registered. After 3 requests per hour for one address, no more emails are sent.
 
-A new password ends all sessions of the user.
+A new password ends all sessions of the user, and every reset link that the user
+has not used yet.
 
 ## Send emails
 
@@ -25,7 +27,8 @@ sends no emails.
 
 ### Resend
 
-Install the extra with `uv add "appkit-user[resend]"`.
+Install the extra with `uv add "appkit-user[resend]"`, or `"appkit-auth[resend]"` in an
+app without Reflex.
 
 ```yaml
 app:
@@ -39,7 +42,8 @@ app:
 
 ### Azure Communication Services
 
-Install the extra with `uv add "appkit-user[azure]"`.
+Install the extra with `uv add "appkit-user[azure]"`, or `"appkit-auth[azure]"` in an app
+without Reflex.
 
 ```yaml
 app:
@@ -77,7 +81,11 @@ minutes. The same happens to a client address after 20 failed logins, because
 the people of one office often share an address. You can change the numbers in
 the [configuration](configuration.md#passwords-and-emails).
 
+Each attempt counts before its password is checked, so many requests at the same
+time can't try more passwords than the limit allows. A correct password takes the
+attempt back.
+
 > [!IMPORTANT]
 > Behind a proxy, set `trusted_proxy_hops` in the settings of Reflex to the number
 > of proxies. Otherwise all users have the address of the proxy and lock each
-> other out.
+> other out. For FastAPI see [Behind a proxy](fastapi.md#behind-a-proxy).
