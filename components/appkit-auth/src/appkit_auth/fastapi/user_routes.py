@@ -20,6 +20,7 @@ from appkit_auth.users import (
     UserCreate,
     UserNotFoundError,
     UserUpdate,
+    WeakPasswordError,
 )
 from appkit_auth.wiring import get_access_policy, get_user_service
 
@@ -51,7 +52,7 @@ async def list_users(
     "/users",
     operation_id="users_create",
     status_code=status.HTTP_201_CREATED,
-    responses=documented(409),
+    responses=documented(409, 422),
 )
 async def create_user(body: UserCreateRequest) -> UserResponse:
     async with _translated_errors():
@@ -68,7 +69,9 @@ async def get_user(user_id: _UserId) -> UserResponse:
 
 
 @users_router.patch(
-    "/users/{user_id}", operation_id="users_update", responses=documented(404, 409)
+    "/users/{user_id}",
+    operation_id="users_update",
+    responses=documented(404, 409, 422),
 )
 async def update_user(user_id: _UserId, body: UserUpdateRequest) -> UserResponse:
     """Change a user. A new password or lost rights end the user's sessions."""
@@ -113,3 +116,7 @@ async def _translated_errors() -> AsyncIterator[None]:
         raise api_error(409, "email_used", str(error)) from error
     except UnknownRoleError as error:
         raise api_error(422, "unknown_role", str(error)) from error
+    except WeakPasswordError as error:
+        raise api_error(
+            422, "invalid_password", str(error), rules=error.rules
+        ) from error

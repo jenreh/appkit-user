@@ -42,7 +42,7 @@ The old paths are gone, so a path that you miss raises an `ImportError`.
 | `authentication.backend.services.password_reset_service`: `EMAIL_REGEX` | `users` |
 | `authentication.backend.services.admin_bootstrap`: `bootstrap_admin`, `build_admin`, `BootstrapError` | `bootstrap` |
 | `authentication.login_throttle`: `LoginThrottle` | `login` |
-| `authentication.password_policy`: all names | `passwords.policy` |
+| `authentication.password_policy`: all names | `users.password_policy` |
 | `authentication.session_validation`: `SessionStatus`, `SessionValidationResult`, `SessionValidator` | `sessions` |
 | `authentication.session_validation`: `is_pending_approval` | `users` |
 | `authentication.session_validation`: `safe_redirect_path` | `public_path` |

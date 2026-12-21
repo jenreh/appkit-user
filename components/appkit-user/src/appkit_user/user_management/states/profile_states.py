@@ -3,7 +3,7 @@ import logging
 import reflex as rx
 
 from appkit_auth.passwords import ChangePasswordOutcome, broken_rules
-from appkit_auth.passwords.policy import (
+from appkit_auth.users.password_policy import (
     MIN_PASSWORD_LENGTH,
     PASSWORD_MISMATCH_MESSAGE,
     calculate_password_strength,

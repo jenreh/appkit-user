@@ -6,6 +6,8 @@ from typing import Any, Final
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from appkit_auth.users.password_policy import PasswordRule, broken_rules
+
 EMAIL_REGEX: Final = re.compile(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$")
 
 
@@ -34,6 +36,14 @@ class UnknownRoleError(UserError):
     def __init__(self, roles: list[str]) -> None:
         super().__init__(f"Unknown roles: {', '.join(roles)}.")
         self.roles = roles
+
+
+class WeakPasswordError(UserError):
+    """The password does not meet the password policy."""
+
+    def __init__(self, rules: list[PasswordRule]) -> None:
+        super().__init__("The password does not meet the requirements.")
+        self.rules = rules
 
 
 class DefaultUserRoles(StrEnum):
@@ -133,6 +143,12 @@ def loses_rights(before: User, after: User) -> bool:
         or (before.is_admin and not after.is_admin)
         or bool(removed_roles)
     )
+
+
+def check_password(password: str) -> None:
+    """Raise ``WeakPasswordError`` if ``password`` breaks the policy."""
+    if rules := broken_rules(password):
+        raise WeakPasswordError(rules)
 
 
 def is_pending_approval(user: User | None) -> bool:

@@ -4,7 +4,7 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, delete, func, or_, select
+from sqlalchemy import CursorResult, delete, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,26 +19,13 @@ def as_utc(value: datetime) -> datetime:
 
 
 class LoginThrottleRepository:
-    """Counts failures per key in a fixed window and locks keys at their limit.
+    """Counts attempts per key in a fixed window and locks keys at their limit.
 
     Does not commit: the caller owns the transaction. Rows are locked with
     ``SELECT ... FOR UPDATE`` so concurrent workers count every failure.
     """
 
-    async def locked_until(
-        self, session: AsyncSession, keys: list[str], now: datetime
-    ) -> datetime | None:
-        """Latest lock expiry among ``keys`` that is still in the future."""
-        result = await session.execute(
-            select(func.max(LoginThrottleEntity.locked_until)).where(
-                LoginThrottleEntity.key.in_(keys),
-                LoginThrottleEntity.locked_until > now,
-            )
-        )
-        value = result.scalar()
-        return as_utc(value) if value is not None else None
-
-    async def register_failure(
+    async def count_attempt(
         self,
         session: AsyncSession,
         key: str,
@@ -47,8 +34,14 @@ class LoginThrottleRepository:
         window: timedelta,
         lockout: timedelta,
         now: datetime,
-    ) -> bool:
-        """Count one failure for ``key``; return True when it became locked."""
+    ) -> datetime | None:
+        """Count one attempt for ``key``, in one step with the lock check.
+
+        Returns:
+            When the lock ends, if ``key`` is locked. Then nothing is counted.
+            None if the attempt may go ahead. The attempt that reaches the
+            limit still goes ahead and locks the key for the next ones.
+        """
         row = await self._lock_row(session, key)
         if row is None:
             try:
@@ -62,17 +55,25 @@ class LoginThrottleRepository:
             if row is None:  # pragma: no cover - the insert above just succeeded
                 raise RuntimeError("Throttle row vanished")
 
+        if row.locked_until is not None and as_utc(row.locked_until) > now:
+            return as_utc(row.locked_until)
         if now - as_utc(row.window_started_at) > window:
             row.failures = 0
             row.window_started_at = now
         row.failures += 1
-
-        locked = row.failures >= limit
-        if locked:
+        if row.failures >= limit:
             row.failures = 0
             row.locked_until = now + lockout
+            logger.warning("Login locked for key %.12s after repeated failures", key)
         await session.flush()
-        return locked
+        return None
+
+    async def give_back(self, session: AsyncSession, key: str) -> None:
+        """Take back one counted attempt of ``key``, e.g. a correct password."""
+        row = await self._lock_row(session, key)
+        if row is not None and row.failures > 0:
+            row.failures -= 1
+            await session.flush()
 
     async def clear(self, session: AsyncSession, key: str) -> None:
         """Forget the failures of ``key`` (successful login)."""
@@ -114,10 +115,7 @@ class SqlThrottleStore:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def locked_until(self, keys: list[str], now: datetime) -> datetime | None:
-        return await login_throttle_repo.locked_until(self._session, keys, now)
-
-    async def register_failure(
+    async def count_attempt(
         self,
         key: str,
         *,
@@ -125,10 +123,13 @@ class SqlThrottleStore:
         window: timedelta,
         lockout: timedelta,
         now: datetime,
-    ) -> bool:
-        return await login_throttle_repo.register_failure(
+    ) -> datetime | None:
+        return await login_throttle_repo.count_attempt(
             self._session, key, limit=limit, window=window, lockout=lockout, now=now
         )
+
+    async def give_back(self, key: str) -> None:
+        await login_throttle_repo.give_back(self._session, key)
 
     async def clear(self, key: str) -> None:
         await login_throttle_repo.clear(self._session, key)

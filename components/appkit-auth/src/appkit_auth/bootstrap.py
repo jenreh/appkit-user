@@ -10,7 +10,7 @@ import logging
 from sqlalchemy import select
 
 from appkit_auth.database.entities import UserEntity
-from appkit_auth.passwords.policy import MIN_PASSWORD_LENGTH, PASSWORD_REGEX
+from appkit_auth.users.password_policy import MIN_PASSWORD_LENGTH, PASSWORD_REGEX
 from appkit_commons.configuration.secret_provider import (
     SecretNotFoundError,
     get_secret,

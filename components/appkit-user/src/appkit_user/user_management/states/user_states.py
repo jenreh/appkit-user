@@ -11,7 +11,9 @@ from appkit_auth.users import (
     UserCreate,
     UserNotFoundError,
     UserUpdate,
+    WeakPasswordError,
 )
+from appkit_auth.users.password_policy import MIN_PASSWORD_LENGTH
 from appkit_auth.wiring import get_user_service
 from appkit_commons.roles import Role
 from appkit_user.authentication.access import admin_state
@@ -21,11 +23,21 @@ logger = logging.getLogger(__name__)
 
 
 def _error_text(error: Exception) -> str:
-    if isinstance(error, EmailAlreadyUsedError):
-        return "Diese E-Mail-Adresse wird bereits verwendet."
-    if isinstance(error, UnknownRoleError):
-        return f"Unbekannte Rolle: {', '.join(error.roles)}"
-    return f"Fehler: {error}"
+    """The message for the admin."""
+    match error:
+        case EmailAlreadyUsedError():
+            return "Diese E-Mail-Adresse wird bereits verwendet."
+        case UnknownRoleError(roles=roles):
+            return f"Unbekannte Rolle: {', '.join(roles)}"
+        case WeakPasswordError():
+            return (
+                "Das Passwort erfüllt die Anforderungen nicht: mindestens "
+                f"{MIN_PASSWORD_LENGTH} Zeichen, Groß- und Kleinbuchstaben, "
+                "eine Ziffer und ein Sonderzeichen."
+            )
+    # The text of other errors may hold SQL and its values, so only the log has it.
+    logger.error("User administration failed", exc_info=error)
+    return "Die Aktion ist fehlgeschlagen. Bitte versuchen Sie es erneut."
 
 
 @admin_state
@@ -248,7 +260,6 @@ class UserState(rx.State):
             self.is_loading = False
             yield rx.toast.error("Benutzer wurde nicht gefunden.", position="top-right")
         except Exception as e:
-            logger.error("Approving user_id=%s failed: %s", user_id, e)
             self.is_loading = False
             yield rx.toast.error(_error_text(e), position="top-right")
 

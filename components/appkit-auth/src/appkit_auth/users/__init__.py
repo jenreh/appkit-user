@@ -11,6 +11,7 @@ from appkit_auth.users.domain import (
     UserError,
     UserNotFoundError,
     UserUpdate,
+    WeakPasswordError,
     get_name_from_email,
     is_pending_approval,
 )
@@ -28,6 +29,7 @@ __all__ = [
     "UserNotFoundError",
     "UserService",
     "UserUpdate",
+    "WeakPasswordError",
     "get_name_from_email",
     "is_pending_approval",
 ]

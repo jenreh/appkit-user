@@ -38,86 +38,109 @@ def make_throttle(
 
 class TestLoginThrottle:
     @pytest.mark.asyncio
-    async def test_allows_until_the_limit_is_reached(self, make_throttle) -> None:  # noqa: ANN001
+    async def test_allows_attempts_up_to_the_limit(self, make_throttle) -> None:  # noqa: ANN001
         throttle = make_throttle(max_attempts=3)
 
-        for _ in range(2):
-            await throttle.record_failure("a@b.de")
+        results = [await throttle.begin_attempt("a@b.de") for _ in range(3)]
 
-        assert await throttle.retry_after("a@b.de") == 0
+        assert results == [0, 0, 0]
 
     @pytest.mark.asyncio
-    async def test_locks_after_max_attempts(self, make_throttle) -> None:  # noqa: ANN001
+    async def test_refuses_after_max_attempts(self, make_throttle) -> None:  # noqa: ANN001
         throttle = make_throttle(max_attempts=3, lockout_minutes=10)
 
         for _ in range(3):
-            await throttle.record_failure("a@b.de")
+            await throttle.begin_attempt("a@b.de")
 
-        assert await throttle.retry_after("a@b.de") == 600
+        assert await throttle.begin_attempt("a@b.de") == 600
 
     @pytest.mark.asyncio
     async def test_email_is_normalized(self, make_throttle) -> None:  # noqa: ANN001
         throttle = make_throttle(max_attempts=2)
 
-        await throttle.record_failure("A@B.de")
-        await throttle.record_failure(" a@b.DE ")
+        await throttle.begin_attempt("A@B.de")
+        await throttle.begin_attempt(" a@b.DE ")
 
-        assert await throttle.retry_after("a@b.de") > 0
+        assert await throttle.begin_attempt("a@b.de") > 0
 
     @pytest.mark.asyncio
     async def test_lock_expires(self, make_throttle, clock) -> None:  # noqa: ANN001
         throttle = make_throttle(max_attempts=1, lockout_minutes=1)
-        await throttle.record_failure("a@b.de")
+        await throttle.begin_attempt("a@b.de")
 
         clock.advance(seconds=61)
 
-        assert await throttle.retry_after("a@b.de") == 0
+        assert await throttle.begin_attempt("a@b.de") == 0
 
     @pytest.mark.asyncio
-    async def test_failures_outside_the_window_do_not_count(
+    async def test_attempts_outside_the_window_do_not_count(
         self,
         make_throttle,  # noqa: ANN001
         clock,  # noqa: ANN001
     ) -> None:
         throttle = make_throttle(max_attempts=2, window_minutes=1)
-        await throttle.record_failure("a@b.de")
+        await throttle.begin_attempt("a@b.de")
 
         clock.advance(seconds=61)
-        await throttle.record_failure("a@b.de")
+        await throttle.begin_attempt("a@b.de")
 
-        assert await throttle.retry_after("a@b.de") == 0
+        assert await throttle.begin_attempt("a@b.de") == 0
 
     @pytest.mark.asyncio
-    async def test_success_clears_the_email(self, make_throttle) -> None:  # noqa: ANN001
+    async def test_forgive_clears_the_email(self, make_throttle) -> None:  # noqa: ANN001
         throttle = make_throttle(max_attempts=3)
-        await throttle.record_failure("a@b.de")
-        await throttle.record_failure("a@b.de")
+        for _ in range(3):
+            await throttle.begin_attempt("a@b.de")
 
-        await throttle.record_success("a@b.de")
-        await throttle.record_failure("a@b.de")
+        await throttle.forgive("a@b.de")
 
-        assert await throttle.retry_after("a@b.de") == 0
+        assert await throttle.begin_attempt("a@b.de") == 0
+
+    @pytest.mark.asyncio
+    async def test_forgive_gives_the_attempt_of_the_client_back(
+        self,
+        make_throttle,  # noqa: ANN001
+    ) -> None:
+        throttle = make_throttle(max_attempts=5, max_attempts_per_client=2)
+
+        await throttle.begin_attempt("a@b.de", "1.2.3.4")
+        await throttle.forgive("a@b.de", "1.2.3.4")
+        await throttle.begin_attempt("c@d.de", "1.2.3.4")
+
+        assert await throttle.begin_attempt("e@f.de", "1.2.3.4") == 0
 
     @pytest.mark.asyncio
     async def test_other_emails_are_not_affected(self, make_throttle) -> None:  # noqa: ANN001
         throttle = make_throttle(max_attempts=1)
 
-        await throttle.record_failure("a@b.de")
+        await throttle.begin_attempt("a@b.de")
 
-        assert await throttle.retry_after("c@d.de") == 0
+        assert await throttle.begin_attempt("c@d.de") == 0
 
     @pytest.mark.asyncio
     async def test_client_has_its_own_higher_limit(self, make_throttle) -> None:  # noqa: ANN001
         throttle = make_throttle(max_attempts=2, max_attempts_per_client=3)
 
-        await throttle.record_failure("a@b.de", "1.2.3.4")
-        await throttle.record_failure("c@d.de", "1.2.3.4")
-        assert await throttle.retry_after("e@f.de", "1.2.3.4") == 0
+        for email in ("a@b.de", "c@d.de", "g@h.de"):
+            assert await throttle.begin_attempt(email, "1.2.3.4") == 0
 
-        await throttle.record_failure("g@h.de", "1.2.3.4")
+        assert await throttle.begin_attempt("e@f.de", "1.2.3.4") > 0
+        assert await throttle.begin_attempt("e@f.de", "5.6.7.8") == 0
 
-        assert await throttle.retry_after("e@f.de", "1.2.3.4") > 0
-        assert await throttle.retry_after("e@f.de", "5.6.7.8") == 0
+    @pytest.mark.asyncio
+    async def test_refused_attempt_counts_on_no_key(
+        self,
+        make_throttle,  # noqa: ANN001
+    ) -> None:
+        throttle = make_throttle(max_attempts=1, max_attempts_per_client=10)
+        await throttle.begin_attempt("a@b.de", "1.2.3.4")
+
+        # Locked by the email, so the client must not lose an attempt.
+        for _ in range(5):
+            assert await throttle.begin_attempt("a@b.de", "1.2.3.4") > 0
+
+        for number in range(9):
+            assert await throttle.begin_attempt(f"x{number}@b.de", "1.2.3.4") == 0
 
     @pytest.mark.asyncio
     async def test_disabled_never_locks_or_stores(
@@ -127,9 +150,9 @@ class TestLoginThrottle:
     ) -> None:
         throttle = make_throttle(enabled=False, max_attempts=1)
 
-        await throttle.record_failure("a@b.de")
-
-        assert await throttle.retry_after("a@b.de") == 0
+        assert await throttle.begin_attempt("a@b.de") == 0
+        assert await throttle.begin_attempt("a@b.de") == 0
+        await throttle.forgive("a@b.de", "1.2.3.4")
         async with auth_database() as session:
             rows = (await session.execute(select(LoginThrottleEntity))).all()
         assert rows == []
@@ -142,7 +165,7 @@ class TestLoginThrottle:
     ) -> None:
         throttle = make_throttle()
 
-        await throttle.record_failure("Alice@Example.com", "9.9.9.9")
+        await throttle.begin_attempt("Alice@Example.com", "9.9.9.9")
 
         async with auth_database() as session:
             keys = set(

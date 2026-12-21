@@ -71,17 +71,18 @@ class LoginService:
         self, email: str, password: str, client: str = ""
     ) -> LoginResult:
         """Like ``login``, but without creating a session."""
-        retry_after = await self._throttle.retry_after(email, client)
+        # Counted before the check, so parallel guesses can't pass a lock check.
+        retry_after = await self._throttle.begin_attempt(email, client)
         if retry_after:
             logger.warning("Login refused for a locked key: client=%s", client)
             return LoginResult(LoginOutcome.LOCKED, retry_after=retry_after)
 
         user = await self._verified_user(email, password)
         if user is None:
-            await self._throttle.record_failure(email, client)
             logger.warning("Login denied: wrong credentials, client=%s", client)
             return LoginResult(LoginOutcome.INVALID_CREDENTIALS)
 
+        await self._throttle.forgive(email, client)
         # Told only to someone who knows the password.
         refusal = _refusal(user)
         if refusal is not None:
@@ -90,7 +91,6 @@ class LoginService:
             )
             return LoginResult(refusal)
 
-        await self._throttle.record_success(email)
         logger.info("Login succeeded: user_id=%s client=%s", user.user_id, client)
         if user.needs_password_reset:
             return await self._force_reset(user)

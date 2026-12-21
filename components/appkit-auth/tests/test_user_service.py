@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from appkit_auth.access import AccessPolicy, RoleDefinition
 from appkit_auth.database.entities import UserEntity, UserSessionEntity
+from appkit_auth.passwords import PasswordRule
 from appkit_auth.unit_of_work import sql_unit_of_work
 from appkit_auth.users import (
     EmailAlreadyUsedError,
@@ -15,6 +16,7 @@ from appkit_auth.users import (
     UserCreate,
     UserNotFoundError,
     UserUpdate,
+    WeakPasswordError,
     get_name_from_email,
 )
 from appkit_auth.users.services import UserService
@@ -67,6 +69,15 @@ class TestCreate:
         entity = await _entity(auth_database, user.user_id)
         assert entity.check_password(TEST_PASSWORD)
         assert entity._password != TEST_PASSWORD  # noqa: SLF001
+
+    async def test_refuses_a_weak_password(
+        self, service: UserService, auth_database: Database
+    ) -> None:
+        with pytest.raises(WeakPasswordError) as raised:
+            await service.create(UserCreate(email="ada@example.com", password="a"))
+
+        assert PasswordRule.LENGTH in raised.value.rules
+        assert await service.find_by_email("ada@example.com") is None
 
     async def test_without_a_password_stores_no_hash(
         self, service: UserService, auth_database: Database
@@ -168,6 +179,20 @@ class TestUpdate:
 
         entity = await _entity(auth_database, user.user_id)
         assert entity.check_password(f"{TEST_PASSWORD}-new")
+
+    async def test_refuses_a_weak_password(
+        self, service: UserService, auth_database: Database
+    ) -> None:
+        user = await service.create(
+            UserCreate(email="ada@example.com", password=TEST_PASSWORD)
+        )
+
+        with pytest.raises(WeakPasswordError) as raised:
+            await service.update(user.user_id, UserUpdate(password="short"))
+
+        assert PasswordRule.LENGTH in raised.value.rules
+        entity = await _entity(auth_database, user.user_id)
+        assert entity.check_password(TEST_PASSWORD)
 
     async def test_unknown_user(self, service: UserService) -> None:
         with pytest.raises(UserNotFoundError):

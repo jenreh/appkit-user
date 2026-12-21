@@ -9,7 +9,7 @@ from appkit_auth.passwords.domain import (
     ResetTokenStatus,
     TokenInspection,
 )
-from appkit_auth.passwords.policy import PasswordRule, broken_rules
+from appkit_auth.users.password_policy import PasswordRule, broken_rules
 from appkit_auth.passwords.services import (
     PasswordResetService,
     ResetTokenAdder,

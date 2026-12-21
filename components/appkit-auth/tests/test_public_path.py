@@ -182,3 +182,18 @@ class TestSafeRedirectPath:
     )
     def test_reflex_var_markup_is_rejected(self, path: str) -> None:
         assert safe_redirect_path(path) == ""
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            # Browsers strip tab, CR and LF, so these become "//evil.com".
+            "/\t/evil.com",
+            "/\n/evil.com",
+            "/\r/evil.com",
+            "/ /evil.com",
+            "/a\x00b",
+            "/a\x7fb",
+        ],
+    )
+    def test_whitespace_and_control_characters_are_rejected(self, path: str) -> None:
+        assert safe_redirect_path(path) == ""

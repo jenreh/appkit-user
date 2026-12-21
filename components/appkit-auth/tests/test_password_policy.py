@@ -3,7 +3,7 @@
 import pytest
 
 from appkit_auth.passwords import PasswordRule, broken_rules
-from appkit_auth.passwords.policy import PASSWORD_REGEX
+from appkit_auth.users.password_policy import PASSWORD_REGEX
 
 
 @pytest.mark.parametrize(

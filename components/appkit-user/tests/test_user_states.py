@@ -23,6 +23,7 @@ from appkit_commons.testing import TEST_PASSWORD
 from appkit_user.user_management.states.user_states import UserState
 
 _PATCH = "appkit_user.user_management.states.user_states"
+_FAILED_TEXT = "Die Aktion ist fehlgeschlagen. Bitte versuchen Sie es erneut."
 _DECORATORS = "appkit_user.authentication.decorators"
 
 _CV = UserState.__dict__
@@ -285,6 +286,20 @@ class TestCreateUser:
         assert state.add_modal_open is True
         assert state.is_loading is False
 
+    async def test_weak_password_is_reported(self, service: UserService) -> None:
+        state = _make_state()
+
+        events = await run_handler(
+            state.create_user({"name": "B", "email": "b@x.com", "password": "short"})
+        )
+
+        assert toast_text(events[-1]) == (
+            "Das Passwort erfüllt die Anforderungen nicht: mindestens 12 Zeichen, "
+            "Groß- und Kleinbuchstaben, eine Ziffer und ein Sonderzeichen."
+        )
+        assert await service.list_users() == []
+        assert state.is_loading is False
+
     async def test_undeclared_role_is_reported(self, service: UserService) -> None:
         service_registry().register(
             AccessPolicy([RoleDefinition(name="editor", label="Editor")])
@@ -392,7 +407,8 @@ class TestDeleteUser:
             get_service.return_value.delete = AsyncMock(side_effect=RuntimeError("db"))
             events = await run_handler(state.delete_user(1))
 
-        assert toast_text(events[-1]) == "Fehler: db"
+        # The text of an unexpected error may hold SQL, so it is not shown.
+        assert toast_text(events[-1]) == _FAILED_TEXT
         assert state.is_loading is False
 
 
@@ -491,7 +507,8 @@ class TestApproveUser:
             get_service.return_value.approve = AsyncMock(side_effect=RuntimeError("db"))
             events = await run_handler(state.approve_user(3))
 
-        assert toast_text(events[-1]) == "Fehler: db"
+        # The text of an unexpected error may hold SQL, so it is not shown.
+        assert toast_text(events[-1]) == _FAILED_TEXT
         assert state.is_loading is False
 
 

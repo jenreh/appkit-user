@@ -45,7 +45,7 @@ Not every line has to change. The tables below say which ones do.
 | `EMAIL_REGEX` | `authentication.backend.services.password_reset_service` | `users` |
 | `PasswordResetType` | `authentication.backend.types` | `passwords` |
 | `PasswordResetService`, `RequestResetOutcome`, `ConfirmResetOutcome`, `ChangePasswordOutcome` | `authentication.backend.services` | `passwords` |
-| `PASSWORD_REGEX`, `MIN_PASSWORD_LENGTH` and the rest of the policy | `authentication.password_policy` | `passwords.policy` |
+| `PASSWORD_REGEX`, `MIN_PASSWORD_LENGTH` and the rest of the policy | `authentication.password_policy` | `users.password_policy` |
 | `create_user_tables`, `drop_user_tables`, `init_user_database`, `UserEntity` and the other entities | `authentication.backend.database` | `database` |
 | `SessionCleanupService` | `authentication.backend.services` | `cleanup` |
 | `get_password_reset_service` | `authentication.backend.services` | `wiring` |

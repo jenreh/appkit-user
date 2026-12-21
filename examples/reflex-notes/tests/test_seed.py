@@ -5,7 +5,7 @@ import logging
 import pytest
 
 from appkit_auth.login import LoginOutcome
-from appkit_auth.passwords.policy import broken_rules
+from appkit_auth.passwords import broken_rules
 from appkit_auth.wiring import get_login_service, get_user_service
 from notes_app.notes import list_notes
 from notes_app.seed import DEMO_PASSWORD, main, seed

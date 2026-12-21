@@ -17,12 +17,12 @@ from appkit_auth.passwords import (
     ResetTokenStatus,
     broken_rules,
 )
-from appkit_auth.passwords.policy import (
+from appkit_auth.users import get_name_from_email
+from appkit_auth.users.password_policy import (
     MIN_PASSWORD_LENGTH,
     PASSWORD_MISMATCH_MESSAGE,
     calculate_password_strength,
 )
-from appkit_auth.users import get_name_from_email
 from appkit_auth.wiring import get_password_reset_service
 from appkit_user.authentication.access import public_state
 

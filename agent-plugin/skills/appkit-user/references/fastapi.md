@@ -271,7 +271,8 @@ async def invite(email: str) -> int | None:
 ```
 
 Each call is a transaction of its own. Fields that `UserUpdate` doesn't name stay as they
-are. To change only some roles, use `grant_roles(user_id, [...])` and
+are. A password that breaks the password rules raises `WeakPasswordError`, whose `rules`
+name what is missing. To change only some roles, use `grant_roles(user_id, [...])` and
 `revoke_roles(user_id, [...])`. Repositories and entities are internal.
 
 | Function in `appkit_auth.wiring` | Service |

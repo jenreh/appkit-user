@@ -3,6 +3,7 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from appkit_auth.database.entities import LoginThrottleEntity
@@ -18,115 +19,126 @@ def repo() -> LoginThrottleRepository:
     return LoginThrottleRepository()
 
 
-async def _fail(
+async def _attempt(
     repo: LoginThrottleRepository,
     session: AsyncSession,
     key: str = "k",
     *,
     limit: int = 3,
+    lockout: timedelta = LOCKOUT,
     now: datetime = NOW,
-) -> bool:
-    return await repo.register_failure(
-        session, key, limit=limit, window=WINDOW, lockout=LOCKOUT, now=now
+) -> datetime | None:
+    return await repo.count_attempt(
+        session, key, limit=limit, window=WINDOW, lockout=lockout, now=now
     )
 
 
-class TestRegisterFailure:
+async def _failures(session: AsyncSession, key: str = "k") -> int:
+    query = select(LoginThrottleEntity.failures).where(LoginThrottleEntity.key == key)
+    return (await session.execute(query)).scalar_one()
+
+
+class TestCountAttempt:
     @pytest.mark.asyncio
-    async def test_counts_below_limit_without_locking(
+    async def test_counts_up_to_the_limit_and_then_refuses(
         self, repo: LoginThrottleRepository, async_session: AsyncSession
     ) -> None:
-        assert not await _fail(repo, async_session)
-        assert not await _fail(repo, async_session)
+        results = [await _attempt(repo, async_session) for _ in range(4)]
 
-        assert await repo.locked_until(async_session, ["k"], NOW) is None
+        # The attempt that reaches the limit still goes ahead.
+        assert results == [None, None, None, NOW + LOCKOUT]
 
     @pytest.mark.asyncio
-    async def test_locks_at_the_limit(
+    async def test_refused_attempt_is_not_counted(
         self, repo: LoginThrottleRepository, async_session: AsyncSession
     ) -> None:
-        results = [await _fail(repo, async_session) for _ in range(3)]
+        for _ in range(3):
+            await _attempt(repo, async_session)
 
-        assert results == [False, False, True]
-        assert await repo.locked_until(async_session, ["k"], NOW) == NOW + LOCKOUT
+        await _attempt(repo, async_session)
+        await _attempt(repo, async_session)
+
+        assert await _failures(async_session) == 0
+
+    @pytest.mark.asyncio
+    async def test_lock_expires(
+        self, repo: LoginThrottleRepository, async_session: AsyncSession
+    ) -> None:
+        for _ in range(3):
+            await _attempt(repo, async_session)
+
+        after = NOW + LOCKOUT + timedelta(seconds=1)
+        assert await _attempt(repo, async_session, now=after) is None
 
     @pytest.mark.asyncio
     async def test_window_expiry_restarts_the_count(
         self, repo: LoginThrottleRepository, async_session: AsyncSession
     ) -> None:
-        await _fail(repo, async_session)
-        await _fail(repo, async_session)
+        await _attempt(repo, async_session)
+        await _attempt(repo, async_session)
 
         later = NOW + WINDOW + timedelta(seconds=1)
-        assert not await _fail(repo, async_session, now=later)
-        assert not await _fail(repo, async_session, now=later)
+        await _attempt(repo, async_session, now=later)
+
+        assert await _failures(async_session) == 1
 
     @pytest.mark.asyncio
     async def test_keys_are_independent(
         self, repo: LoginThrottleRepository, async_session: AsyncSession
     ) -> None:
         for _ in range(3):
-            await _fail(repo, async_session, "a")
+            await _attempt(repo, async_session, "a")
 
-        assert await repo.locked_until(async_session, ["b"], NOW) is None
-        assert await repo.locked_until(async_session, ["a", "b"], NOW) is not None
+        assert await _attempt(repo, async_session, "b") is None
+        assert await _attempt(repo, async_session, "a") is not None
 
 
-class TestLockedUntil:
+class TestGiveBack:
     @pytest.mark.asyncio
-    async def test_expired_lock_is_ignored(
+    async def test_takes_one_attempt_back(
         self, repo: LoginThrottleRepository, async_session: AsyncSession
     ) -> None:
-        for _ in range(3):
-            await _fail(repo, async_session)
+        await _attempt(repo, async_session)
+        await _attempt(repo, async_session)
 
-        after = NOW + LOCKOUT + timedelta(seconds=1)
-        assert await repo.locked_until(async_session, ["k"], after) is None
+        await repo.give_back(async_session, "k")
+
+        assert await _failures(async_session) == 1
 
     @pytest.mark.asyncio
-    async def test_returns_the_latest_expiry(
+    async def test_never_below_zero_and_unknown_keys_are_no_error(
         self, repo: LoginThrottleRepository, async_session: AsyncSession
     ) -> None:
-        for _ in range(3):
-            await _fail(repo, async_session, "a")
-        for _ in range(3):
-            await _fail(repo, async_session, "b", now=NOW + timedelta(minutes=1))
+        await _attempt(repo, async_session)
 
-        assert (
-            await repo.locked_until(async_session, ["a", "b"], NOW)
-            == NOW + timedelta(minutes=1) + LOCKOUT
-        )
+        await repo.give_back(async_session, "k")
+        await repo.give_back(async_session, "k")
+        await repo.give_back(async_session, "unknown")
+
+        assert await _failures(async_session) == 0
 
 
 class TestClearAndCleanup:
     @pytest.mark.asyncio
-    async def test_clear_forgets_failures(
+    async def test_clear_forgets_failures_and_the_lock(
         self, repo: LoginThrottleRepository, async_session: AsyncSession
     ) -> None:
         for _ in range(3):
-            await _fail(repo, async_session)
+            await _attempt(repo, async_session)
 
         await repo.clear(async_session, "k")
 
-        assert await repo.locked_until(async_session, ["k"], NOW) is None
-        assert not await _fail(repo, async_session)
+        assert await _attempt(repo, async_session) is None
 
     @pytest.mark.asyncio
     async def test_delete_stale_keeps_active_rows(
         self, repo: LoginThrottleRepository, async_session: AsyncSession
     ) -> None:
-        await _fail(repo, async_session, "old")  # window long over
+        await _attempt(repo, async_session, "old")  # window long over
         for _ in range(3):  # lock outlasts the window
-            await repo.register_failure(
-                async_session,
-                "locked",
-                limit=3,
-                window=WINDOW,
-                lockout=timedelta(hours=1),
-                now=NOW,
-            )
+            await _attempt(repo, async_session, "locked", lockout=timedelta(hours=1))
         later = NOW + WINDOW + timedelta(minutes=1)
-        await _fail(repo, async_session, "fresh", now=later)
+        await _attempt(repo, async_session, "fresh", now=later)
 
         deleted = await repo.delete_stale(async_session, WINDOW, later)
 

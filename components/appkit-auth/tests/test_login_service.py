@@ -164,6 +164,29 @@ class TestThrottle:
         result = await service.login(_EMAIL, TEST_PASSWORD)
         assert result.outcome is LoginOutcome.SUCCESS
 
+    async def test_attempt_counts_before_the_password_check(
+        self, service: LoginService, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Parallel requests must not all pass a lock check that comes first.
+        await _add_user()
+        calls: list[str] = []
+
+        async def begin(_email: str, _client: str = "") -> int:
+            calls.append("count")
+            return 0
+
+        def check(*_args: str) -> bool:
+            calls.append("check")
+            return False
+
+        monkeypatch.setattr(service._throttle, "begin_attempt", begin)  # noqa: SLF001
+        monkeypatch.setattr(hashing, "check_password_hash", check)
+
+        result = await service.login(_EMAIL, _WRONG)
+
+        assert result.outcome is LoginOutcome.INVALID_CREDENTIALS
+        assert calls == ["count", "check"]
+
     async def test_client_address_is_counted(self, service: LoginService) -> None:
         await _add_user()
         for number in range(4):

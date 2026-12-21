@@ -99,6 +99,9 @@ def safe_redirect_path(path: str) -> str:
     markers in redirect targets, and a crafted marker hangs that decoder.
     Browsers always percent-encode both characters in a real URL.
 
+    Whitespace and control characters are refused as well: browsers drop tab,
+    CR and LF from a URL, so ``/<TAB>/evil.com`` would become ``//evil.com``.
+
     Args:
         path: Candidate redirect target.
 
@@ -107,6 +110,10 @@ def safe_redirect_path(path: str) -> str:
     """
     if not path.startswith("/") or path.startswith(("//", "/\\")):
         return ""
-    if "<" in path or ">" in path:
+    if "<" in path or ">" in path or any(_is_blank_or_control(c) for c in path):
         return ""
     return path
+
+
+def _is_blank_or_control(char: str) -> bool:
+    return char.isspace() or not char.isprintable()

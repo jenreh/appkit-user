@@ -73,7 +73,8 @@ app:
 
 ## Add a user yourself
 
-An administrator can add users with an email address and a first password. Switch
+An administrator can add users with an email address and a first password, which
+has to meet the [password rules](passwords.md#password-rules). Switch
 on "Verifiziert", or the user can't sign in. The user has to set a new password
 at the first login.
 

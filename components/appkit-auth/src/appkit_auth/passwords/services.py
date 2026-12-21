@@ -20,8 +20,8 @@ from appkit_auth.passwords.domain import (
     ResetTokenStatus,
     TokenInspection,
 )
-from appkit_auth.passwords.policy import broken_rules
 from appkit_auth.users import EMAIL_REGEX, User, get_name_from_email
+from appkit_auth.users.password_policy import broken_rules
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +50,10 @@ class ResetTokenStore(ResetTokenAdder, Protocol):
 
     async def use(self, token_id: int) -> bool:
         """Mark the token as used. False if it already was."""
+        ...
+
+    async def use_all(self, user_id: int) -> None:
+        """Mark every open token of the user as used."""
         ...
 
 
@@ -132,8 +136,8 @@ class PasswordResetService:
     """Resets forgotten passwords and changes known ones.
 
     Both ways follow the same rules: the password policy, no reuse of the last
-    passwords, and the end of all sessions, so that a stolen session does not
-    outlive the old password.
+    passwords, and the end of all sessions and reset tokens, so that neither
+    outlives the old password.
     """
 
     def __init__(  # noqa: PLR0913 - all of them are dependencies
@@ -278,4 +282,6 @@ class PasswordResetService:
         await work.password_history.add(
             user.user_id, password_hash, reason, self._clock()
         )
+        # A stolen session or an older reset link must not outlive the change.
         await work.sessions.remove_all(user.user_id)
+        await work.reset_tokens.use_all(user.user_id)

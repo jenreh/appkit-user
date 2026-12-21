@@ -13,6 +13,7 @@ from appkit_auth.users.domain import (
     UserCreate,
     UserNotFoundError,
     UserUpdate,
+    check_password,
     loses_rights,
     with_defaults,
 )
@@ -86,9 +87,10 @@ class UserService:
         Raises:
             EmailAlreadyUsedError: If another user has the address.
             UnknownRoleError: If the app does not declare a role.
+            WeakPasswordError: If the password breaks the password policy.
         """
         self._check_roles(user.roles)
-        password_hash = await hash_password(user.password) if user.password else None
+        password_hash = await _hashed(user.password)
         async with self._unit_of_work() as work:
             created = await work.users.add(with_defaults(user), password_hash)
         logger.info("Created user_id=%s", created.user_id)
@@ -106,10 +108,9 @@ class UserService:
             EmailAlreadyUsedError: If another user has the new address.
             UnknownRoleError: If the app does not declare a new role. Roles
                 that the user already has may stay.
+            WeakPasswordError: If the new password breaks the password policy.
         """
-        password_hash = (
-            await hash_password(changes.password) if changes.password else None
-        )
+        password_hash = await _hashed(changes.password)
         async with self._unit_of_work() as work:
             before = await self._require(work, user_id)
             return await self._change(work, before, changes, password_hash)
@@ -192,3 +193,11 @@ class UserService:
         if user is None:
             raise UserNotFoundError(user_id)
         return user
+
+
+async def _hashed(password: str) -> str | None:
+    """The hash of a new password, None for none. It must meet the policy."""
+    if not password:
+        return None
+    check_password(password)
+    return await hash_password(password)

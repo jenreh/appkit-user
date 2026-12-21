@@ -241,6 +241,16 @@ class SqlResetTokenStore:
         )
         return cast("CursorResult[Any]", result).rowcount == 1
 
+    async def use_all(self, user_id: int) -> None:
+        await self._session.execute(
+            update(PasswordResetTokenEntity)
+            .where(
+                PasswordResetTokenEntity.user_id == user_id,
+                PasswordResetTokenEntity.is_used.is_(False),
+            )
+            .values(is_used=True)
+        )
+
 
 class SqlPasswordHistory:
     """The password history in one open transaction."""

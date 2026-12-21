@@ -90,6 +90,23 @@ async def test_address_in_use(admin: httpx2.AsyncClient) -> None:
         assert error_code(response) == "email_used"
 
 
+async def test_weak_password(admin: httpx2.AsyncClient) -> None:
+    user = await add_user()
+
+    created = await admin.post(
+        "/api/users", json={"email": "new@x.de", "password": "short"}
+    )
+    updated = await admin.patch(
+        f"/api/users/{user.user_id}", json={"password": "short"}
+    )
+
+    for response in (created, updated):
+        assert response.status_code == 422
+        assert error_code(response) == "invalid_password"
+        assert "length" in response.json()["detail"]["rules"]
+    assert await get_user_service().find_by_email("new@x.de") is None
+
+
 async def test_undeclared_role(
     admin: httpx2.AsyncClient,
     policy: AccessPolicy,  # noqa: ARG001

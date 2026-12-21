@@ -367,6 +367,23 @@ class TestConfirmReset:
         assert outcome is ConfirmResetOutcome.INVALID_TOKEN
         assert await _has_password(auth_database, _NEW)
 
+    async def test_ends_the_other_tokens_of_the_user(
+        self,
+        service: PasswordResetService,
+        issue_token: IssueToken,
+        auth_database: Database,
+    ) -> None:
+        older = await issue_token()
+        newer = await issue_token(PasswordResetType.ADMIN_FORCED)
+
+        await service.confirm_reset(newer, _NEW)
+
+        assert (await service.inspect_token(older)).status is ResetTokenStatus.USED
+        assert await service.confirm_reset(older, f"{_NEW}-again") is (
+            ConfirmResetOutcome.INVALID_TOKEN
+        )
+        assert await _has_password(auth_database, _NEW)
+
     async def test_expired_token(
         self, service: PasswordResetService, issue_token: IssueToken, clock: FakeClock
     ) -> None:
@@ -451,6 +468,15 @@ class TestChangePassword:
         assert outcome is ChangePasswordOutcome.SUCCESS
         assert await _has_password(auth_database, _NEW)
         assert await get_session_service().current_user(issued.token) is None
+
+    async def test_ends_open_reset_tokens(
+        self, service: PasswordResetService, user: User, issue_token: IssueToken
+    ) -> None:
+        token = await issue_token()
+
+        await service.change_password(user.user_id, TEST_PASSWORD, _NEW)
+
+        assert (await service.inspect_token(token)).status is ResetTokenStatus.USED
 
     async def test_wrong_current_password(
         self, service: PasswordResetService, user: User, auth_database: Database

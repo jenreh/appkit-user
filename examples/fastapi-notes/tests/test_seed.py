@@ -6,7 +6,7 @@ import logging
 import pytest
 from fastapi.testclient import TestClient
 
-from appkit_auth.passwords.policy import broken_rules
+from appkit_auth.passwords import broken_rules
 from notes_api.seed import DEMO_PASSWORD, main
 
 
