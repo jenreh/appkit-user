@@ -4,7 +4,7 @@
 
   **User management for [Reflex](https://reflex.dev) apps, with login pages, guards and an admin page**
 
-  ![Version](https://img.shields.io/badge/version-2.0.0-blue)
+  ![Version](https://img.shields.io/badge/version-2.0.1-blue)
   [![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/jenreh/appkit-user/blob/main/LICENSE.md)
   [![Python](https://img.shields.io/badge/python-3.14%2B-orange)](https://www.python.org)
 

@@ -1,6 +1,6 @@
 [project]
 name = "appkit-auth"
-version = "2.0.0"
+version = "2.0.1"
 description = "Login, sessions, JWT, OAuth, roles and user management for FastAPI backends"
 readme = "README.md"
 requires-python = ">=3.14"
