@@ -17,7 +17,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from appkit_auth import cli, wiring
+from appkit_auth import cli, unit_of_work, wiring
 from appkit_auth.access import AccessPolicy
 from appkit_auth.cli import admin
 from appkit_auth.cli.session_store import read_token, save_token
@@ -276,7 +276,7 @@ class TestGuard:
         def fail() -> None:
             raise OSError("down")
 
-        monkeypatch.setattr(wiring, "sql_unit_of_work", fail)
+        monkeypatch.setattr(unit_of_work, "get_asyncdb_session", fail)
 
         with pytest.raises(admin.CliError, match="database failed"):
             await invoke("users", "list")

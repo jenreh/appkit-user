@@ -1,17 +1,24 @@
 import re
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any, Final, cast
 
 from sqlalchemy import CursorResult, delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload, lazyload
+from sqlalchemy.sql.base import ExecutableOption
 
-from appkit_auth.database.entities import UserSessionEntity
+from appkit_auth.database.entities import UserEntity, UserSessionEntity
 from appkit_auth.hashing import hash_token
 from appkit_auth.sessions.domain import StoredSession
 from appkit_auth.users import User
 from appkit_commons.database.base_repository import BaseRepository
 
 _DIGEST_SHAPE: Final = re.compile(r"[0-9a-f]{64}")
+_WITH_USER: Final = (
+    joinedload(UserSessionEntity.user).options(lazyload(UserEntity.sessions)),
+)
+"""Reads the user in the same query, and none of the user's other sessions."""
 
 
 def _is_digest_shaped(token: str) -> bool:
@@ -61,27 +68,34 @@ class UserSessionRepository(BaseRepository[UserSessionEntity, AsyncSession]):
         return row
 
     async def find_by_user_and_session_id(
-        self, session: AsyncSession, user_id: int, session_id: str
+        self,
+        session: AsyncSession,
+        user_id: int,
+        session_id: str,
+        options: Sequence[ExecutableOption] = (),
     ) -> UserSessionEntity | None:  # Return type can be None if not found
         """Get a user session."""
         stmt = select(UserSessionEntity).where(
             UserSessionEntity.user_id == user_id,
             UserSessionEntity.session_id == hash_token(session_id),
         )
-        result = await session.execute(stmt)
+        result = await session.execute(stmt.options(*options))
         row = result.scalars().first()
         if row is None:
             row = await self._upgrade_raw_row(session, session_id, user_id)
         return row
 
     async def find_by_session_id(
-        self, session: AsyncSession, session_id: str
+        self,
+        session: AsyncSession,
+        session_id: str,
+        options: Sequence[ExecutableOption] = (),
     ) -> UserSessionEntity | None:
         """Get a user session by session_id."""
         stmt = select(UserSessionEntity).where(
             UserSessionEntity.session_id == hash_token(session_id)
         )
-        result = await session.execute(stmt)
+        result = await session.execute(stmt.options(*options))
         row = result.scalars().first()
         if row is None:
             row = await self._upgrade_raw_row(session, session_id)
@@ -244,6 +258,6 @@ class SqlSessionStore:
     async def _row(self, token: str, user_id: int) -> UserSessionEntity | None:
         if user_id > 0:
             return await session_repo.find_by_user_and_session_id(
-                self._session, user_id, token
+                self._session, user_id, token, _WITH_USER
             )
-        return await session_repo.find_by_session_id(self._session, token)
+        return await session_repo.find_by_session_id(self._session, token, _WITH_USER)

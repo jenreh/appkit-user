@@ -1,13 +1,15 @@
 """Tests for ``SessionValidator``, which every request and event goes through."""
 
+from collections.abc import Generator
 from datetime import UTC, timedelta
 
 import pytest
 from _fakes import FakeClock
-from sqlalchemy import update
+from sqlalchemy import Connection, Engine, event, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from appkit_auth.database.entities import UserEntity, UserSessionEntity
+from appkit_auth.hashing import hash_token
 from appkit_auth.sessions import (
     IssuedSession,
     SessionIssuer,
@@ -15,7 +17,7 @@ from appkit_auth.sessions import (
     SessionValidationResult,
     SessionValidator,
 )
-from appkit_auth.unit_of_work import sql_unit_of_work
+from appkit_auth.unit_of_work import sql_session_reader, sql_unit_of_work
 from appkit_auth.users import User, UserCreate
 from appkit_auth.wiring import get_user_service
 
@@ -29,7 +31,7 @@ def clock() -> FakeClock:
 
 @pytest.fixture
 def validator(clock: FakeClock) -> SessionValidator:
-    return SessionValidator(sql_unit_of_work, clock)
+    return SessionValidator(sql_session_reader, clock)
 
 
 @pytest.fixture
@@ -45,6 +47,20 @@ async def issued(user: User, clock: FakeClock) -> IssuedSession:
         return await SessionIssuer(timedelta(minutes=25), clock).issue(
             work.sessions, user
         )
+
+
+@pytest.fixture
+def statements(issued: IssuedSession) -> Generator[list[tuple[str, object]]]:  # noqa: ARG001
+    """Every later SQL statement with the isolation level it ran at."""
+    seen: list[tuple[str, object]] = []
+
+    def record(connection: Connection, _cursor: object, sql: str, *_: object) -> None:
+        level = connection.get_execution_options().get("isolation_level")
+        seen.append((sql, level))
+
+    event.listen(Engine, "before_cursor_execute", record)
+    yield seen
+    event.remove(Engine, "before_cursor_execute", record)
 
 
 @pytest.mark.parametrize("status", list(SessionStatus))
@@ -68,6 +84,35 @@ async def test_valid_session(
     assert result.expires_at == issued.expires_at
     assert result.expires_at is not None
     assert result.expires_at.tzinfo is UTC
+
+
+@pytest.mark.parametrize("scoped", [False, True])
+async def test_check_takes_one_query_without_a_transaction(
+    validator: SessionValidator,
+    issued: IssuedSession,
+    statements: list[tuple[str, object]],
+    scoped: bool,
+) -> None:
+    """Every request pays for each round trip to the database."""
+    result = await validator.validate(
+        issued.token, issued.user.user_id if scoped else 0
+    )
+
+    assert result.is_valid
+    assert [level for _, level in statements] == ["AUTOCOMMIT"]
+
+
+async def test_session_of_an_older_release_is_hashed(
+    validator: SessionValidator, issued: IssuedSession, auth_database: Database
+) -> None:
+    async with auth_database() as session, session.begin():
+        await session.execute(update(UserSessionEntity).values(session_id=issued.token))
+
+    assert (await validator.validate(issued.token)).is_valid
+
+    async with auth_database() as session:
+        stored = await session.scalar(select(UserSessionEntity.session_id))
+    assert stored == hash_token(issued.token)
 
 
 @pytest.mark.parametrize("session_id", ["", "   ", "\t\n"])

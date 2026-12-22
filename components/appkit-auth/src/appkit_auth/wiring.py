@@ -18,7 +18,7 @@ from appkit_auth.passwords import PasswordResetService, ResetTokenIssuer
 from appkit_auth.sessions import SessionIssuer, SessionService, SessionValidator
 from appkit_auth.tokens import JwtService
 from appkit_auth.tokens.adapters import PyJwtCodec
-from appkit_auth.unit_of_work import sql_unit_of_work
+from appkit_auth.unit_of_work import sql_session_reader, sql_unit_of_work
 from appkit_auth.users import ApprovalNotifier, UserService
 from appkit_commons.registry import service_registry
 
@@ -63,7 +63,7 @@ def get_session_service() -> SessionService:
 
 def get_session_validator() -> SessionValidator:
     """Checks sessions. It needs no configuration, so it can be kept."""
-    return SessionValidator(sql_unit_of_work, utc_now)
+    return SessionValidator(sql_session_reader, utc_now)
 
 
 def get_jwt_service() -> JwtService | None:

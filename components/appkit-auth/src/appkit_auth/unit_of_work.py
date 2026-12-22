@@ -36,3 +36,16 @@ async def sql_unit_of_work() -> AsyncGenerator[SqlUnitOfWork]:
     """Commits at the end, or rolls everything back on an error."""
     async with get_asyncdb_session() as session:
         yield SqlUnitOfWork(session)
+
+
+@contextlib.asynccontextmanager
+async def sql_session_reader() -> AsyncGenerator[SqlUnitOfWork]:
+    """Looks a session up without a transaction.
+
+    Every request and event waits for this, and a transaction adds round trips to
+    the database. A session of an older release is still hashed, by one statement
+    that takes effect at once.
+    """
+    async with get_asyncdb_session() as session:
+        await session.connection(execution_options={"isolation_level": "AUTOCOMMIT"})
+        yield SqlUnitOfWork(session)
