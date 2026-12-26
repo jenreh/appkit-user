@@ -14,7 +14,7 @@ An app that needs the tables in its own Alembic history can create them there:
 """
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any, Final
 
 from sqlalchemy import Connection, Table, func, inspect, select
@@ -115,7 +115,22 @@ def is_app_object(
 ) -> bool:
     """Keeps the appkit-user tables out of `alembic revision --autogenerate`.
 
-    Pass it as `include_object` to `context.configure` in the app's `env.py`.
+    Pass it as `include_object` to `context.configure` in the app's `env.py`,
+    together with `include_name=is_app_name` to skip reflecting these tables.
+    """
+    return is_app_name(name, type_, {})
+
+
+def is_app_name(
+    name: str | None,
+    type_: str,
+    parent_names: Mapping[str, str | None],
+) -> bool:
+    """Skip reflecting appkit-user tables during Alembic autogenerate.
+
+    Pass it as `include_name` to `context.configure` in the app's `env.py`,
+    together with `include_object=is_app_object` for tables in the app's metadata.
+    This avoids PostgreSQL SERIAL sequence messages for excluded tables.
     """
     user_tables = {schema_migrations.VERSION_TABLE, *(t.name for t in _user_tables())}
     return type_ != "table" or name not in user_tables

@@ -16,6 +16,7 @@ from appkit_auth.database.schema import (
     create_user_tables,
     drop_user_tables,
     init_user_database,
+    is_app_name,
     is_app_object,
 )
 
@@ -33,5 +34,6 @@ __all__ = [
     "create_user_tables",
     "drop_user_tables",
     "init_user_database",
+    "is_app_name",
     "is_app_object",
 ]

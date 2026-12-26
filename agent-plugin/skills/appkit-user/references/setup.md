@@ -200,18 +200,24 @@ configured.
 
 ### App with Alembic
 
-Pass the filter once in `alembic/env.py`. Without it, autogenerate keeps proposing
-changes to `auth_*`:
+Pass both filters in `alembic/env.py`. `is_app_name` skips auth tables before
+reflection, avoiding PostgreSQL SERIAL sequence messages. `is_app_object` also
+excludes auth tables in the app's metadata. Without the filters, autogenerate
+keeps proposing changes to `auth_*`:
 
 ```python
-from appkit_auth.database import is_app_object
+from appkit_auth.database import is_app_name, is_app_object
 
 context.configure(
     connection=connection,
     target_metadata=target_metadata,
+    include_name=is_app_name,
     include_object=is_app_object,
 )
 ```
+
+If the app already has either hook, return `False` when the corresponding AppKit
+filter does. Keep both hooks: `include_name` filters only reflected objects.
 
 Only an app with its own foreign keys to `auth_users` needs a revision, so that the
 table exists when `alembic upgrade` refers to it. Importing the helpers needs no

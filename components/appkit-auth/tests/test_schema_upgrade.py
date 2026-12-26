@@ -10,11 +10,11 @@ from typing import Any
 
 import pytest
 from _databases import DIALECTS, async_url, empty_database
-from sqlalchemy import Connection, Engine, create_engine, inspect
+from sqlalchemy import Connection, Engine, Table, create_engine, event, inspect
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from appkit_auth.database import schema, schema_migrations
+from appkit_auth.database import is_app_name, schema, schema_migrations
 from appkit_auth.database.schema import (
     UserSchemaError,
     check_user_database,
@@ -484,6 +484,42 @@ def test_autogenerate_leaves_the_tables_alone(engine: Engine) -> None:
         )
         changes = compare_metadata(context, MetaData())
 
+    assert [(name, table.name) for name, table in changes] == [
+        ("remove_table", "app_table")
+    ]
+
+
+@pytest.mark.parametrize("shared_metadata", [False, True])
+def test_autogenerate_does_not_reflect_auth_tables(
+    engine: Engine, shared_metadata: bool
+) -> None:
+    from alembic.autogenerate import compare_metadata  # noqa: PLC0415
+    from alembic.migration import MigrationContext  # noqa: PLC0415
+    from sqlalchemy import MetaData  # noqa: PLC0415
+
+    reflected: set[str] = set()
+    metadata = MetaData()
+    if shared_metadata:
+        for table in schema._user_tables():
+            table.to_metadata(metadata)
+
+    def record_reflection(_inspector: Any, table: Table, _column: Any) -> None:
+        reflected.add(table.name)
+
+    with engine.begin() as connection:
+        create_user_tables(connection)
+        connection.exec_driver_sql("CREATE TABLE app_table (id INTEGER)")
+        context = MigrationContext.configure(
+            connection,
+            opts={"include_name": is_app_name, "include_object": is_app_object},
+        )
+        event.listen(Table, "column_reflect", record_reflection)
+        try:
+            changes = compare_metadata(context, metadata)
+        finally:
+            event.remove(Table, "column_reflect", record_reflection)
+
+    assert reflected == {"app_table"}
     assert [(name, table.name) for name, table in changes] == [
         ("remove_table", "app_table")
     ]

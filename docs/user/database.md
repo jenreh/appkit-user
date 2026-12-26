@@ -88,21 +88,27 @@ version again.
 Your own revisions and the ones of appkit-user don't affect each other. appkit-user
 uses `auth_schema_version`, and your app uses `alembic_version`.
 
-Pass `is_app_object` to Alembic in your `env.py`, so that
-`alembic revision --autogenerate` does not propose changes to the `auth_*` tables:
+Pass both filters to Alembic in your `env.py`. `is_app_name` skips the auth tables
+before reflection, avoiding PostgreSQL SERIAL sequence messages and unnecessary
+database queries. `is_app_object` also excludes auth tables in your metadata, so
+`alembic revision --autogenerate` does not propose changes to them:
 
 ```python
-from appkit_auth.database import is_app_object
+from appkit_auth.database import is_app_name, is_app_object
 
 context.configure(
     connection=connection,
     target_metadata=target_metadata,
+    include_name=is_app_name,
     include_object=is_app_object,
 )
 ```
 
-If you have an `include_object` function already, return `False` from it when
-`is_app_object` does.
+If you already have an `include_name` or `include_object` function, return `False`
+from it when the corresponding AppKit filter does. Both filters exclude only the
+tables owned by appkit-auth, including `auth_schema_version`. They leave your
+app's tables and Alembic logging unchanged. Using only `is_app_object` still
+excludes auth tables from generated revisions, but reflects them first.
 
 ### Tables with a foreign key to auth_users
 

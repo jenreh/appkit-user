@@ -111,7 +111,7 @@ database fails.
   and records the revision in `auth_schema_version`. The database user needs the right to
   change tables for this, or `auto_migrate: false`
   ([setup.md](setup.md#behavior-to-know)).
-- Pass `include_object=is_app_object` in `alembic/env.py`
+- Pass `include_name=is_app_name` and `include_object=is_app_object` in `alembic/env.py`
   ([setup.md](setup.md#app-with-alembic)).
 
 ## Command and secrets
