@@ -70,7 +70,7 @@ wheels = [
 
 [[package]]
 name = "appkit-auth"
-version = "2.0.1"
+version = "2.0.2"
 source = { editable = "components/appkit-auth" }
 dependencies = [
     { name = "alembic" },
@@ -149,7 +149,7 @@ wheels = [
 
 [[package]]
 name = "appkit-user"
-version = "2.0.1"
+version = "2.0.2"
 source = { editable = "components/appkit-user" }
 dependencies = [
     { name = "appkit-auth" },
@@ -181,7 +181,7 @@ provides-extras = ["azure", "resend"]
 
 [[package]]
 name = "appkit-user-workspace"
-version = "2.0.1"
+version = "2.0.2"
 source = { virtual = "." }
 
 [package.dev-dependencies]

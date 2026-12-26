@@ -4,7 +4,7 @@
 
   **Authentication for FastAPI and user management for Reflex**
 
-  ![Version](https://img.shields.io/badge/version-2.0.1-blue)
+  ![Version](https://img.shields.io/badge/version-2.0.2-blue)
   [![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/jenreh/appkit-user/blob/main/LICENSE.md)
   [![Python](https://img.shields.io/badge/python-3.14%2B-orange)](https://www.python.org)
 

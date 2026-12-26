@@ -1,6 +1,6 @@
 [project]
 name = "appkit-user"
-version = "2.0.1"
+version = "2.0.2"
 description = "Login, sessions, access control and user management for Reflex apps"
 readme = "README.md"
 requires-python = ">=3.14"
@@ -19,7 +19,7 @@ classifiers = [
 ]
 
 dependencies = [
-    "appkit-auth==2.0.1",
+    "appkit-auth==2.0.2",
     "appkit-commons>=2.0.0",
     "appkit-mantine>=1.24.0",
     "fastapi>=0.168.3",
