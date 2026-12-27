@@ -154,8 +154,8 @@ OAuth buttons are in no wheel, so the app has to supply them.
 
 ## Passkeys
 
-The [passkey guide](../user/passkeys.md#registration-in-this-implementation) shows
-registration and login as BPMN diagrams. Both adapters call `PasskeyService`.
+[How passkeys work](passkeys.md) shows registration and login as BPMN diagrams. Both
+adapters call `PasskeyService`.
 
 An account that signs in with passkeys only has `passkey_only` set and no password
 hash. So the password login needs no extra check. Every path that sets a password

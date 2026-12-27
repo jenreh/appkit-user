@@ -147,7 +147,7 @@ calls `navigator.credentials.create()`. The API stores the public credential and
 its name. The private key stays with the authenticator. List, rename and delete
 requests use the current user's session.
 
-The [passkey documentation](../user/passkeys.md#registration-in-this-implementation) shows both flows in
+The [passkey documentation](../developer/passkeys.md#registration) shows both flows in
 diagrams and lists the REST routes.
 
 ### A protected request

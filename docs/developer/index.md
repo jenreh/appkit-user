@@ -67,6 +67,15 @@ READMEs load them from the `main` branch on GitHub, because PyPI needs a full UR
 Draw a flow in BPMN notation. `docs/diagrams/example-fastapi-login.svg` is an example to copy
 from.
 
+## Pages for developers
+
+| Page | Content |
+| --- | --- |
+| [Architecture](architecture.md) | Packages, layers and import rules |
+| [How passkeys work](passkeys.md) | Registration and login, step by step |
+| [Passkey design record](passkeys-design.md) | Decisions made when passkeys were added |
+| [Release](release.md) | How a version gets to PyPI |
+
 ## History
 
 The package was developed in [appkit](https://github.com/jenreh/appkit) under
