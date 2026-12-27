@@ -4,14 +4,18 @@ import reflex as rx
 
 import appkit_mantine as mn
 from appkit_user.authentication.templates import authenticated_page
-from appkit_user.user_management.components import user_profile_view, users_table
+from appkit_user.user_management.components import (
+    clients_table,
+    user_profile_view,
+    users_table,
+)
 from appkit_user.user_management.pages import (
     create_login_page,
     create_password_reset_confirm_page,
     create_password_reset_request_page,
     create_welcome_page,
 )
-from appkit_user.user_management.states import UserState
+from appkit_user.user_management.states import ClientState, UserState
 from notes_app.layout import app_layout, public_layout
 from notes_app.notes import MAX_LENGTH
 from notes_app.roles import EDITOR, VIEWER
@@ -92,3 +96,14 @@ def profile_page() -> rx.Component:
 )
 def users_page() -> rx.Component:
     return users_table()
+
+
+@authenticated_page(
+    route="/admin/clients",
+    title="Apps",
+    template=app_layout,
+    admin_only=True,
+    on_load=ClientState.load_clients,
+)
+def clients_page() -> rx.Component:
+    return clients_table()

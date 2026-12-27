@@ -30,6 +30,22 @@ If the login says that the email address or the password is wrong, run
 `uv run python -m notes_api.seed` again. It gives all demo users this password, also users
 that an older version of the seed created with another password.
 
+## Let another app call the API
+
+Another service has no user. It signs in as itself with the OAuth 2.0 client
+credentials grant. Register it as an administrator, then ask for a token:
+
+```sh
+uv run appkit-auth login ada@example.com
+uv run appkit-auth clients create reporting --permission note:read
+curl -u "<client_id>:<client_secret>" -d grant_type=client_credentials \
+  http://localhost:8000/api/auth/client/token
+curl -H "Authorization: Bearer <access_token>" http://localhost:8000/api/notes/count
+```
+
+Only `/api/notes/count` accepts apps, because it uses `require_caller`. All other
+routes answer an app with 401.
+
 ## Try passkeys
 
 After signing in, open **Profile**. Give a passkey a name and choose **Add passkey**.

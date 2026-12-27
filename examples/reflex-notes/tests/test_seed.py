@@ -6,8 +6,13 @@ import pytest
 
 from appkit_auth.login import LoginOutcome
 from appkit_auth.passwords import broken_rules
-from appkit_auth.wiring import get_login_service, get_user_service
+from appkit_auth.wiring import (
+    get_client_service,
+    get_login_service,
+    get_user_service,
+)
 from notes_app.notes import list_notes
+from notes_app.roles import READ_NOTES
 from notes_app.seed import DEMO_PASSWORD, main, seed
 
 
@@ -23,6 +28,14 @@ async def test_second_run_keeps_the_data(database: None) -> None:
 
     assert await get_user_service().list_users() == users
     assert await list_notes() == notes
+
+
+async def test_registers_one_demo_app(database: None) -> None:
+    await seed(DEMO_PASSWORD)
+
+    [app] = await get_client_service().list_clients()
+
+    assert (app.name, app.permissions) == ("Reporting", [READ_NOTES])
 
 
 async def test_demo_users_sign_in_with_the_demo_password(database: None) -> None:
