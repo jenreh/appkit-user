@@ -25,7 +25,8 @@ This repository has two packages. Choose the one for the framework of your app:
 
 Both packages can do this:
 
-- Login with a password, or with GitHub, Microsoft Entra ID or Google
+- Login with a password, passkey, GitHub, Microsoft Entra ID or Google
+- [Passkey registration and management](https://github.com/jenreh/appkit-user/blob/main/docs/user/passkeys.md) with multiple credentials per user, and sign-in with passkeys only
 - Sessions in your database, which you can end at any time
 - Roles and permissions, which you declare in code
 - Approval of new OAuth users by an administrator

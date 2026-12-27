@@ -14,6 +14,7 @@ checks work, and how to move the parts into your own project.
 ## What both examples show
 
 - A login with an email address and a password
+- A fingerprint button for passkey login, and a profile where users manage several passkeys
 - Pages and data that only signed-in users can reach
 - Two roles with permissions, and an administrator
 - A rule of the app itself, which says that only the author may delete a note
@@ -52,6 +53,7 @@ Both examples create the same users. They all have the password `Demo-Password-1
 | How the server checks a permission | `notes_api/routes.py` | `notes_app/states.py` |
 | How only the author may delete a note | `notes_api/notes.py` | `notes_app/notes.py` |
 | How the login works in the browser | `frontend/api.js` and `frontend/app.js` | `notes_app/pages.py` |
+| How users add and use passkeys | `frontend/passkeys.js` and the Profile view | The shared login page and `user_profile_view` at `/profile` |
 | How an administrator approves a user | `frontend/app.js` | The page `/admin/users` |
 | How the app creates its tables at the start | `notes_api/main.py` | `notes_app/notes_app.py` |
 

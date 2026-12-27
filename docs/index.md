@@ -27,7 +27,7 @@ features:
     linkText: Build a Reflex app
   - icon: "lucide:log-in"
     title: Login
-    details: Passwords, GitHub, Microsoft Entra ID and Google.
+    details: Passwords, passkeys, GitHub, Microsoft Entra ID and Google.
     link: /user/oauth
     linkText: Add a provider
   - icon: "lucide:key-round"

@@ -91,3 +91,8 @@ appkit-user ends all sessions of a user when an administrator
 `user_profile_view()` from `appkit_user.user_management.components` shows the data
 of the signed-in user and a form to change the password. Put it on a page of your
 own with `authenticated_page`.
+
+When [passkeys](passkeys.md) are configured, this view also lets the user add,
+rename and delete multiple passkeys. Each user manages only their own credentials.
+A user can also [sign in with passkeys only](passkeys.md#sign-in-with-passkeys-only).
+Setting a password or forcing a reset for such a user restores the password login.

@@ -142,3 +142,9 @@ If the password is correct but `needs_password_reset` is set, no session is
 created. The login issues an `ADMIN_FORCED` reset token. Reflex redirects to
 `/password-reset/confirm?token=...`. The REST login answers 403
 `password_reset_required` with the token in `reset_token`.
+
+## Passkeys
+
+Optional `passkeys` enables passkey login and profile management. It defaults to
+`None`. Set `rp_id` and `rp_name`, and configure WebAuthn origins for your frontend.
+Read [passkeys.md](passkeys.md) before enabling it or changing its settings.

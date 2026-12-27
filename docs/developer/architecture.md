@@ -20,6 +20,7 @@ The code is divided by topic. Each topic has the same layers.
 | `passwords` | Password rules, resets and changes |
 | `login` | Login with a password, and the limit for failed logins |
 | `oauth` | Login with an OAuth provider |
+| `passkeys` | WebAuthn registration, login and credential management |
 | `access` | Roles and their permissions |
 | `tokens` | JWTs and refresh tokens |
 | `mail` | Sends emails |
@@ -145,3 +146,15 @@ once.
 
 The wheel of appkit-auth contains the email templates. The logos and the icons of the
 OAuth buttons are in no wheel, so the app has to supply them.
+
+## Passkeys
+
+The [passkey guide](../user/passkeys.md#registration-in-this-implementation) shows
+registration and login as BPMN diagrams. Both adapters call `PasskeyService`.
+
+An account that signs in with passkeys only has `passkey_only` set and no password
+hash. So the password login needs no extra check. Every path that sets a password
+clears the flag, except the reset link, which refuses such an account.
+Its library adapter verifies WebAuthn responses and its repository consumes
+challenges atomically before verification. Profile operations validate the
+current session and restrict changes to its owner.

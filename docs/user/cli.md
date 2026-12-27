@@ -17,6 +17,7 @@ You can repeat these commands.
 | `init-db-key` | Writes a new `app-db-encryption-key` to `.env`, unless there is one |
 | `init-db` | Creates the [tables](database.md), or upgrades them |
 | `bootstrap-admin` | Creates the first administrator, unless there is an active one |
+| `enable-password <email>` | Restores the password login of a user who signed in with [passkeys only](passkeys.md#sign-in-with-passkeys-only) and lost them |
 
 `init-db-key --env-file <path>` writes the key to another file.
 

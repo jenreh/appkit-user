@@ -18,6 +18,8 @@ uv run python -m notes_app.seed
 uv run reflex run
 ```
 
+In the root of the repository, `task example:reflex` does the same with one command.
+
 1. `init-db-key` creates the key that encrypts some columns of the database. It writes the
    key to `.env`.
 2. `notes_app.seed` creates the database `notes.db` with four users and three notes. All
@@ -44,6 +46,29 @@ All demo users have the password `Demo-Password-1`.
 If the login says that the email address or the password is wrong, run
 `uv run python -m notes_app.seed` again. It gives all demo users this password, also users
 that an older version of the seed created with another password.
+
+## Try passkeys
+
+1. Sign in with your password and open **Profile** in the header.
+2. In **Passkeys**, enter a name, such as `Work laptop`, and choose
+   **Passkey hinzufügen**. Follow the browser prompt to save the credential.
+3. Add another passkey on another device. Both appear in the list. You can rename
+   them and delete them after confirmation. To replace one, add its replacement
+   before deleting the old one.
+4. Sign out and choose **Mit Passkey anmelden**, the first sign-in option with a
+   fingerprint icon. Choose your account in the browser prompt.
+
+The shared login page and `user_profile_view()` provide these controls when
+`authentication.passkeys` is configured. The example needs no separate passkey
+state or REST router. The browser uses WebAuthn, and the handlers use the same
+service as the FastAPI example. See [Passkeys](../user/passkeys.md) for the
+registration and login diagrams.
+
+The RP ID is `localhost`. The allowed origins are `http://localhost:3000` for
+development and `http://localhost:8010` for a local production run. Open the app
+under `localhost`, using a browser and authenticator that support passkeys. For
+deployment, change the RP ID to your hostname and allow the exact HTTPS address
+of your frontend. Credentials registered for `localhost` will not work there.
 
 ## Things to try
 
@@ -98,7 +123,7 @@ the log of the app.
 
 ## How it works
 
-### The login
+### Password login
 
 ![BPMN diagram of the login. appkit-auth looks up the session. If it is valid, appkit-user opens the notes page. Otherwise the user enters email and password, and appkit-auth checks them. It creates the session, or appkit-user shows the error](../diagrams/example-reflex-login.svg)
 
@@ -205,5 +230,6 @@ Before other people use your app, do these things too:
 | A click does nothing | Look at the log. The event guard writes a warning with the name of the handler that it stopped. |
 | After the login you are on `/` and not on the page you asked for | This happens if you reload the login page before you sign in. |
 | The database can't be read after you deleted `.env` | The key is gone. Delete `notes.db`, then run `init-db-key` and `notes_app.seed` again. |
-| Port 8010 is in use | Reflex stops, because the port is fixed. Choose another `backend_port` in `rxconfig.py`. |
-| Port 3000 is in use | Reflex takes the next free port and shows the address. Change `server_port` in `config.yaml` to this port. |
+| Port 8010 is in use | Reflex stops, because the port is fixed. Choose another `backend_port` in `rxconfig.py`. For a production run, also update that frontend address in `passkeys.origins`. |
+| Port 3000 is in use | Reflex takes the next free port and shows the address. Change `server_port` in `config.yaml` to this port and update the development address in `passkeys.origins`. |
+| The browser refuses a passkey | Open the app under `localhost`, use a supported browser and check that `passkeys.origins` includes the exact address shown in the browser. Register a new passkey if the hostname changed. |
