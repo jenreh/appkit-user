@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 384" width="960" height="384" role="img" aria-labelledby="title desc">
+  <title id="title">Safe defaults</title>
+  <desc id="desc">Passwords need 12 characters. 5 failed logins lock an address for 15 minutes. A session ends after 25 minutes without use. A reset link works for 30 minutes. The last 6 passwords cannot be used again. Passkey changes need a sign-in of the last 10 minutes.</desc>
+  <style>
+    .bg { fill: #f6f7fb; stroke: #e3e6ee; }
+    .card { fill: #ffffff; stroke: #e0e4ee; }
+    .icon { fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .track { stroke: #cfd5e3; stroke-width: 4; stroke-linecap: round; }
+    text { font: 15.5px Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #555e74; }
+    .h { font-size: 19px; font-weight: 650; fill: #182036; }
+    .big { font-size: 54px; font-weight: 700; letter-spacing: -2px; }
+    .unit { font-size: 17px; font-weight: 600; fill: #182036; }
+    .tag { font-size: 12.5px; font-weight: 700; letter-spacing: 1.2px; }
+    .white { fill: #ffffff; font-weight: 700; font-size: 13px; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; fill: #2c3550; }
+    .indigo { fill: #4453b8; } .s-indigo { stroke: #4453b8; } .t-indigo { fill: #eceefb; } .teal { fill: #127a70; } .s-teal { stroke: #127a70; } .t-teal { fill: #e3f4f1; } .gold { fill: #8f6c24; } .s-gold { stroke: #8f6c24; } .t-gold { fill: #f8f0dd; } .rose { fill: #a9443d; } .s-rose { stroke: #a9443d; } .t-rose { fill: #fbeae8; } .violet { fill: #7443a8; } .s-violet { stroke: #7443a8; } .t-violet { fill: #f2eafa; } .blue { fill: #1d6aa5; } .s-blue { stroke: #1d6aa5; } .t-blue { fill: #e4f0fa; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #171a23; stroke: #2b3040; }
+      .card { fill: #212634; stroke: #343b50; }
+      .track { stroke: #3b4257; }
+      text { fill: #a9b1c6; }
+      .h, .unit { fill: #eef0f7; }
+      .white { fill: #12151d; }
+      .code { fill: #d5dbec; }
+      .indigo { fill: #9aa7f5; } .s-indigo { stroke: #9aa7f5; } .t-indigo { fill: #262c4a; } .teal { fill: #5fd0c3; } .s-teal { stroke: #5fd0c3; } .t-teal { fill: #173634; } .gold { fill: #e0bd72; } .s-gold { stroke: #e0bd72; } .t-gold { fill: #3a301c; } .rose { fill: #f0a099; } .s-rose { stroke: #f0a099; } .t-rose { fill: #40262a; } .violet { fill: #c4a0ef; } .s-violet { stroke: #c4a0ef; } .t-violet { fill: #332745; } .blue { fill: #7fc1f2; } .s-blue { stroke: #7fc1f2; } .t-blue { fill: #18303f; }
+    }
+  </style>
+  <rect class="bg" x=".5" y=".5" width="959" height="383" rx="18"/>
+  <rect class="card" x="24" y="24" width="296" height="160" rx="14"/>
+  <rect class="indigo" x="46" y="24" width="44" height="5" rx="2.5"/>
+  <text x="44" y="94" class="big indigo" text-anchor="start">12</text>
+  <text x="116" y="94" class="unit" text-anchor="start">characters</text>
+  <text x="46" y="130" text-anchor="start">Shortest password, with upper</text>
+  <text x="46" y="150" text-anchor="start">and lower case, digit and symbol.</text>
+  <rect class="card" x="332" y="24" width="296" height="160" rx="14"/>
+  <rect class="rose" x="354" y="24" width="44" height="5" rx="2.5"/>
+  <text x="352" y="94" class="big rose" text-anchor="start">5</text>
+  <text x="393" y="94" class="unit" text-anchor="start">failed logins</text>
+  <text x="354" y="130" text-anchor="start">Then the email address is locked</text>
+  <text x="354" y="150" text-anchor="start">for 15 minutes.</text>
+  <rect class="card" x="640" y="24" width="296" height="160" rx="14"/>
+  <rect class="teal" x="662" y="24" width="44" height="5" rx="2.5"/>
+  <text x="660" y="94" class="big teal" text-anchor="start">25</text>
+  <text x="732" y="94" class="unit" text-anchor="start">minutes</text>
+  <text x="662" y="130" text-anchor="start">A session without use ends</text>
+  <text x="662" y="150" text-anchor="start">after this time.</text>
+  <rect class="card" x="24" y="200" width="296" height="160" rx="14"/>
+  <rect class="gold" x="46" y="200" width="44" height="5" rx="2.5"/>
+  <text x="44" y="270" class="big gold" text-anchor="start">30</text>
+  <text x="116" y="270" class="unit" text-anchor="start">minutes</text>
+  <text x="46" y="306" text-anchor="start">A password reset link works</text>
+  <text x="46" y="326" text-anchor="start">this long, and only once.</text>
+  <rect class="card" x="332" y="200" width="296" height="160" rx="14"/>
+  <rect class="violet" x="354" y="200" width="44" height="5" rx="2.5"/>
+  <text x="352" y="270" class="big violet" text-anchor="start">6</text>
+  <text x="393" y="270" class="unit" text-anchor="start">old passwords</text>
+  <text x="354" y="306" text-anchor="start">These cannot be used again.</text>
+  <rect class="card" x="640" y="200" width="296" height="160" rx="14"/>
+  <rect class="blue" x="662" y="200" width="44" height="5" rx="2.5"/>
+  <text x="660" y="270" class="big blue" text-anchor="start">10</text>
+  <text x="732" y="270" class="unit" text-anchor="start">minutes</text>
+  <text x="662" y="306" text-anchor="start">Passkey changes need a sign-in</text>
+  <text x="662" y="326" text-anchor="start">that is not older than this.</text>
+
+</svg>

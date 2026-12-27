@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 432" width="960" height="432" role="img" aria-labelledby="title desc">
+  <title id="title">Six ways to sign in</title>
+  <desc id="desc">People sign in with a password, a passkey or an OAuth account. Scripts use a bearer token. Programs use a JWT, or a client id and secret.</desc>
+  <style>
+    .bg { fill: #f6f7fb; stroke: #e3e6ee; }
+    .card { fill: #ffffff; stroke: #e0e4ee; }
+    .icon { fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .track { stroke: #cfd5e3; stroke-width: 4; stroke-linecap: round; }
+    text { font: 15.5px Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #555e74; }
+    .h { font-size: 19px; font-weight: 650; fill: #182036; }
+    .big { font-size: 54px; font-weight: 700; letter-spacing: -2px; }
+    .unit { font-size: 17px; font-weight: 600; fill: #182036; }
+    .tag { font-size: 12.5px; font-weight: 700; letter-spacing: 1.2px; }
+    .white { fill: #ffffff; font-weight: 700; font-size: 13px; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; fill: #2c3550; }
+    .indigo { fill: #4453b8; } .s-indigo { stroke: #4453b8; } .t-indigo { fill: #eceefb; } .teal { fill: #127a70; } .s-teal { stroke: #127a70; } .t-teal { fill: #e3f4f1; } .gold { fill: #8f6c24; } .s-gold { stroke: #8f6c24; } .t-gold { fill: #f8f0dd; } .rose { fill: #a9443d; } .s-rose { stroke: #a9443d; } .t-rose { fill: #fbeae8; } .violet { fill: #7443a8; } .s-violet { stroke: #7443a8; } .t-violet { fill: #f2eafa; } .blue { fill: #1d6aa5; } .s-blue { stroke: #1d6aa5; } .t-blue { fill: #e4f0fa; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #171a23; stroke: #2b3040; }
+      .card { fill: #212634; stroke: #343b50; }
+      .track { stroke: #3b4257; }
+      text { fill: #a9b1c6; }
+      .h, .unit { fill: #eef0f7; }
+      .white { fill: #12151d; }
+      .code { fill: #d5dbec; }
+      .indigo { fill: #9aa7f5; } .s-indigo { stroke: #9aa7f5; } .t-indigo { fill: #262c4a; } .teal { fill: #5fd0c3; } .s-teal { stroke: #5fd0c3; } .t-teal { fill: #173634; } .gold { fill: #e0bd72; } .s-gold { stroke: #e0bd72; } .t-gold { fill: #3a301c; } .rose { fill: #f0a099; } .s-rose { stroke: #f0a099; } .t-rose { fill: #40262a; } .violet { fill: #c4a0ef; } .s-violet { stroke: #c4a0ef; } .t-violet { fill: #332745; } .blue { fill: #7fc1f2; } .s-blue { stroke: #7fc1f2; } .t-blue { fill: #18303f; }
+    }
+  </style>
+  <rect class="bg" x=".5" y=".5" width="959" height="431" rx="18"/>
+  <rect class="card" x="24" y="24" width="296" height="184" rx="14"/>
+  <circle class="t-indigo" cx="70" cy="72" r="26"/>
+  <g class="icon s-indigo" transform="translate(53.578947368421055 55.578947368421055) scale(1.368)"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><path d="M12 15v2"/></g>
+  <text x="296" y="62" class="tag indigo" text-anchor="end">PEOPLE</text>
+  <text x="46" y="132" class="h" text-anchor="start">Password</text>
+  <text x="46" y="159" text-anchor="start">Email address and password,</text>
+  <text x="46" y="179" text-anchor="start">with a limit for failed logins.</text>
+  <rect class="card" x="332" y="24" width="296" height="184" rx="14"/>
+  <circle class="t-teal" cx="378" cy="72" r="26"/>
+  <g class="icon s-teal" transform="translate(361.57894736842104 55.578947368421055) scale(1.368)"><path d="M12 10a2 2 0 0 0-2 2c0 3-.5 5-1.500 7"/><path d="M14 13c0 3-.5 6-1.500 8"/><path d="M18 17c.3-1.500.5-3.500.5-5a6.500 6.500 0 0 0-13 0c0 2-.5 3.500-1.500 5"/><path d="M3 8a10 10 0 0 1 18 1"/></g>
+  <text x="604" y="62" class="tag teal" text-anchor="end">PEOPLE</text>
+  <text x="354" y="132" class="h" text-anchor="start">Passkey</text>
+  <text x="354" y="159" text-anchor="start">Fingerprint, face or PIN.</text>
+  <text x="354" y="179" text-anchor="start">Nothing to type or remember.</text>
+  <rect class="card" x="640" y="24" width="296" height="184" rx="14"/>
+  <circle class="t-blue" cx="686" cy="72" r="26"/>
+  <g class="icon s-blue" transform="translate(669.578947368421 55.578947368421055) scale(1.368)"><circle cx="9" cy="8" r="3.500"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 5a3.500 3.500 0 0 1 0 6"/><path d="M18 14a6 6 0 0 1 3 6"/></g>
+  <text x="912" y="62" class="tag blue" text-anchor="end">PEOPLE</text>
+  <text x="662" y="132" class="h" text-anchor="start">OAuth account</text>
+  <text x="662" y="159" text-anchor="start">GitHub, Microsoft Entra ID</text>
+  <text x="662" y="179" text-anchor="start">or Google.</text>
+  <rect class="card" x="24" y="224" width="296" height="184" rx="14"/>
+  <circle class="t-gold" cx="70" cy="272" r="26"/>
+  <g class="icon s-gold" transform="translate(53.578947368421055 255.57894736842104) scale(1.368)"><circle cx="8" cy="15" r="4.500"/><path d="M11.500 12 21 3"/><path d="m17 7 3 3"/><path d="m14 10 2 2"/></g>
+  <text x="296" y="262" class="tag gold" text-anchor="end">SCRIPTS</text>
+  <text x="46" y="332" class="h" text-anchor="start">Bearer token</text>
+  <text x="46" y="359" text-anchor="start">A script signs in as a user</text>
+  <text x="46" y="379" text-anchor="start">and sends the token.</text>
+  <rect class="card" x="332" y="224" width="296" height="184" rx="14"/>
+  <circle class="t-violet" cx="378" cy="272" r="26"/>
+  <g class="icon s-violet" transform="translate(361.57894736842104 255.57894736842104) scale(1.368)"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 3"/></g>
+  <text x="604" y="262" class="tag violet" text-anchor="end">PROGRAMS</text>
+  <text x="354" y="332" class="h" text-anchor="start">JWT</text>
+  <text x="354" y="359" text-anchor="start">A signed token that your API</text>
+  <text x="354" y="379" text-anchor="start">checks without the database.</text>
+  <rect class="card" x="640" y="224" width="296" height="184" rx="14"/>
+  <circle class="t-rose" cx="686" cy="272" r="26"/>
+  <g class="icon s-rose" transform="translate(669.578947368421 255.57894736842104) scale(1.368)"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.500h.01M7 16.500h.01"/></g>
+  <text x="912" y="262" class="tag rose" text-anchor="end">PROGRAMS</text>
+  <text x="662" y="332" class="h" text-anchor="start">Client id and secret</text>
+  <text x="662" y="359" text-anchor="start">Another app calls your API</text>
+  <text x="662" y="379" text-anchor="start">as itself, without a user.</text>
+
+</svg>
