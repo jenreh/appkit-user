@@ -4,14 +4,18 @@ import secrets
 from datetime import UTC, datetime
 
 from sqlalchemy import (
+    JSON,
+    BigInteger,
     Boolean,
     DateTime,
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Unicode,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.orm import (
     Mapped,
@@ -51,6 +55,13 @@ class UserEntity(Entity, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     needs_password_reset: Mapped[bool] = mapped_column(Boolean, default=False)
     roles: Mapped[list[str]] = mapped_column(ArrayType(), default=list, nullable=False)
+    # Set when the user signs in with passkeys only. There is no hash then.
+    passkey_only: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
+    passkey_review: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
     last_login: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
@@ -73,6 +84,14 @@ class UserEntity(Entity, Base):
         back_populates="user",
         lazy="selectin",
         cascade="all, delete-orphan",
+    )
+
+    passkeys: Mapped[list[PasskeyEntity]] = relationship(cascade="all, delete-orphan")
+    passkey_handles: Mapped[list[PasskeyUserEntity]] = relationship(
+        cascade="all, delete-orphan"
+    )
+    passkey_challenges: Mapped[list[PasskeyChallengeEntity]] = relationship(
+        cascade="all, delete-orphan"
     )
 
     @property
@@ -301,3 +320,50 @@ class LoginThrottleEntity(Base):
     )
 
     __table_args__ = (Index("idx_login_throttle_window_started", "window_started_at"),)
+
+
+class PasskeyUserEntity(Entity, Base):
+    """Stable WebAuthn user handles, independent of email addresses."""
+
+    __tablename__ = "auth_passkey_users"
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("auth_users.id", ondelete="CASCADE"), unique=True
+    )
+    handle: Mapped[bytes] = mapped_column(LargeBinary, unique=True)
+
+
+class PasskeyEntity(Entity, Base):
+    """Public credentials. Private keys never leave the authenticator."""
+
+    __tablename__ = "auth_passkeys"
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("auth_users.id", ondelete="CASCADE"), index=True
+    )
+    credential_id: Mapped[bytes] = mapped_column(LargeBinary, unique=True)
+    public_key: Mapped[bytes] = mapped_column(LargeBinary)
+    name: Mapped[str] = mapped_column(String(100))
+    algorithm: Mapped[int | None] = mapped_column(Integer)
+    sign_count: Mapped[int] = mapped_column(BigInteger)
+    version: Mapped[int] = mapped_column(Integer, default=0)
+    transports: Mapped[list[str]] = mapped_column(JSON, default=list)
+    device_type: Mapped[str] = mapped_column(String(32))
+    backed_up: Mapped[bool] = mapped_column(Boolean)
+    last_used_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class PasskeyChallengeEntity(Entity, Base):
+    """Pending operations with single-use, browser-bound challenges."""
+
+    __tablename__ = "auth_passkey_challenges"
+    __table_args__ = (UniqueConstraint("browser", "operation"),)
+    request_id: Mapped[str] = mapped_column(String(64), unique=True)
+    challenge: Mapped[bytes] = mapped_column(LargeBinary)
+    operation: Mapped[str] = mapped_column(String(16))
+    browser: Mapped[str] = mapped_column(String(64))
+    session: Mapped[str] = mapped_column(String(64))
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("auth_users.id", ondelete="CASCADE"), nullable=True
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)

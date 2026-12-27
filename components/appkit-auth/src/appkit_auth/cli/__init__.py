@@ -108,6 +108,27 @@ def _bootstrap_admin(_args: argparse.Namespace) -> int:
     return 0
 
 
+def _enable_password(args: argparse.Namespace) -> int:
+    if not _configure_app():
+        return 1
+
+    # The entities need the registered configuration.
+    from appkit_auth.wiring import get_user_service  # noqa: PLC0415
+
+    async def enable() -> bool:
+        users = get_user_service()
+        user = await users.find_by_email(args.email)
+        if user is None:
+            return False
+        await users.enable_password(user.user_id)
+        return True
+
+    if not asyncio.run(enable()):
+        logger.error("There is no user with this email address")
+        return 1
+    return 0
+
+
 def _admin(command: str) -> _Run:
     """Run a command of the module `admin`."""
 
@@ -155,6 +176,13 @@ def _add_setup_commands(commands: _Commands) -> None:
         help="create the first administrator from app-admin-email and app-admin-password",
     )
     admin.set_defaults(run=_bootstrap_admin)
+
+    restore = commands.add_parser(
+        "enable-password",
+        help="let a user who lost all passkeys reset the password again",
+    )
+    restore.add_argument("email")
+    restore.set_defaults(run=_enable_password)
 
 
 def _add_session_commands(commands: _Commands) -> None:

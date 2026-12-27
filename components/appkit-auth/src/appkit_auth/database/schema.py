@@ -25,6 +25,9 @@ from appkit_auth.database.entities import (
     LoginThrottleEntity,
     OAuthAccountEntity,
     OAuthStateEntity,
+    PasskeyChallengeEntity,
+    PasskeyEntity,
+    PasskeyUserEntity,
     PasswordHistoryEntity,
     PasswordResetRequestEntity,
     PasswordResetTokenEntity,
@@ -46,6 +49,9 @@ _ENTITIES: tuple[type[Base], ...] = (
     PasswordHistoryEntity,
     PasswordResetRequestEntity,
     LoginThrottleEntity,
+    PasskeyUserEntity,
+    PasskeyEntity,
+    PasskeyChallengeEntity,
 )
 
 # Any number works, as long as every process uses the same one.

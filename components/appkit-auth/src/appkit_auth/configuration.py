@@ -1,11 +1,12 @@
 """Settings of the authentication, read from the `authentication` config section."""
 
+import re
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit, urlunsplit
 
-from pydantic import Field, SecretStr, ValidationInfo, field_validator
+from pydantic import Field, SecretStr, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings
 
 from appkit_auth.origins import DEFAULT_PORTS, exact_origin, origin_of
@@ -203,6 +204,40 @@ class JwtConfig(BaseConfig):
         return keys
 
 
+class PasskeyConfig(BaseConfig):
+    """Opt-in WebAuthn settings. RP IDs are hostnames, origins include a scheme."""
+
+    rp_id: str
+    rp_name: str = Field(min_length=1, max_length=100)
+    origins: list[str] = []
+    challenge_lifetime_seconds: int = Field(default=300, ge=30, le=600)
+
+    @field_validator("rp_id")
+    @classmethod
+    def _rp_id(cls, value: str) -> str:
+        value = value.lower()
+        if len(value) > 253 or not all(
+            re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", part)
+            for part in value.split(".")
+        ):
+            raise ValueError("Passkey rp_id must be a hostname without a port or path")
+        return value
+
+    def allowed_origins(self, frontend_url: str) -> list[str]:
+        origins = self.origins or [origin_of(frontend_url)]
+        for origin in origins:
+            exact_origin(origin)
+            parts = urlsplit(origin)
+            host = parts.hostname or ""
+            if parts.scheme != "https" and not (
+                parts.scheme == "http" and host == "localhost"
+            ):
+                raise ValueError("Passkeys need HTTPS, or HTTP on localhost")
+            if host != self.rp_id and not host.endswith(f".{self.rp_id}"):
+                raise ValueError("Passkey origins must belong to rp_id")
+        return origins
+
+
 class AuthConfiguration(BaseSettings):
     """Settings of the authentication backend.
 
@@ -257,6 +292,16 @@ class AuthConfiguration(BaseSettings):
 
     # JWT access tokens. Without these settings every JWT is refused.
     jwt: JwtConfig | None = None
+
+    passkeys: PasskeyConfig | None = None
+
+    @model_validator(mode="after")
+    def _check_passkeys(self) -> AuthConfiguration:
+        if self.passkeys is not None:
+            # Without the path prefix: an origin has no path, and Reflex apps load
+            # their settings before the prefix is known.
+            self.passkeys.allowed_origins(self.frontend_url or self.public_origin)
+        return self
 
     @field_validator("trusted_origins")
     @classmethod

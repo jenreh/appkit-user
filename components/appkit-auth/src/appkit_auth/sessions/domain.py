@@ -1,7 +1,7 @@
 """Login sessions and the rules for accepting them."""
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Final
 
@@ -46,6 +46,11 @@ class StoredSession:
     session_id: int
     user: User | None
     expires_at: datetime
+    created_at: datetime | None = None
+    """When the user signed in. Prolonging the session does not change it."""
+
+    def signed_in_within(self, age: timedelta, now: datetime) -> bool:
+        return self.created_at is not None and now - self.created_at <= age
 
     def check(self, now: datetime) -> SessionValidationResult:
         """Accept the session only before its expiry and for an active user."""

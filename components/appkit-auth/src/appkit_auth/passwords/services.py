@@ -115,6 +115,10 @@ class ResetMailer(Protocol):
         reset_type: PasswordResetType,
     ) -> bool: ...
 
+    async def send_security_notice(
+        self, to_email: str, user_name: str, notice: str
+    ) -> bool: ...
+
 
 class ResetTokenIssuer:
     """Creates reset tokens in the transaction of the caller."""
@@ -202,9 +206,13 @@ class PasswordResetService:
             user = await work.users.find(stored.user_id)
             if user is None:
                 return ConfirmResetOutcome.USER_NOT_FOUND
+            if user.passkey_only:
+                return ConfirmResetOutcome.INVALID_TOKEN
             # Another request may have used the token in the meantime.
             if not await work.reset_tokens.use(stored.token_id):
                 return ConfirmResetOutcome.INVALID_TOKEN
+            # Whoever had the password may have added a passkey.
+            user = user.model_copy(update={"passkey_review": True})
             await self._set_password(work, user, new_password, stored.reset_type)
         logger.info("Password reset: user_id=%s", user.user_id)
         return ConfirmResetOutcome.SUCCESS
@@ -242,6 +250,9 @@ class PasswordResetService:
             if user is None:
                 logger.info("Password reset requested for an unknown address")
                 return
+            if user.passkey_only:
+                run_in_background(self._mail_disabled(user))
+                return
             token = await self._tokens.issue(
                 work.reset_tokens, user, PasswordResetType.USER_INITIATED
             )
@@ -266,6 +277,24 @@ class PasswordResetService:
             logger.info("Password reset email sent: user_id=%s", user.user_id)
         else:
             logger.error("Password reset email not sent: user_id=%s", user.user_id)
+
+    async def _mail_disabled(self, user: User) -> None:
+        """A reset link would be a way around the passkeys, so there is none."""
+        mailer = self._find_mailer()
+        if mailer is None:
+            return
+        try:
+            await mailer.send_security_notice(
+                to_email=user.email,
+                user_name=get_name_from_email(user.email, user.name) or "",
+                notice=(
+                    "Es wurde ein neues Passwort angefordert. Für dein Konto ist "
+                    "die Anmeldung mit Passwort deaktiviert. Melde dich mit einem "
+                    "Passkey an oder wende dich an einen Administrator."
+                ),
+            )
+        except Exception:
+            logger.exception("Security notice failed: user_id=%s", user.user_id)
 
     @staticmethod
     async def _is_reused(work: PasswordUnitOfWork, user_id: int, password: str) -> bool:

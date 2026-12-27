@@ -16,7 +16,8 @@
 
 ## Features
 
-- Login with a password, or with GitHub, Microsoft Entra ID or Google
+- Login with a password, passkey, GitHub, Microsoft Entra ID or Google
+- [Passkey registration and management](https://github.com/jenreh/appkit-user/blob/main/docs/user/passkeys.md) with multiple credentials per user, and sign-in with passkeys only
 - Sessions in your database, with a cookie for browsers or a bearer token for other clients
 - JWT access tokens with a refresh token, if you need them
 - Roles and permissions, which you declare in code and check in your routes

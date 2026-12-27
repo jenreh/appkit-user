@@ -31,6 +31,9 @@ TABLES = {
     "auth_password_history",
     "auth_password_reset_requests",
     "auth_login_throttle",
+    "auth_passkey_users",
+    "auth_passkeys",
+    "auth_passkey_challenges",
 }
 RECORD = "auth_schema_version"
 

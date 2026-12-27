@@ -68,6 +68,10 @@ class User(BaseModel):
     is_admin: bool = False
     is_active: bool = True
     needs_password_reset: bool = False
+    passkey_only: bool = False
+    """The user signs in with passkeys only."""
+    passkey_review: bool = False
+    """The password was reset, so the user should check the passkeys."""
     roles: list[str] = []
 
     @field_validator("name", "avatar_url", mode="before")

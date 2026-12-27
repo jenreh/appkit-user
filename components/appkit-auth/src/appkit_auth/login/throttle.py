@@ -69,11 +69,18 @@ class LoginThrottle:
     def _digest(kind: str, value: str) -> str:
         return hashlib.sha256(f"{kind}:{value}".encode()).hexdigest()
 
-    def _keys(self, email: str, client: str) -> list[tuple[str, int]]:
+    def _keys(self, email: str | None, client: str) -> list[tuple[str, int]]:
         """Throttle keys of a login with the failure limit of each."""
-        keys = [
-            (self._digest("email", email.strip().lower()), self._config.max_attempts)
-        ]
+        keys = (
+            []
+            if email is None
+            else [
+                (
+                    self._digest("email", email.strip().lower()),
+                    self._config.max_attempts,
+                )
+            ]
+        )
         if client:
             keys.append(
                 (
@@ -83,7 +90,7 @@ class LoginThrottle:
             )
         return keys
 
-    async def begin_attempt(self, email: str, client: str = "") -> int:
+    async def begin_attempt(self, email: str | None, client: str = "") -> int:
         """Count a login attempt before its password is checked.
 
         Returns:
@@ -108,9 +115,12 @@ class LoginThrottle:
             counted.append(key)
         return 0
 
-    async def forgive(self, email: str, client: str = "") -> None:
+    async def forgive(self, email: str | None, client: str = "") -> None:
         """The password was correct: clear the email, give the client its try back."""
         if not self._config.enabled:
+            return
+        if email is None:
+            await self._give_back([key for key, _ in self._keys(None, client)])
             return
         email_key, *client_keys = [key for key, _ in self._keys(email, client)]
         async with self._unit_of_work() as work:

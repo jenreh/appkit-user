@@ -96,6 +96,29 @@ class EmailProviderBase(ABC):
             logger.exception("Failed to send password reset email: %s", e)
             return False
 
+    async def send_security_notice(
+        self, to_email: str, user_name: str, notice: str
+    ) -> bool:
+        """Tell a user about a change of the ways to sign in.
+
+        Returns:
+            True if the email was sent; False on any failure (never raises).
+        """
+        try:
+            html_body = self._render_template(
+                "security_notice.html",
+                user_name=user_name,
+                notice=notice,
+                year=datetime.now(UTC).year,
+                logo_url=get_auth_config().public_base_url,
+            )
+            return await self.send_email(
+                to_email, "Sicherheitshinweis zu deinem Konto | AppKit", html_body
+            )
+        except Exception as e:
+            logger.warning("Failed to send security notice: %s", e)
+            return False
+
     async def send_new_user_pending_email(
         self,
         to_email: str,

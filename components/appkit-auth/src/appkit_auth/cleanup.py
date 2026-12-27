@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 from appkit_auth.configuration import get_auth_config
 from appkit_auth.login.repositories import login_throttle_repo
+from appkit_auth.passkeys.repositories import SqlPasskeyChallenges
 from appkit_auth.sessions.repositories import session_repo
 from appkit_commons.database.session import get_asyncdb_session
 from appkit_commons.scheduler import (
@@ -40,6 +41,7 @@ class SessionCleanupService(ScheduledService):
         try:
             logger.info("Running session cleanup job")
             async with get_asyncdb_session() as session:
+                await SqlPasskeyChallenges(session).remove_expired(datetime.now(UTC))
                 count = await session_repo.delete_expired(session)
                 if count > 0:
                     logger.info("Cleaned up %d expired user sessions", count)

@@ -100,3 +100,52 @@ class TestFrontendUrl:
     def test_has_to_be_a_web_address(self, value: str) -> None:
         with pytest.raises(ValidationError, match="frontend_url"):
             _config(frontend_url=value)
+
+
+class TestPasskeys:
+    def test_disabled_by_default(self) -> None:
+        config = AuthConfiguration(server_url="https://example.com", server_port=443)
+        assert config.passkeys is None
+
+    @pytest.mark.parametrize(
+        "settings",
+        [
+            {"rp_id": "https://example.com"},
+            {"rp_id": "example.com:443"},
+            {"origins": ["https://evil.example"]},
+            {"origins": ["http://example.com"]},
+            {"origins": ["https://example.com/path"]},
+        ],
+    )
+    def test_rejects_unusable_relying_party(self, settings: dict) -> None:
+        with pytest.raises(ValueError):
+            AuthConfiguration(
+                server_url="https://example.com",
+                server_port=443,
+                passkeys={"rp_id": "example.com", "rp_name": "Test", **settings},
+            )
+
+    def test_loading_does_not_read_the_path_prefix(self, monkeypatch) -> None:
+        # A Reflex app may load its settings from rxconfig.py. The prefix comes
+        # from that file, so it cannot be read yet.
+        def unavailable() -> str:
+            raise AssertionError("the path prefix was read")
+
+        monkeypatch.setattr("appkit_auth.public_path._source", unavailable)
+
+        AuthConfiguration(
+            server_url="https://example.com",
+            server_port=443,
+            passkeys={"rp_id": "example.com", "rp_name": "Test"},
+        )
+
+    def test_defaults_to_frontend_origin(self) -> None:
+        config = AuthConfiguration(
+            server_url="https://api.example.com",
+            server_port=443,
+            frontend_url="https://app.example.com/base",
+            passkeys={"rp_id": "example.com", "rp_name": "Test"},
+        )
+        assert config.passkeys.allowed_origins(config.effective_frontend_url) == [
+            "https://app.example.com"
+        ]
