@@ -8,6 +8,9 @@
       }
     }
   },
+  "env": {
+    "PLAYWRIGHT_MCP_OUTPUT_DIR": ".cache/playwright-mcp"
+  },
   "enabledPlugins": {
     "jenreh-core@jenreh": true,
     "jenreh-python@jenreh": true,
