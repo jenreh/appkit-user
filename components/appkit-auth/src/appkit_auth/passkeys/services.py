@@ -117,6 +117,9 @@ class WebAuthnPort(Protocol):
         challenge: bytes,
     ) -> dict[str, Any]: ...
     def login_options(self, challenge: bytes) -> dict[str, Any]: ...
+    def accepted_credentials(
+        self, handle: bytes, credentials: list[StoredPasskey]
+    ) -> dict[str, Any]: ...
     def register(
         self, credential: dict[str, Any], challenge: bytes
     ) -> dict[str, Any]: ...
@@ -143,6 +146,7 @@ class PasskeyService:
         *,
         options_throttle: LoginThrottle,
         find_mailer: Callable[[], NoticeMailer | None],
+        signal_unknown: bool,
     ) -> None:
         self._work = unit_of_work
         self._webauthn = webauthn
@@ -153,6 +157,10 @@ class PasskeyService:
         self._lifetime = lifetime
         self._options_throttle = options_throttle
         self._find_mailer = find_mailer
+        # The error code tells the browser to remove the passkey.
+        self._unknown_code = (
+            "unknown_credential" if signal_unknown else "invalid_credential"
+        )
 
     async def begin_registration(self, token: str, browser: str) -> PasskeyOptions:
         async with self._work() as work:
@@ -194,6 +202,14 @@ class PasskeyService:
                 self._info(key)
                 for key in await work.passkeys.list_for_user(user.user_id)
             ]
+
+    async def accepted_credentials(self, token: str) -> dict[str, Any]:
+        """What the browser needs to hide the user's deleted passkeys."""
+        async with self._work() as work:
+            user = await self._current(work, token)
+            handle = await work.passkeys.handle(user.user_id)
+            keys = await work.passkeys.list_for_user(user.user_id)
+        return self._webauthn.accepted_credentials(handle, keys)
 
     async def rename(self, token: str, key_id: int, name: str) -> None:
         name = self._name(name)
@@ -310,7 +326,7 @@ class PasskeyService:
         async with self._work() as work:
             stored = await work.passkeys.find_credential(credential_id)
             if stored is None:
-                raise PasskeyError
+                raise PasskeyError(self._unknown_code)
             handle = await work.passkeys.handle(stored.user_id)
         count, backed_up = self._webauthn.authenticate(
             credential, pending.challenge, stored, handle

@@ -136,3 +136,14 @@ async def test_passkey_only_account_over_rest(browser) -> None:
     )
     assert response.status_code == 204
     assert (await browser.delete("/api/auth/passkeys")).status_code == 204
+
+
+async def test_accepted_passkeys_for_the_signal_api(browser) -> None:
+    assert (await browser.get("/api/auth/passkeys/accepted")).status_code == 401
+    session = await sign_in(await add_user())
+    browser.cookies.set("reflex_session", session.token)
+    response = await browser.get("/api/auth/passkeys/accepted")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json()["rpId"] == "testserver"
+    assert response.json()["allAcceptedCredentialIds"] == []

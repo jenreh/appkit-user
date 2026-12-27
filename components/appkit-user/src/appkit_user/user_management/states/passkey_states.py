@@ -10,7 +10,11 @@ from appkit_auth.passkeys import PasskeyError, PasskeyInfo
 from appkit_auth.passkeys.domain import password_removal_blocker
 from appkit_auth.wiring import get_passkey_service
 from appkit_user.authentication.decorators import is_authenticated
-from appkit_user.authentication.passkey_browser import browser_error, browser_script
+from appkit_user.authentication.passkey_browser import (
+    browser_error,
+    browser_script,
+    signal_script,
+)
 from appkit_user.authentication.states import UserSession
 from appkit_user.user_management.states.profile_states import ProfileState
 
@@ -83,6 +87,11 @@ class PasskeyProfileState(rx.State):
         self.passkey_only = account.passkey_only
         self.needs_review = account.review
 
+    async def _signal(self) -> EventSpec:
+        """Let the passkey provider hide the passkeys that are gone."""
+        accepted = await get_passkey_service().accepted_credentials(await self._token())
+        return rx.call_script(signal_script("signalAllAcceptedCredentials", accepted))
+
     @rx.event
     @is_authenticated
     async def load_passkeys(self) -> EventSpec | None:
@@ -91,6 +100,7 @@ class PasskeyProfileState(rx.State):
             return None
         try:
             await self._refresh()
+            return await self._signal()
         except Exception:
             self.error_message = "Passkeys konnten nicht geladen werden."
         return None
@@ -170,13 +180,13 @@ class PasskeyProfileState(rx.State):
 
     @rx.event
     @is_authenticated
-    async def delete_passkey(self, key_id: int) -> EventSpec | None:
+    async def delete_passkey(self, key_id: int) -> list[EventSpec] | None:
         self.is_loading = True
         try:
             await get_passkey_service().delete(await self._token(), key_id)
             await self._refresh()
             self.error_message = ""
-            return rx.toast.success("Passkey gelöscht.")
+            return [rx.toast.success("Passkey gelöscht."), await self._signal()]
         except Exception as error:
             self.error_message = _message(
                 error, "Passkey konnte nicht gelöscht werden."
@@ -203,12 +213,15 @@ class PasskeyProfileState(rx.State):
 
     @rx.event
     @is_authenticated
-    async def delete_all_passkeys(self) -> EventSpec:
-        return await self._change(
+    async def delete_all_passkeys(self) -> EventSpec | list[EventSpec]:
+        toast = await self._change(
             "delete_all",
             success="Alle Passkeys wurden entfernt.",
             failure="Die Passkeys konnten nicht entfernt werden.",
         )
+        if self.error_message:
+            return toast
+        return [toast, await self._signal()]
 
     @rx.event
     @is_authenticated

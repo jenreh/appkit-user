@@ -358,3 +358,44 @@ async def test_authenticator_counter_above_signed_32_bit_range(service) -> None:
         "1.2.3.4",
     )
     assert result.session is not None
+
+
+async def test_signal_data_lists_the_passkeys_of_the_current_user(service) -> None:
+    _, token, device, key = await enrolled(service)
+    await enrolled(service, "other@example.com")
+    assert await service.accepted_credentials(token) == {
+        "rpId": "testserver",
+        "userId": device.handle,
+        "allAcceptedCredentialIds": [encode(device.credential_id)],
+    }
+    await service.delete(token, key.id)
+    signal = await service.accepted_credentials(token)
+    assert signal["allAcceptedCredentialIds"] == []
+
+
+async def test_signal_data_needs_a_valid_session(service) -> None:
+    _, token, _, _ = await enrolled(service)
+    await get_session_service().revoke(token)
+    with pytest.raises(PasskeyError, match="not_authenticated"):
+        await service.accepted_credentials(token)
+
+
+@pytest.mark.parametrize(
+    ("signal_unknown", "code"),
+    [(True, "unknown_credential"), (False, "invalid_credential")],
+)
+async def test_login_with_a_passkey_the_server_does_not_know(
+    service, monkeypatch, signal_unknown: bool, code: str
+) -> None:
+    monkeypatch.setattr(get_auth_config().passkeys, "signal_unknown", signal_unknown)
+    _, token, device, key = await enrolled(service)
+    await service.delete(token, key.id)
+    service = get_passkey_service()
+    options = await service.begin_login("browser", "1.2.3.4")
+    with pytest.raises(PasskeyError, match=code):
+        await service.complete_login(
+            options.request_id,
+            "browser",
+            device.authenticate(options.options),
+            "1.2.3.4",
+        )

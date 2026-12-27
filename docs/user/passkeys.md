@@ -27,6 +27,7 @@ endpoints refuse passkey operations. No extra package or JavaScript CDN is neede
 | `rp_name` | required | App name shown by the browser |
 | `origins` | configured frontend origin | Exact origins allowed to complete WebAuthn operations |
 | `challenge_lifetime_seconds` | `300` | Lifetime of a pending request, between 30 and 600 seconds |
+| `signal_unknown` | `true` | Let the browser remove a passkey that a login doesn't know. See [Deleted passkeys](#deleted-passkeys) |
 
 New passkeys use the first algorithm that the authenticator supports: ML-DSA-65,
 ES384, ES256, EdDSA or RS256. The algorithm is stored with each passkey.
@@ -81,6 +82,24 @@ password manager. Existing sessions keep their normal lifetime.
 If your app builds its own profile, include `passkey_profile_section()` and
 `password_enable_section()` from
 `appkit_user.user_management.components.passkeys`.
+
+## Deleted passkeys
+
+The browser lists the passkeys that its passkey provider stores, not those in your
+database. The app uses the WebAuthn Signal API to keep the two in step:
+
+- The profile page reports the passkeys that the user still has, when it loads and
+  after a deletion. The provider can then hide the others.
+- A login with a passkey that the server doesn't know fails with
+  `unknown_credential`, and the provider can remove it.
+
+The provider decides what to do, and not every browser has the API, so a deleted
+passkey can still show up.
+
+> [!WARNING]
+> Set `signal_unknown: false` if another app with its own database uses the same
+> `rp_id`, e.g. two apps on `localhost`. Otherwise a login in one app can remove a
+> passkey of the other.
 
 ## Recent sign-in
 
@@ -182,6 +201,7 @@ app.include_router(passkey_router, prefix="/api")
 | POST | `/passkeys/login/options` | Start login and receive `request_id` and `options` |
 | POST | `/passkeys/login/verify` | Submit `request_id` and the browser's `credential`; set the normal session cookie |
 | GET | `/passkeys` | List the signed-in user's credentials |
+| GET | `/passkeys/accepted` | Get the argument of `signalAllAcceptedCredentials` |
 | POST | `/passkeys/register/options` | Start registration for the current session |
 | POST | `/passkeys/register/verify` | Submit `request_id`, `credential` and `name` |
 | PATCH | `/passkeys/{passkey_id}` | Change the display name with `{"name": "Work laptop"}` |

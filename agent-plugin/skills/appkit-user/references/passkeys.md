@@ -29,6 +29,11 @@ explicit WebAuthn origins and configure the existing REST CORS settings. An RP I
 change can invalidate saved credentials. Path prefixes isolate the app's sessions
 and storage keys, but do not create a separate WebAuthn domain.
 
+`signal_unknown` defaults to `true`: a login with a passkey that the server doesn't
+know fails with `unknown_credential`, and the browser can remove that passkey. Set it
+to `false` if another app with its own database uses the same `rp_id`. The profile
+page reports the remaining passkeys with the Signal API, also after a deletion.
+
 ## Reflex
 
 `login_form` has one step and never looks an email address up, so nobody can test
@@ -64,6 +69,7 @@ The router adds these paths below `/api/auth`:
 | POST | `/passkeys/login/options` | Get a browser-bound request ID and options |
 | POST | `/passkeys/login/verify` | Submit `request_id` and `credential`; set the normal session cookie |
 | GET | `/passkeys` | List the current user's passkeys |
+| GET | `/passkeys/accepted` | Get the argument of `signalAllAcceptedCredentials` |
 | POST | `/passkeys/register/options` | Begin enrollment for the current session |
 | POST | `/passkeys/register/verify` | Submit `request_id`, `credential` and `name` |
 | PATCH | `/passkeys/{passkey_id}` | Rename with `{"name": "Work laptop"}` |
@@ -91,6 +97,7 @@ when passkeys are not configured. Its API is:
 
 - `begin_registration(session_token, browser)` and
   `complete_registration(session_token, browser, request_id, credential, name)`.
+- `accepted_credentials(session_token)` for the browser's Signal API.
 - `list_passkeys(session_token)`, `account(session_token)`,
   `rename(session_token, passkey_id, name)`, `delete(session_token, passkey_id)`,
   `delete_all(session_token)` and `keep_passkeys(session_token)`.

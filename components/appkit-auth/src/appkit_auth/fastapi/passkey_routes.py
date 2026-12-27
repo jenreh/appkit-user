@@ -135,6 +135,13 @@ async def list_passkeys(credential: SentCredential) -> list[PasskeyInfo]:
         return await get_passkey_service().list_passkeys(credential.token)
 
 
+@passkey_router.get("/accepted", operation_id="passkey_accepted")
+async def accepted_passkeys(credential: SentCredential) -> dict[str, Any]:
+    """The argument of ``PublicKeyCredential.signalAllAcceptedCredentials``."""
+    with _errors():
+        return await get_passkey_service().accepted_credentials(credential.token)
+
+
 @passkey_router.post("/register/options", operation_id="passkey_register_options")
 async def register_options(
     credential: SentCredential, request: Request, response: Response

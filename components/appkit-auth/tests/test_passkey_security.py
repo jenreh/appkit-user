@@ -255,7 +255,7 @@ async def test_asking_for_passkeys_does_not_lock_an_office(service) -> None:
         )
 
     for _ in range(2):
-        with pytest.raises(PasskeyError, match="invalid_credential"):
+        with pytest.raises(PasskeyError, match="unknown_credential"):
             await wrong_answer()
     with pytest.raises(PasskeyError, match="locked"):
         await wrong_answer()

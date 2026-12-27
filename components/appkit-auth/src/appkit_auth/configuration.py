@@ -211,6 +211,11 @@ class PasskeyConfig(BaseConfig):
     rp_name: str = Field(min_length=1, max_length=100)
     origins: list[str] = []
     challenge_lifetime_seconds: int = Field(default=300, ge=30, le=600)
+    signal_unknown: bool = True
+    """Let the browser remove a passkey that a login doesn't know.
+
+    Turn off if another app with its own database uses the same ``rp_id``.
+    """
 
     @field_validator("rp_id")
     @classmethod

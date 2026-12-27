@@ -22,7 +22,11 @@ from appkit_auth.wiring import (
     get_session_validator,
 )
 from appkit_user.authentication.access import public_event
-from appkit_user.authentication.passkey_browser import browser_error, browser_script
+from appkit_user.authentication.passkey_browser import (
+    browser_error,
+    browser_script,
+    signal_script,
+)
 from appkit_user.authentication.route_access import LOGIN_ROUTE, welcome_route
 from appkit_user.configuration import get_user_config
 
@@ -417,6 +421,16 @@ class LoginState(UserSession):
                 str(getattr(self.router.session, "client_ip", "") or ""),
             )
             return self._answer_login(result)
+        except PasskeyError as error:
+            self.error_message = browser_error({})
+            config = get_auth_config().passkeys
+            if error.code != "unknown_credential" or config is None:
+                return []
+            signal = {
+                "rpId": config.rp_id,
+                "credentialId": str(credential["id"]),
+            }
+            return [rx.call_script(signal_script("signalUnknownCredential", signal))]
         except Exception:
             self.error_message = browser_error({})
             return []

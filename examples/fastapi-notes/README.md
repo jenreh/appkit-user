@@ -33,12 +33,18 @@ that an older version of the seed created with another password.
 ## Try passkeys
 
 After signing in, open **Profile**. Give a passkey a name and choose **Add passkey**.
-Follow the browser prompt. You can add several passkeys, rename them and delete them
-from this view. To replace one, add its replacement before deleting the old one.
+Follow the browser prompt. You can add several passkeys, rename them and delete them,
+one by one or all at once, from this view. To replace one, add its replacement before deleting the old one.
 
 Sign out, then choose the fingerprint button **Sign in with a passkey**.
 
-The example is configured for `http://localhost:8000`. If you change the port, update
+Add the passkey in this app, also if you already added one in the Reflex example. Both
+run on `localhost`, so the browser offers the passkeys of both, but each app has its own
+database and accepts only its own. Give them different names in your password manager, if
+it lets you, to tell them apart.
+
+The example is configured for `http://localhost:8000`. Uvicorn prints `127.0.0.1`, where
+browsers refuse these passkeys, so the app redirects that address to `localhost`. If you change the port, update
 `server_port` and `passkeys.origins` in `configuration/config.yaml`. For another host,
 also change `passkeys.rp_id` to its hostname and use HTTPS. Passkeys registered for
 `localhost` will not work on another host.

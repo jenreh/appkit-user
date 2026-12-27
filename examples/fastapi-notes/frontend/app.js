@@ -1,7 +1,7 @@
 // Shows the login or the notes, depending on what the API says about the session.
 
 import * as api from "./api.js";
-import { createPasskey, getPasskey, suggestPasskey } from "./passkeys.js";
+import { createPasskey, getPasskey, signalPasskeys, suggestPasskey } from "./passkeys.js";
 
 const PROLONG_EVERY_MS = 10 * 60 * 1000;
 
@@ -14,6 +14,7 @@ const ERRORS = {
   inactive: () => "An administrator has locked your account.",
   password_reset_required: () => "You have to set a new password first.",
   invalid_credential: () => "This passkey could not sign you in. Try again or use your password.",
+  unknown_credential: () => "This app does not know this passkey. Use another one or your password.",
   already_registered: () => "This passkey is already registered. Try another device.",
   invalid_name: () => "Give the passkey a name between 1 and 100 characters.",
   reauthentication_required: () => "Sign out and in again, then repeat this.",
@@ -43,12 +44,23 @@ function showLogin() {
   offerPasskey();
 }
 
+async function passkeyLogin(requestId, options, credential) {
+  try {
+    return await api.passkeyLogin(requestId, credential);
+  } catch (error) {
+    if (error.code === "unknown_credential") {
+      signalPasskeys("signalUnknownCredential", { rpId: options.rpId, credentialId: credential.id });
+    }
+    throw error;
+  }
+}
+
 // Signs in with a passkey that the user picks in the autofill of the email field.
 async function offerPasskey() {
   try {
     const { request_id, options } = await api.passkeyLoginOptions();
     const credential = await suggestPasskey(options);
-    if (credential) await showApp(await api.passkeyLogin(request_id, credential));
+    if (credential) await showApp(await passkeyLogin(request_id, options, credential));
   } catch (error) {
     // Dismissed, replaced by the button, expired or turned off: the form still works.
     if (error.code === "invalid_credential") $("login-error").textContent = errorText(error);
@@ -97,7 +109,7 @@ $("passkey-login").addEventListener("click", async () => {
   try {
     const { request_id, options } = await api.passkeyLoginOptions();
     const credential = await getPasskey(options);
-    await showApp(await api.passkeyLogin(request_id, credential));
+    await showApp(await passkeyLogin(request_id, options, credential));
   } catch (error) {
     $("login-error").textContent = errorText(error);
   } finally {
@@ -125,6 +137,8 @@ async function showPasskeys() {
   const passkeys = await api.listPasskeys();
   $("passkeys").replaceChildren(...passkeys.map(passkeyItem));
   $("no-passkeys").hidden = passkeys.length > 0;
+  $("delete-all-passkeys").hidden = passkeys.length === 0;
+  signalPasskeys("signalAllAcceptedCredentials", await api.acceptedPasskeys());
 }
 
 $("passkey-form").addEventListener("submit", (event) => {
@@ -146,6 +160,12 @@ $("passkey-form").addEventListener("submit", (event) => {
     }
   });
 });
+
+$("delete-all-passkeys").addEventListener("click", () => attempt(async () => {
+  if (!window.confirm("Delete all your passkeys in this app?")) return;
+  await api.deleteAllPasskeys();
+  await showPasskeys();
+}));
 
 function passkeyItem(key) {
   const created = new Date(key.created).toLocaleDateString();

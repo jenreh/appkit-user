@@ -13,6 +13,8 @@ app:
     server_port: 8000
     passkeys:
       rp_id: localhost
+      # The other example uses localhost too, with its own database.
+      signal_unknown: false
       rp_name: Team notes
       origins:
         - http://localhost:8000

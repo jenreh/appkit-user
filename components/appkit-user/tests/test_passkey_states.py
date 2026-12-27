@@ -148,3 +148,52 @@ def test_browser_options_do_not_interpret_display_name_as_reflex_code() -> None:
     event = rx.call_script(script)
     code = dict_of_args(event)["javascript_code"]._var_value
     assert code == script
+
+
+def _scripts(events: object) -> str:
+    """The JavaScript that the events run in the browser."""
+    from _events import dict_of_args
+
+    return " ".join(
+        dict_of_args(event)["javascript_code"]._var_value
+        for event in (events if isinstance(events, list) else [events])
+        if event is not None and "javascript_code" in dict_of_args(event)
+    )
+
+
+async def test_profile_signals_the_remaining_passkeys(tab) -> None:
+    token = await sign_in(tab, await add_user())
+    device = _device.Authenticator()
+    service = get_passkey_service()
+    options = await service.begin_registration(token, "tab")
+    key = await service.complete_registration(
+        token, "tab", options.request_id, device.register(options.options), "Laptop"
+    )
+    state = await tab.state(PasskeyProfileState)
+    loaded = _scripts(await state.load_passkeys())
+    assert "signalAllAcceptedCredentials" in loaded
+    assert device.handle in loaded
+    deleted = _scripts(await state.delete_passkey(key.id))
+    assert '"allAcceptedCredentialIds": []' in deleted
+    assert "signalAllAcceptedCredentials" in _scripts(await state.delete_all_passkeys())
+
+
+async def test_unknown_passkey_is_signalled_after_a_failed_login(
+    tab, monkeypatch
+) -> None:
+    issued = []
+    begin = PasskeyService.begin_login
+
+    async def record_options(self, *args) -> object:
+        issued.append(await begin(self, *args))
+        return issued[-1]
+
+    monkeypatch.setattr(PasskeyService, "begin_login", record_options)
+    device = _device.Authenticator()
+    device.handle = "c3RhbGU"
+    await tab.login.login_with_passkey()
+    events = await tab.login.finish_passkey_login(
+        {"credential": device.authenticate(issued[-1].options)}
+    )
+    assert "signalUnknownCredential" in _scripts(events)
+    assert tab.login.error_message

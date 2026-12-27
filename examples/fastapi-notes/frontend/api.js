@@ -41,11 +41,13 @@ export const passkeyLoginOptions = () => call("POST", "/auth/passkeys/login/opti
 export const passkeyLogin = (request_id, credential) =>
   call("POST", "/auth/passkeys/login/verify", { request_id, credential });
 export const listPasskeys = () => call("GET", "/auth/passkeys");
+export const acceptedPasskeys = () => call("GET", "/auth/passkeys/accepted");
 export const passkeyRegistrationOptions = () => call("POST", "/auth/passkeys/register/options");
 export const registerPasskey = (request_id, credential, name) =>
   call("POST", "/auth/passkeys/register/verify", { request_id, credential, name });
 export const renamePasskey = (id, name) => call("PATCH", `/auth/passkeys/${id}`, { name });
 export const deletePasskey = (id) => call("DELETE", `/auth/passkeys/${id}`);
+export const deleteAllPasskeys = () => call("DELETE", "/auth/passkeys");
 
 // These routes are in notes_api/routes.py.
 export const listNotes = () => call("GET", "/notes");

@@ -117,6 +117,7 @@ def get_passkey_service() -> PasskeyService:
             _options_limit(config.login_rate_limit), sql_unit_of_work, utc_now
         ),
         find_mailer=get_email_service,
+        signal_unknown=config.passkeys.signal_unknown,
     )
 
 

@@ -17,6 +17,21 @@ def _source() -> str:
     return files("appkit_user.authentication").joinpath("passkeys.js").read_text()
 
 
+def signal_script(
+    method: Literal["signalAllAcceptedCredentials", "signalUnknownCredential"],
+    data: dict[str, Any],
+) -> str:
+    """Tell the passkey provider what the server knows.
+
+    Not every browser has these methods, and Safari 26 may never answer, so the
+    script doesn't wait.
+    """
+    return (
+        f"void window.PublicKeyCredential?.{method}?.({json.dumps(data)})"
+        "?.catch(() => {})"
+    )
+
+
 def browser_script(
     options: dict[str, Any], operation: Literal["create", "get", "autofill"]
 ) -> str:

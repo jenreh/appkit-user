@@ -12,6 +12,7 @@ from webauthn import (
 )
 from webauthn.helpers import (
     base64url_to_bytes,
+    bytes_to_base64url,
     decode_credential_public_key,
     parse_registration_credential_json,
 )
@@ -86,6 +87,18 @@ class WebAuthn:
             )
         )
 
+    def accepted_credentials(
+        self, handle: bytes, credentials: list[StoredPasskey]
+    ) -> dict[str, Any]:
+        """The argument of ``signalAllAcceptedCredentials`` in the browser."""
+        return {
+            "rpId": self._config.rp_id,
+            "userId": bytes_to_base64url(handle),
+            "allAcceptedCredentialIds": [
+                bytes_to_base64url(c.credential_id) for c in credentials
+            ],
+        }
+
     def register(self, credential: dict[str, Any], challenge: bytes) -> dict[str, Any]:
         try:
             parsed = parse_registration_credential_json(credential)
@@ -135,7 +148,11 @@ class WebAuthn:
 
     @staticmethod
     def credential_id(credential: dict[str, Any]) -> bytes:
+        # The library turns any value into bytes, which would look like an unknown ID.
+        value = credential.get("id")
+        if not isinstance(value, str) or not value:
+            raise PasskeyError
         try:
-            return base64url_to_bytes(credential["id"])
-        except (ValueError, KeyError, TypeError) as error:
+            return base64url_to_bytes(value)
+        except (ValueError, TypeError) as error:
             raise PasskeyError from error
