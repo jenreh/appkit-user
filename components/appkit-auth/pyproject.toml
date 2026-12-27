@@ -1,7 +1,7 @@
 [project]
 name = "appkit-auth"
 version = "2.1.0"
-description = "Login, sessions, JWT, OAuth, roles and user management for FastAPI backends"
+description = "FastAPI authentication and user management: passkeys, OAuth2 (Google, GitHub, Microsoft Entra ID), password login, JWT, database sessions and RBAC"
 readme = "README.md"
 requires-python = ">=3.14"
 license = { text = "MIT" }
@@ -10,6 +10,8 @@ keywords = [
     "fastapi",
     "authentication",
     "authorization",
+    "login",
+    "password-reset",
     "user-management",
     "oauth2",
     "passkeys",
@@ -64,9 +66,10 @@ appkit-auth = "appkit_auth.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/jenreh/appkit-user"
-Documentation = "https://github.com/jenreh/appkit-user/tree/main/docs"
+Documentation = "https://github.com/jenreh/appkit-user/blob/main/docs/user/index.md"
 Repository = "https://github.com/jenreh/appkit-user"
 Issues = "https://github.com/jenreh/appkit-user/issues"
+Changelog = "https://github.com/jenreh/appkit-user/releases"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/appkit_auth"]
