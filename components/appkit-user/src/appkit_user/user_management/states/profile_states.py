@@ -66,6 +66,16 @@ class ProfileState(rx.State):
         self.current_password = password
 
     @rx.event
+    def clear_password_fields(self) -> None:
+        """Empty the new password and its meter."""
+        self._clear_new_password()
+
+    def _clear_new_password(self) -> None:
+        self.set_new_password("")  # type: ignore[operator]  # rx.event invoked directly
+        self.confirm_password = ""
+        self.password_error = ""
+
+    @rx.event
     async def handle_password_update(self) -> rx.event.EventSpec:
         """Change the signed-in user's password.
 
@@ -103,14 +113,7 @@ class ProfileState(rx.State):
             )
 
         self.current_password = ""
-        self.new_password = ""
-        self.confirm_password = ""
-        self.has_digit = False
-        self.has_length = False
-        self.has_lower = False
-        self.has_special = False
-        self.has_upper = False
-        self.strength_value = 0
+        self._clear_new_password()
 
         return rx.toast.info(
             "Password updated successfully. Please sign in again.",

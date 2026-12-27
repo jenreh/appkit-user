@@ -22,7 +22,8 @@ REST routes, and appkit-user builds on it.
 
 ## Features
 
-- Login with a password, or with GitHub, Microsoft Entra ID or Google
+- Login with a password, passkey, GitHub, Microsoft Entra ID or Google
+- [Passkey registration and management](https://github.com/jenreh/appkit-user/blob/main/docs/user/passkeys.md) with multiple credentials per user, and sign-in with passkeys only
 - Guards for pages, Reflex event handlers and REST routes that check the session in the database
 - Administrators approve new OAuth users before they get access
 - Ready-made pages and components for login, password reset, user administration and the user profile

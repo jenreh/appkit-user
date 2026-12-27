@@ -3,12 +3,14 @@ from typing import Any
 import reflex as rx
 
 import appkit_mantine as mn
-from appkit_user.authentication.components.components import password_rules_checklist
 from appkit_user.authentication.states import UserSession
-from appkit_user.user_management.states.profile_states import (
-    MIN_PASSWORD_LENGTH,
-    ProfileState,
+from appkit_user.user_management.components.passkeys import (
+    passkey_profile_section,
+    password_enable_section,
 )
+from appkit_user.user_management.components.password_section import password_section
+from appkit_user.user_management.states.passkey_states import PasskeyProfileState
+from appkit_user.user_management.states.profile_states import ProfileState
 
 
 def _status_row(label: str, active: bool = False) -> rx.Component:
@@ -116,93 +118,24 @@ def _personal_info_section() -> rx.Component:
 
 def _password_change_section() -> rx.Component:
     """Render the password change form section."""
-    return mn.grid(
-        mn.grid_col(
-            mn.stack(
-                mn.group(
-                    rx.icon("key-round", size=20),
-                    mn.title("Passwort ändern", size="h4"),
-                    align="center",
-                    gap="sm",
-                ),
-                mn.text(
-                    "Aktualisiere dein Passwort. Ein neues Passwort muss der "
-                    "Passwort-Richtlinie entsprechen:",
-                    size="sm",
-                    c="dimmed",
-                ),
-                mn.stack(
-                    password_rules_checklist(
-                        has_length=ProfileState.has_length,
-                        has_upper=ProfileState.has_upper,
-                        has_lower=ProfileState.has_lower,
-                        has_digit=ProfileState.has_digit,
-                        has_special=ProfileState.has_special,
-                        length_label=f"Mindestens {MIN_PASSWORD_LENGTH} Zeichen",
-                        upper_label="Mindestens ein Großbuchstabe",
-                        lower_label="Mindestens ein Kleinbuchstabe",
-                        digit_label="Mindestens eine Zahl",
-                        special_label="Mindestens ein Sonderzeichen",
-                    ),
-                    gap="xs",
-                    mt="md",
-                ),
-            ),
-            span={"base": 12, "md": 5},
+    return password_section(
+        title="Passwort ändern",
+        description=(
+            "Aktualisiere dein Passwort. Ein neues Passwort muss der "
+            "Passwort-Richtlinie entsprechen:"
         ),
-        mn.grid_col(
-            rx.form(
-                mn.stack(
-                    mn.password_input(
-                        label="Aktuelles Passwort",
-                        left_section=rx.icon("lock", size=16),
-                        placeholder="dein aktuelles Passwort",
-                        name="current_password",
-                        value=ProfileState.current_password,
-                        on_change=ProfileState.set_current_password,
-                        required=True,
-                    ),
-                    mn.password_input(
-                        label="Neues Passwort",
-                        left_section=rx.icon("lock-keyhole-open", size=16),
-                        placeholder="Dein neues Passwort...",
-                        value=ProfileState.new_password,
-                        on_change=ProfileState.set_new_password,
-                        required=True,
-                    ),
-                    rx.cond(
-                        ProfileState.strength_value > 0,
-                        mn.progress(
-                            value=ProfileState.strength_value,
-                            size="sm",
-                            radius="xl",
-                        ),
-                    ),
-                    mn.password_input(
-                        label="Passwort bestätigen",
-                        left_section=rx.icon("lock-keyhole", size=16),
-                        placeholder="bestätige dein neues Passwort",
-                        error=ProfileState.password_error,
-                        name="confirm_password",
-                        value=ProfileState.confirm_password,
-                        on_change=ProfileState.set_confirm_password,
-                        required=True,
-                    ),
-                    mn.button(
-                        "Passwort aktualisieren",
-                        type="submit",
-                        full_width=True,
-                    ),
-                    gap="md",
-                ),
-                on_submit=ProfileState.handle_password_update,
-                reset_on_submit=True,
-                class_name="w-full",
-            ),
-            span={"base": 12, "md": 7},
+        submit_label="Passwort aktualisieren",
+        on_submit=ProfileState.handle_password_update,
+        current_password=mn.password_input(
+            label="Aktuelles Passwort",
+            left_section=rx.icon("lock", size=16),
+            placeholder="dein aktuelles Passwort",
+            name="current_password",
+            value=ProfileState.current_password,
+            on_change=ProfileState.set_current_password,
+            custom_attrs={"autoComplete": "current-password"},
+            required=True,
         ),
-        gutter="xl",
-        w="100%",
     )
 
 
@@ -211,6 +144,11 @@ def user_profile_view(**kwargs: Any) -> rx.Component:
     return mn.stack(
         _personal_info_section(),
         mn.divider(my="md"),
-        _password_change_section(),
+        rx.cond(
+            PasskeyProfileState.passkey_only,
+            password_enable_section(),
+            _password_change_section(),
+        ),
+        passkey_profile_section(),
         **kwargs,
     )
