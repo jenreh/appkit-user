@@ -1,6 +1,7 @@
 """FastAPI adapter: dependencies and routers on top of the services."""
 
 from appkit_auth.fastapi.cookies import session_cookie_token
+from appkit_auth.fastapi.client_routes import client_token_router, clients_router
 from appkit_auth.fastapi.cors import add_cors
 from appkit_auth.fastapi.dependencies import (
     CurrentSession,
@@ -9,6 +10,8 @@ from appkit_auth.fastapi.dependencies import (
     SessionInfo,
     current_session,
     require_admin,
+    require_caller,
+    require_client,
     require_permission,
     require_role,
     require_session,
@@ -30,12 +33,16 @@ __all__ = [
     "SessionInfo",
     "add_cors",
     "auth_router",
+    "client_token_router",
+    "clients_router",
     "current_session",
     "jwt_router",
     "oauth_router",
     "passkey_router",
     "password_router",
     "require_admin",
+    "require_caller",
+    "require_client",
     "require_permission",
     "require_role",
     "require_session",

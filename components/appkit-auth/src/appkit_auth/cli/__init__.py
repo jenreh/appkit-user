@@ -154,6 +154,7 @@ def _parser() -> argparse.ArgumentParser:
     _add_session_commands(commands)
     _add_user_commands(commands)
     _add_role_commands(commands)
+    _add_client_commands(commands)
     return parser
 
 
@@ -262,6 +263,53 @@ def _add_role_commands(commands: _Commands) -> None:
         _add_user_argument(change)
         change.add_argument("role", nargs="+")
         change.set_defaults(run=_admin(f"roles {action}"))
+
+
+def _add_client_commands(commands: _Commands) -> None:
+    clients = commands.add_parser(
+        "clients", help="manage apps that sign in without a user. Needs a login"
+    )
+    actions = clients.add_subparsers(required=True, metavar="action")
+
+    listed = actions.add_parser("list", help="list clients by name")
+    listed.add_argument("--limit", type=_count, default=200, help="default: 200")
+    listed.add_argument("--offset", type=_count, default=0, help="default: 0")
+    listed.set_defaults(run=_admin("clients list"))
+
+    show = actions.add_parser("show", help="show one client")
+    show.add_argument("client_id")
+    show.set_defaults(run=_admin("clients show"))
+
+    create = actions.add_parser(
+        "create", help="register an app. Its secret is shown only now"
+    )
+    create.add_argument("name")
+    create.add_argument(
+        "--permission", action="append", default=[], help="can be given more than once"
+    )
+    create.set_defaults(run=_admin("clients create"))
+
+    update = actions.add_parser("update", help="change a client")
+    update.add_argument("client_id")
+    update.add_argument("--name")
+    update.add_argument(
+        "--permission",
+        action="append",
+        help="replaces all permissions. Can be given more than once",
+    )
+    update.add_argument("--active", action=argparse.BooleanOptionalAction)
+    update.set_defaults(run=_admin("clients update"))
+
+    rotate = actions.add_parser(
+        "rotate-secret", help="replace the secret. The old one stops working"
+    )
+    rotate.add_argument("client_id")
+    rotate.set_defaults(run=_admin("clients rotate-secret"))
+
+    delete = actions.add_parser("delete", help="delete a client for good")
+    delete.add_argument("client_id")
+    delete.add_argument("--yes", action="store_true", help="really delete it")
+    delete.set_defaults(run=_admin("clients delete"))
 
 
 def _add_user_argument(parser: argparse.ArgumentParser) -> None:

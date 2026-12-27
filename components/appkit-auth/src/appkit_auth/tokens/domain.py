@@ -1,4 +1,4 @@
-"""What an access token says about its user."""
+"""What an access token says about its user or client app."""
 
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -52,6 +52,15 @@ class AccessClaims:
             is_admin=self.is_admin,
             is_verified=self.is_verified,
         )
+
+
+@dataclass(frozen=True, slots=True)
+class ClientPrincipal:
+    """An app that acts for itself, as its access token names it."""
+
+    client_id: str
+    permissions: frozenset[str]
+    expires_at: datetime
 
 
 @dataclass(frozen=True, slots=True)

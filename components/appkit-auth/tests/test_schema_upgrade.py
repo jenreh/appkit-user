@@ -335,8 +335,8 @@ LATER_REVISION = """
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0004"
-down_revision = "0003"
+revision = "0005"
+down_revision = "0004"
 branch_labels = None
 depends_on = None
 
@@ -348,10 +348,10 @@ def upgrade() -> None:
 
 @pytest.fixture
 def later_revision(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
-    """A later appkit-user, which adds a column in revision 3."""
+    """A later appkit-user, which adds a column in revision 5."""
     scripts = tmp_path / "100% migrations"
     shutil.copytree(schema_migrations._SCRIPTS, scripts)
-    file = scripts / "versions" / "rev_0004_nickname.py"
+    file = scripts / "versions" / "rev_0005_nickname.py"
     file.write_text(LATER_REVISION)
     monkeypatch.setattr(schema_migrations, "_SCRIPTS", scripts)
     schema_migrations._scripts.cache_clear()
@@ -371,7 +371,7 @@ async def test_later_revisions_run_on_an_existing_database(
 
     await init_user_database()
 
-    assert revision(engine) == "0004"
+    assert revision(engine) == "0005"
     assert "nickname" in {c["name"] for c in inspect(engine).get_columns("auth_users")}
     assert emails(engine) == ["a@example.com"]
 
@@ -381,7 +381,7 @@ async def test_no_revision_runs_on_a_new_database(
 ) -> None:
     await init_user_database()
 
-    assert revision(engine) == "0004"
+    assert revision(engine) == "0005"
     columns = {c["name"] for c in inspect(engine).get_columns("auth_users")}
     assert "nickname" not in columns
 

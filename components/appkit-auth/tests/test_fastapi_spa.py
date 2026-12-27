@@ -102,6 +102,14 @@ class TestOpenApi:
             "auth_me",
             "auth_prolong",
             "auth_token",
+            "client_token",
+            "clients_create",
+            "clients_delete",
+            "clients_get",
+            "clients_list",
+            "clients_rotate_secret",
+            "clients_update",
+            "permissions_list",
             "jwt_refresh",
             "jwt_revoke",
             "jwt_token",
@@ -124,7 +132,13 @@ class TestOpenApi:
             for status in set(errors) - {"422"}:
                 content = operation["responses"][status]["content"]
                 reference = content["application/json"]["schema"]["$ref"]
-                assert reference.endswith("/ErrorResponse"), (name, status)
+                # The token endpoint of client apps answers as RFC 6749 says.
+                model = (
+                    "OAuthErrorResponse"
+                    if name == "client_token"
+                    else ("ErrorResponse")
+                )
+                assert reference.endswith(f"/{model}"), (name, status)
 
     def test_names_the_errors_of_a_guarded_route(self, schema: dict[str, Any]) -> None:
         responses = schema["paths"]["/api/users"]["get"]["responses"]

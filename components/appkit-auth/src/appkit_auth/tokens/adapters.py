@@ -2,13 +2,18 @@
 
 from datetime import UTC, datetime
 from typing import Any, Final
+from uuid import uuid4
 
 import jwt
 from cryptography.hazmat.primitives.asymmetric.ec import EllipticCurvePrivateKey
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictStr, ValidationError
 
 from appkit_auth.configuration import JwtConfig
-from appkit_auth.tokens.domain import AccessClaims, InvalidAccessTokenError
+from appkit_auth.tokens.domain import (
+    AccessClaims,
+    ClientPrincipal,
+    InvalidAccessTokenError,
+)
 
 __all__ = ["PyJwtCodec"]
 
@@ -30,7 +35,19 @@ class _Payload(BaseModel):
     is_verified: StrictBool
 
 
-_REQUIRED: Final = ["iss", "aud", "iat", *_Payload.model_fields]
+class _ClientPayload(BaseModel):
+    """A token of a client app. It has no user and no session."""
+
+    model_config = ConfigDict(frozen=True)
+
+    sub: StrictStr
+    client_id: StrictStr
+    scope: StrictStr
+    jti: StrictStr
+    exp: int
+
+
+_STANDARD: Final = ["iss", "aud", "iat"]
 
 
 class PyJwtCodec:
@@ -66,6 +83,47 @@ class PyJwtCodec:
             "is_admin": claims.is_admin,
             "is_verified": claims.is_verified,
         }
+        return self._sign(payload)
+
+    def encode_client(self, client: ClientPrincipal, issued_at: datetime) -> str:
+        return self._sign(
+            {
+                "iss": self._issuer,
+                "aud": self._config.audience,
+                "sub": client.client_id,
+                "client_id": client.client_id,
+                "scope": " ".join(sorted(client.permissions)),
+                "jti": str(uuid4()),
+                "iat": issued_at,
+                "exp": client.expires_at,
+            }
+        )
+
+    def decode(self, token: str) -> AccessClaims:
+        checked = self._checked(token, _Payload)
+        return AccessClaims(
+            user_id=checked.sub,
+            session_id=checked.sid,
+            name=checked.name,
+            email=checked.email,
+            roles=checked.roles,
+            is_admin=checked.is_admin,
+            is_verified=checked.is_verified,
+            expires_at=datetime.fromtimestamp(checked.exp, UTC),
+        )
+
+    def decode_client(self, token: str) -> ClientPrincipal:
+        """Raises ``InvalidAccessTokenError``, also for the token of a user."""
+        checked = self._checked(token, _ClientPayload)
+        if checked.sub != checked.client_id:
+            raise InvalidAccessTokenError("subject is not the client")
+        return ClientPrincipal(
+            client_id=checked.client_id,
+            permissions=frozenset(checked.scope.split()),
+            expires_at=datetime.fromtimestamp(checked.exp, UTC),
+        )
+
+    def _sign(self, payload: dict[str, Any]) -> str:
         return self._jwt.encode(
             payload,
             self._signing_key,
@@ -73,7 +131,7 @@ class PyJwtCodec:
             headers={"kid": self._config.key_id, "typ": _TYPE},
         )
 
-    def decode(self, token: str) -> AccessClaims:
+    def _checked[Payload: BaseModel](self, token: str, model: type[Payload]) -> Payload:
         try:
             header = jwt.get_unverified_header(token)
             key = self._keys.get(str(header.get("kid")))
@@ -90,23 +148,16 @@ class PyJwtCodec:
                 audience=self._config.audience,
                 issuer=self._issuer,
                 leeway=self._config.leeway_seconds,
-                options={"require": _REQUIRED, "strict_aud": True},
+                options={
+                    "require": [*_STANDARD, *model.model_fields],
+                    "strict_aud": True,
+                },
             )
-            checked = _Payload.model_validate(payload)
+            return model.model_validate(payload)
         except jwt.InvalidTokenError as error:
             raise InvalidAccessTokenError(type(error).__name__) from error
         except (ValidationError, ValueError) as error:
             raise InvalidAccessTokenError("malformed token") from error
-        return AccessClaims(
-            user_id=checked.sub,
-            session_id=checked.sid,
-            name=checked.name,
-            email=checked.email,
-            roles=checked.roles,
-            is_admin=checked.is_admin,
-            is_verified=checked.is_verified,
-            expires_at=datetime.fromtimestamp(checked.exp, UTC),
-        )
 
     def _load(self, key_id: str, secret: Any) -> Any:
         """A key object. An unusable key must not show up in the message."""

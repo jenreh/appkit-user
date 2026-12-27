@@ -6,6 +6,7 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from appkit_auth.access import AccessPolicy, RoleDefinition
+from appkit_auth.clients import Client, ClientName, NewSecret
 from appkit_auth.users import EMAIL_REGEX, User
 
 type EmailAddress = Annotated[
@@ -68,6 +69,21 @@ class UserUpdateRequest(_Request):
     is_active: bool | None = None
     needs_password_reset: bool | None = None
     roles: list[str] | None = None
+
+
+class ClientCreateRequest(_Request):
+    """A new client app."""
+
+    name: ClientName
+    permissions: list[str] = []
+
+
+class ClientUpdateRequest(_Request):
+    """Changes to a client. Fields that are missing or null stay as they are."""
+
+    name: ClientName | None = None
+    permissions: list[str] | None = None
+    is_active: bool | None = None
 
 
 class UserResponse(BaseModel):
@@ -147,3 +163,33 @@ class RoleResponse(BaseModel):
             group=role.group,
             permissions=sorted(role.permissions),
         )
+
+
+class ClientResponse(BaseModel):
+    """A client app. Its secret is never part of it."""
+
+    client_id: str
+    name: str
+    permissions: list[str]
+    is_active: bool
+    last_used_at: datetime | None
+
+    @classmethod
+    def of(cls, client: Client) -> Self:
+        return cls.model_validate(client.model_dump())
+
+
+class ClientSecretResponse(ClientResponse):
+    """A client with its new secret, which can't be read again."""
+
+    client_secret: str
+
+    @classmethod
+    def with_secret(cls, new: NewSecret) -> Self:
+        return cls(**new.client.model_dump(), client_secret=new.secret)
+
+
+class ClientTokenResponse(TokenResponse):
+    """The token of a client app. ``scope`` are its permissions."""
+
+    scope: str

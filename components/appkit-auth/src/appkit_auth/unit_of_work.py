@@ -5,6 +5,7 @@ from collections.abc import AsyncGenerator
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from appkit_auth.clients.repositories import SqlClientStore
 from appkit_auth.login.repositories import SqlThrottleStore
 from appkit_auth.oauth.repositories import SqlOAuthAccountStore, SqlOAuthStateStore
 from appkit_auth.passkeys.repositories import SqlPasskeyChallenges, SqlPasskeyStore
@@ -32,6 +33,7 @@ class SqlUnitOfWork:
         self.throttle = SqlThrottleStore(session)
         self.passkeys = SqlPasskeyStore(session)
         self.passkey_challenges = SqlPasskeyChallenges(session)
+        self.clients = SqlClientStore(session)
 
 
 @contextlib.asynccontextmanager

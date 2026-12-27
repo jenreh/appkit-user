@@ -322,6 +322,24 @@ class LoginThrottleEntity(Base):
     __table_args__ = (Index("idx_login_throttle_window_started", "window_started_at"),)
 
 
+class AuthClientEntity(Entity, Base):
+    """Another app that may sign in with its own secret."""
+
+    __tablename__ = "auth_clients"
+
+    client_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    # SHA-256 of the secret, which is long and random.
+    secret_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    permissions: Mapped[list[str]] = mapped_column(
+        ArrayType(), default=list, nullable=False
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    last_used_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
 class PasskeyUserEntity(Entity, Base):
     """Stable WebAuthn user handles, independent of email addresses."""
 

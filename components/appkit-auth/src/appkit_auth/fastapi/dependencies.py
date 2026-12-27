@@ -16,6 +16,7 @@ from appkit_auth.fastapi.credentials import (
 )
 from appkit_auth.fastapi.errors import api_error
 from appkit_auth.sessions import SessionStatus, SessionValidationResult
+from appkit_auth.tokens import ClientPrincipal
 from appkit_auth.users import User, is_pending_approval
 from appkit_auth.wiring import (
     get_access_policy,
@@ -30,6 +31,8 @@ __all__ = [
     "SessionInfo",
     "current_session",
     "require_admin",
+    "require_caller",
+    "require_client",
     "require_permission",
     "require_role",
     "require_session",
@@ -138,6 +141,73 @@ def require_permission(name: str) -> Callable[..., Awaitable[User]]:
         return user
 
     return check
+
+
+def require_client(permission: str) -> Callable[..., Awaitable[ClientPrincipal]]:
+    """A dependency for client apps with this permission. Users get 401.
+
+    The app sends an access token of the client credentials grant, which is
+    checked without the database. So it works until it expires, even if the
+    client has been disabled in the meantime::
+
+        client: Annotated[ClientPrincipal, Depends(require_client("report:read"))]
+    """
+
+    async def check(credential: SentCredential, request: Request) -> ClientPrincipal:
+        client = _client_of(credential)
+        if client is None:
+            raise not_authenticated(request, credential, "no client token")
+        return _permitted(client, permission, request)
+
+    return check
+
+
+def require_caller(
+    permission: str,
+) -> Callable[..., Awaitable[User | ClientPrincipal]]:
+    """A dependency for users and client apps that have this permission.
+
+    A user needs it as with ``require_permission``, a client app as with
+    ``require_client``::
+
+        caller: Annotated[
+            User | ClientPrincipal, Depends(require_caller("report:read"))
+        ]
+    """
+    check_user = require_permission(permission)
+
+    async def check(
+        credential: SentCredential, request: Request
+    ) -> User | ClientPrincipal:
+        client = _client_of(credential)
+        if client is not None:
+            return _permitted(client, permission, request)
+        return await check_user(await require_session(credential, request), request)
+
+    return check
+
+
+def _client_of(credential: Credential) -> ClientPrincipal | None:
+    if credential.kind is not CredentialKind.JWT:
+        return None
+    service = get_jwt_service()
+    return service.verify_client(credential.token) if service else None
+
+
+def _permitted(
+    client: ClientPrincipal, permission: str, request: Request
+) -> ClientPrincipal:
+    if permission in client.permissions:
+        return client
+    logger.warning(
+        "Request denied: path=%s client_id=%s lacks %s",
+        request.url.path,
+        client.client_id,
+        permission,
+    )
+    raise api_error(
+        status.HTTP_403_FORBIDDEN, "permission_denied", "You may not do this."
+    )
 
 
 async def _check_in_database(credential: Credential) -> SessionValidationResult:

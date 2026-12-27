@@ -67,7 +67,7 @@ layers = [
     "fastapi",
     "wiring",
     "unit_of_work | mail",
-    "passkeys",
+    "passkeys | clients",
     "login | oauth | tokens",
     "passwords",
     "sessions | access",

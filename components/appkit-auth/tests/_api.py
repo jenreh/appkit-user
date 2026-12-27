@@ -11,15 +11,20 @@ from appkit_auth.fastapi import (
     RequiredSession,
     add_cors,
     auth_router,
+    client_token_router,
+    clients_router,
     jwt_router,
     oauth_router,
     password_router,
+    require_caller,
+    require_client,
     require_permission,
     require_role,
     token_router,
     users_router,
 )
 from appkit_auth.sessions import IssuedSession
+from appkit_auth.tokens import ClientPrincipal
 from appkit_auth.users import User, UserCreate
 from appkit_auth.wiring import get_session_service, get_user_service
 from appkit_commons.testing import TEST_PASSWORD
@@ -40,6 +45,8 @@ def build_app() -> FastAPI:
         password_router,
         oauth_router,
         users_router,
+        clients_router,
+        client_token_router,
     ):
         app.include_router(router, prefix="/api")
 
@@ -73,6 +80,25 @@ def build_app() -> FastAPI:
         user: Annotated[User, Depends(require_permission("report:raed"))],
     ) -> dict[str, Any]:
         return {"email": user.email}
+
+    @app.get("/apps")
+    async def apps(
+        client: Annotated[ClientPrincipal, Depends(require_client("report:read"))],
+    ) -> dict[str, Any]:
+        return {"client_id": client.client_id}
+
+    @app.get("/either")
+    @app.post("/either")
+    async def either(
+        caller: Annotated[
+            User | ClientPrincipal, Depends(require_caller("report:read"))
+        ],
+    ) -> dict[str, Any]:
+        match caller:
+            case User():
+                return {"email": caller.email}
+            case _:
+                return {"client_id": caller.client_id}
 
     return app
 
