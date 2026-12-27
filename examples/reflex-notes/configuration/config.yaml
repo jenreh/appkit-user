@@ -11,6 +11,13 @@ app:
     # The address that users type into the browser.
     server_url: http://localhost
     server_port: 3000
+    passkeys:
+      rp_id: localhost
+      rp_name: Team notes
+      # The browser address in development and with `reflex run --env prod`.
+      origins:
+        - http://localhost:3000
+        - http://localhost:8010
     # Writes emails to the log, so you need no mail service.
     email_provider:
       provider: mock

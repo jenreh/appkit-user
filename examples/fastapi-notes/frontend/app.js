@@ -1,6 +1,7 @@
 // Shows the login or the notes, depending on what the API says about the session.
 
 import * as api from "./api.js";
+import { createPasskey, getPasskey, suggestPasskey } from "./passkeys.js";
 
 const PROLONG_EVERY_MS = 10 * 60 * 1000;
 
@@ -12,6 +13,11 @@ const ERRORS = {
   not_verified: () => "An administrator has to approve your account first.",
   inactive: () => "An administrator has locked your account.",
   password_reset_required: () => "You have to set a new password first.",
+  invalid_credential: () => "This passkey could not sign you in. Try again or use your password.",
+  already_registered: () => "This passkey is already registered. Try another device.",
+  invalid_name: () => "Give the passkey a name between 1 and 100 characters.",
+  reauthentication_required: () => "Sign out and in again, then repeat this.",
+  last_passkey: () => "Without a password you need a synced or a second passkey.",
   locked: ({ retryAfter }) =>
     `Too many failed logins. Try again in ${Math.ceil(retryAfter / 60)} minutes.`,
   permission_denied: () => "Your role does not allow this.",
@@ -26,12 +32,27 @@ function errorText(error) {
 
 function showLogin() {
   // Nobody should see the data of the last user.
-  for (const id of ["notes", "users", "user-name", "user-rights"]) {
+  for (const id of ["notes", "users", "user-name", "user-rights", "profile-name", "profile-email", "passkeys"]) {
     $(id).replaceChildren();
   }
   $("app").hidden = true;
   $("login").hidden = false;
+  $("passkey-form").reset();
+  $("message").textContent = "";
   $("email").focus();
+  offerPasskey();
+}
+
+// Signs in with a passkey that the user picks in the autofill of the email field.
+async function offerPasskey() {
+  try {
+    const { request_id, options } = await api.passkeyLoginOptions();
+    const credential = await suggestPasskey(options);
+    if (credential) await showApp(await api.passkeyLogin(request_id, credential));
+  } catch (error) {
+    // Dismissed, replaced by the button, expired or turned off: the form still works.
+    if (error.code === "invalid_credential") $("login-error").textContent = errorText(error);
+  }
 }
 
 async function showApp({ user, permissions }) {
@@ -40,6 +61,8 @@ async function showApp({ user, permissions }) {
   $("message").textContent = "";
   $("user-name").textContent = user.name;
   $("user-rights").textContent = user.is_admin ? "administrator" : user.roles.join(", ");
+  $("profile-name").textContent = user.name;
+  $("profile-email").textContent = user.email;
 
   // This only hides what the user can't do. The API checks the same rights again.
   $("note-form").hidden = !permissions.includes("note:write");
@@ -47,6 +70,7 @@ async function showApp({ user, permissions }) {
 
   await showNotes();
   if (user.is_admin) await showUsers();
+  await showPage();
 }
 
 $("login-form").addEventListener("submit", async (event) => {
@@ -66,6 +90,116 @@ $("logout").addEventListener("click", () => attempt(async () => {
   await api.logout();
   showLogin();
 }));
+
+$("passkey-login").addEventListener("click", async () => {
+  $("login-error").textContent = "";
+  $("passkey-login").disabled = true;
+  try {
+    const { request_id, options } = await api.passkeyLoginOptions();
+    const credential = await getPasskey(options);
+    await showApp(await api.passkeyLogin(request_id, credential));
+  } catch (error) {
+    $("login-error").textContent = errorText(error);
+  } finally {
+    $("passkey-login").disabled = false;
+  }
+});
+
+// --- Profile ------------------------------------------------------------------------
+
+async function showPage() {
+  const profile = window.location.hash === "#profile";
+  $("notes-view").hidden = profile;
+  $("profile-view").hidden = !profile;
+  for (const page of ["notes", "profile"]) {
+    $(page + "-link").setAttribute("aria-current", page === (profile ? "profile" : "notes") ? "page" : "false");
+  }
+  if (profile) await showPasskeys();
+}
+
+window.addEventListener("hashchange", () => {
+  if (!$("app").hidden) attempt(showPage);
+});
+
+async function showPasskeys() {
+  const passkeys = await api.listPasskeys();
+  $("passkeys").replaceChildren(...passkeys.map(passkeyItem));
+  $("no-passkeys").hidden = passkeys.length > 0;
+}
+
+$("passkey-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const submit = $("passkey-form").querySelector("button[type=submit]");
+  if (submit.disabled) return;
+  submit.disabled = true;
+  attempt(async () => {
+    try {
+      const name = $("passkey-name").value.trim();
+      if (!name) throw new Error("Give the passkey a name.");
+      const { request_id, options } = await api.passkeyRegistrationOptions();
+      const credential = await createPasskey(options);
+      await api.registerPasskey(request_id, credential, name);
+      $("passkey-name").value = "";
+      await showPasskeys();
+    } finally {
+      submit.disabled = false;
+    }
+  });
+});
+
+function passkeyItem(key) {
+  const created = new Date(key.created).toLocaleDateString();
+  const used = key.last_used_at ? new Date(key.last_used_at).toLocaleString() : "never";
+  const item = listItem(key.name, `Added ${created} · Last used: ${used}`);
+  const actions = document.createElement("div");
+  actions.className = "row";
+  actions.append(
+    button("Rename", `Rename ${key.name}`, () => editPasskey(item, key, actions)),
+    button("Delete", `Delete ${key.name}`, async () => {
+      if (!window.confirm(`Delete the passkey "${key.name}"?`)) return;
+      await api.deletePasskey(key.id);
+      await showPasskeys();
+    }),
+  );
+  item.append(actions);
+  return item;
+}
+
+function editPasskey(item, key, actions) {
+  actions.hidden = true;
+  const form = document.createElement("form");
+  form.className = "row";
+  const input = document.createElement("input");
+  input.value = key.name;
+  input.maxLength = 100;
+  input.required = true;
+  input.setAttribute("aria-label", `New name for ${key.name}`);
+  const save = document.createElement("button");
+  save.type = "submit";
+  save.textContent = "Save";
+  const cancel = button("Cancel", `Cancel renaming ${key.name}`, () => {
+    form.remove();
+    actions.hidden = false;
+    actions.querySelector("button").focus();
+  });
+  form.append(input, save, cancel);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (save.disabled) return;
+    save.disabled = true;
+    attempt(async () => {
+      try {
+        await api.renamePasskey(key.id, input.value.trim());
+        await showPasskeys();
+      } finally {
+        save.disabled = false;
+      }
+    });
+  });
+  item.append(form);
+  input.focus();
+  input.select();
+}
 
 // --- Notes --------------------------------------------------------------------------
 
@@ -145,7 +279,14 @@ function button(label, description, action) {
   element.className = "quiet";
   element.textContent = label;
   element.setAttribute("aria-label", description);
-  element.addEventListener("click", () => attempt(action));
+  element.addEventListener("click", () => attempt(async () => {
+    element.disabled = true;
+    try {
+      await action();
+    } finally {
+      element.disabled = false;
+    }
+  }));
   return element;
 }
 

@@ -11,6 +11,11 @@ app:
     # The address that users type into the browser.
     server_url: http://localhost
     server_port: 8000
+    passkeys:
+      rp_id: localhost
+      rp_name: Team notes
+      origins:
+        - http://localhost:8000
     # Browsers share cookies between all ports of a host. With a name of its own, the
     # cookie is not overwritten by another app on localhost.
     session_cookie_name: fastapi_notes_session

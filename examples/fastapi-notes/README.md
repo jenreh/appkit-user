@@ -15,6 +15,8 @@ uv run python -m notes_api.seed
 uv run uvicorn notes_api.main:app
 ```
 
+In the root of the repository, `task example:fastapi` does the same with one command.
+
 ## Sign in
 
 Open <http://localhost:8000> and sign in with these values:
@@ -27,6 +29,19 @@ All demo users have the password `Demo-Password-1`.
 If the login says that the email address or the password is wrong, run
 `uv run python -m notes_api.seed` again. It gives all demo users this password, also users
 that an older version of the seed created with another password.
+
+## Try passkeys
+
+After signing in, open **Profile**. Give a passkey a name and choose **Add passkey**.
+Follow the browser prompt. You can add several passkeys, rename them and delete them
+from this view. To replace one, add its replacement before deleting the old one.
+
+Sign out, then choose the fingerprint button **Sign in with a passkey**.
+
+The example is configured for `http://localhost:8000`. If you change the port, update
+`server_port` and `passkeys.origins` in `configuration/config.yaml`. For another host,
+also change `passkeys.rp_id` to its hostname and use HTTPS. Passkeys registered for
+`localhost` will not work on another host.
 
 ## Run the tests
 
