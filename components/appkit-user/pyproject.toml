@@ -6,13 +6,32 @@ readme = "README.md"
 requires-python = ">=3.14"
 license = { text = "MIT" }
 authors = [{ name = "Jens Rehpöhler" }]
-keywords = ["reflex", "authentication", "oauth", "sessions", "user-management", "appkit"]
+keywords = [
+    "reflex",
+    "fastapi",
+    "authentication",
+    "authorization",
+    "user-management",
+    "oauth2",
+    "passkeys",
+    "webauthn",
+    "jwt",
+    "rbac",
+    "session-management",
+    "microsoft-entra-id",
+    "oauth",
+    "sessions",
+    "appkit",
+]
 classifiers = [
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.14",
+    "Topic :: Internet :: WWW/HTTP :: Session",
+    "Topic :: Security",
+    "Topic :: System :: Systems Administration :: Authentication/Directory",
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Topic :: Software Development :: User Interfaces",
     "Typing :: Typed",

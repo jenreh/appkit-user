@@ -6,7 +6,22 @@ readme = "README.md"
 requires-python = ">=3.14"
 license = { text = "MIT" }
 authors = [{ name = "Jens Rehpöhler" }]
-keywords = ["fastapi", "authentication", "oauth", "jwt", "sessions", "rbac", "appkit"]
+keywords = [
+    "fastapi",
+    "authentication",
+    "authorization",
+    "user-management",
+    "oauth2",
+    "passkeys",
+    "webauthn",
+    "jwt",
+    "rbac",
+    "session-management",
+    "microsoft-entra-id",
+    "oauth",
+    "sessions",
+    "appkit",
+]
 classifiers = [
     "Framework :: FastAPI",
     "Intended Audience :: Developers",
@@ -15,6 +30,8 @@ classifiers = [
     "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.14",
     "Topic :: Internet :: WWW/HTTP :: Session",
+    "Topic :: Security",
+    "Topic :: System :: Systems Administration :: Authentication/Directory",
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Typing :: Typed",
 ]
