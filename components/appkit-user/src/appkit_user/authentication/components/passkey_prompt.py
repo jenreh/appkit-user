@@ -65,7 +65,7 @@ def _review() -> rx.Component:
 
 def passkey_prompt() -> rx.Component:
     """Include it on pages for signed-in users. ``authenticated_page`` does."""
-    return rx.box(
+    return mn.box(
         mn.modal(
             rx.cond(PasskeyPromptState.kind == "review", _review(), _enroll()),
             title=rx.cond(

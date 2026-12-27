@@ -1,17 +1,16 @@
 import reflex as rx
 
+import appkit_mantine as mn
 from appkit_auth.configuration import OAuthProvider
 from appkit_user.authentication.components import oauth_login_splash
 from appkit_user.authentication.states import LoginState
 
 
 def page(provider: OAuthProvider) -> rx.Component:
-    return rx.theme(
-        rx.center(
-            oauth_login_splash(provider),
-            class_name="splash-container",
-        ),
-        has_background=True,
+    return mn.center(
+        oauth_login_splash(provider),
+        class_name="splash-container",
+        w="100%",
     )
 
 

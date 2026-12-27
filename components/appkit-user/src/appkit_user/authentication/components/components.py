@@ -93,6 +93,17 @@ def themed_logo(light: str, dark: str, **kwargs: Any) -> rx.Component:
     )
 
 
+def app_link(label: str, href: str, **kwargs: Any) -> rx.Component:
+    """Mantine link to a page of the app, without loading the whole app again."""
+    # rx.link navigates in the browser and adds the path prefix of the app. The
+    # anchor inside is a span, because links must not be nested.
+    return rx.link(
+        mn.anchor(label, custom_attrs={"component": "span"}, **kwargs),
+        href=href,
+        underline="none",
+    )
+
+
 def default_fallback(
     message: str = "Du hast nicht die notwendigen Rechte, um diese Inhalte zu sehen!",
 ) -> rx.Component:
@@ -102,7 +113,7 @@ def default_fallback(
             mn.title(message, size="h3"),
             mn.text(
                 "Melde dich an, um fortzufahren. ",
-                rx.link("Anmelden", href="/login", text_decoration="underline"),
+                app_link("Anmelden", "/login", inherit=True, underline="always"),
             ),
             padding="xl",
             with_border=True,

@@ -89,47 +89,35 @@ def user_form_fields(user: User | None = None) -> rx.Component:
     status_fields = [
         mn.stack(
             mn.divider(label="Status", size="xs", w="100%", my="xs"),
-            mn.flex(
-                mn.box(
-                    mn.switch(
-                        label="Aktiv",
-                        name="is_active",
-                        default_checked=(
-                            user.is_active
-                            if is_edit_mode and user.is_active is not None
-                            else True  # Default True for new users
-                        ),
-                        size="sm",
-                    ),
-                    class_name="w-[50%] max-w-[50%] flex-grow",
+            mn.switch(
+                label="Aktiv",
+                name="is_active",
+                default_checked=(
+                    user.is_active
+                    if is_edit_mode and user.is_active is not None
+                    else True  # Default True for new users
                 ),
-                mn.box(
-                    mn.switch(
-                        label="Verifiziert",
-                        name="is_verified",
-                        default_checked=(
-                            user.is_verified
-                            if is_edit_mode and user.is_verified is not None
-                            else True  # Default True for new users created by admin
-                        ),
-                        size="sm",
-                    ),
-                    class_name="w-[50%] max-w-[50%] flex-grow",
+                size="sm",
+            ),
+            mn.switch(
+                label="Verifiziert",
+                name="is_verified",
+                default_checked=(
+                    user.is_verified
+                    if is_edit_mode and user.is_verified is not None
+                    else True  # Default True for new users created by admin
                 ),
-                mn.box(
-                    mn.switch(
-                        label="Superuser",
-                        name="is_admin",
-                        default_checked=(
-                            user.is_admin
-                            if is_edit_mode and user.is_admin is not None
-                            else False
-                        ),
-                        size="sm",
-                    ),
-                    class_name="w-[50%] max-w-[50%] flex-grow",
+                size="sm",
+            ),
+            mn.switch(
+                label="Superuser",
+                name="is_admin",
+                default_checked=(
+                    user.is_admin
+                    if is_edit_mode and user.is_admin is not None
+                    else False
                 ),
-                class_name="w-full flex-wrap gap-2",
+                size="sm",
             ),
             mn.space(h="2rem"),
             align="stretch",

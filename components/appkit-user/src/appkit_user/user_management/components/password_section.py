@@ -92,7 +92,6 @@ def password_section(
                     gap="md",
                 ),
                 on_submit=on_submit,
-                class_name="w-full",
             ),
             span={"base": 12, "md": 7},
         ),

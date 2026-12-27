@@ -6,7 +6,10 @@ import reflex as rx
 import appkit_mantine as mn
 from appkit_auth.configuration import OAuthProvider
 from appkit_auth.public_path import public_path
-from appkit_user.authentication.components.components import themed_logo
+from appkit_user.authentication.components.components import (
+    app_link,
+    themed_logo,
+)
 from appkit_user.authentication.states import LoginState
 
 logger = logging.getLogger(__name__)
@@ -15,6 +18,18 @@ logger = logging.getLogger(__name__)
 def _icon_src(name: str) -> str:
     """Icon URL with the app path prefix, so it resolves below the site root."""
     return public_path(f"/icons/{name}")
+
+
+def _color_mode_button() -> rx.Component:
+    """Switch between light and dark mode."""
+    return mn.action_icon(
+        rx.color_mode_cond(rx.icon("sun", size=18), rx.icon("moon", size=18)),
+        on_click=rx.toggle_color_mode,
+        variant="subtle",
+        color="gray",
+        opacity="0.8",
+        aria_label="Farbschema wechseln",
+    )
 
 
 def oauth_button(
@@ -36,7 +51,7 @@ def oauth_button(
         mn.button(
             text,
             left_section=icon,
-            right_section=rx.el.span(),
+            right_section=mn.box(),
             loading=LoginState.is_loading,
             on_click=LoginState.login_with_provider(provider),
             **kwargs,
@@ -62,7 +77,7 @@ def oauth_login_splash(
                 ),
                 mn.group(
                     mn.text(message.format(provider=provider)),
-                    rx.spinner(),
+                    mn.loader(size="sm"),
                     gap="lg",
                 ),
             ),
@@ -134,13 +149,8 @@ def login_form(logo: str, logo_dark: str, margin_left: str = "0px") -> rx.Compon
                             loading=LoginState.is_loading,
                         ),
                         mn.group(
-                            rx.link(
-                                mn.text(
-                                    "Passwort vergessen?",
-                                    size="sm",
-                                    c="blue",
-                                ),
-                                href="/password-reset",
+                            app_link(
+                                "Passwort vergessen?", "/password-reset", size="sm"
                             ),
                             justify="flex-end",
                             w="100%",
@@ -149,7 +159,6 @@ def login_form(logo: str, logo_dark: str, margin_left: str = "0px") -> rx.Compon
                     ),
                     on_submit=LoginState.login_with_password,
                     on_mount=LoginState.offer_passkey_autofill,
-                    class_name="w-full",
                 ),
                 rx.cond(
                     LoginState.enable_github_oauth
@@ -164,7 +173,7 @@ def login_form(logo: str, logo_dark: str, margin_left: str = "0px") -> rx.Compon
                             mn.button(
                                 "Mit Passkey anmelden",
                                 left_section=rx.icon("fingerprint", size=20),
-                                right_section=rx.el.span(),
+                                right_section=mn.box(),
                                 on_click=LoginState.login_with_passkey,
                                 loading=LoginState.is_loading,
                                 variant="default",
@@ -226,7 +235,7 @@ def login_form(logo: str, logo_dark: str, margin_left: str = "0px") -> rx.Compon
                     ),
                 ),
                 mn.group(
-                    rx.color_mode.button(style={"opacity": "0.8", "scale": "0.95"}),
+                    _color_mode_button(),
                     justify="flex-end",
                 ),
                 gap="lg",
