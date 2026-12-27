@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 296" width="960" height="296" role="img" aria-labelledby="title desc">
+  <title id="title">The life of a session</title>
+  <desc id="desc">A login creates a session. Use renews it. After 25 minutes without use it ends. Logout, a locked account, a lost role or a new password end it at once.</desc>
+  <style>
+    .bg { fill: #f6f7fb; stroke: #e3e6ee; }
+    .card { fill: #ffffff; stroke: #e0e4ee; }
+    .icon { fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .track { stroke: #cfd5e3; stroke-width: 4; stroke-linecap: round; }
+    text { font: 15.5px Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #555e74; }
+    .h { font-size: 19px; font-weight: 650; fill: #182036; }
+    .big { font-size: 54px; font-weight: 700; letter-spacing: -2px; }
+    .unit { font-size: 17px; font-weight: 600; fill: #182036; }
+    .tag { font-size: 12.5px; font-weight: 700; letter-spacing: 1.2px; }
+    .white { fill: #ffffff; font-weight: 700; font-size: 13px; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; fill: #2c3550; }
+    .indigo { fill: #4453b8; } .s-indigo { stroke: #4453b8; } .t-indigo { fill: #eceefb; } .teal { fill: #127a70; } .s-teal { stroke: #127a70; } .t-teal { fill: #e3f4f1; } .gold { fill: #8f6c24; } .s-gold { stroke: #8f6c24; } .t-gold { fill: #f8f0dd; } .rose { fill: #a9443d; } .s-rose { stroke: #a9443d; } .t-rose { fill: #fbeae8; } .violet { fill: #7443a8; } .s-violet { stroke: #7443a8; } .t-violet { fill: #f2eafa; } .blue { fill: #1d6aa5; } .s-blue { stroke: #1d6aa5; } .t-blue { fill: #e4f0fa; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #171a23; stroke: #2b3040; }
+      .card { fill: #212634; stroke: #343b50; }
+      .track { stroke: #3b4257; }
+      text { fill: #a9b1c6; }
+      .h, .unit { fill: #eef0f7; }
+      .white { fill: #12151d; }
+      .code { fill: #d5dbec; }
+      .indigo { fill: #9aa7f5; } .s-indigo { stroke: #9aa7f5; } .t-indigo { fill: #262c4a; } .teal { fill: #5fd0c3; } .s-teal { stroke: #5fd0c3; } .t-teal { fill: #173634; } .gold { fill: #e0bd72; } .s-gold { stroke: #e0bd72; } .t-gold { fill: #3a301c; } .rose { fill: #f0a099; } .s-rose { stroke: #f0a099; } .t-rose { fill: #40262a; } .violet { fill: #c4a0ef; } .s-violet { stroke: #c4a0ef; } .t-violet { fill: #332745; } .blue { fill: #7fc1f2; } .s-blue { stroke: #7fc1f2; } .t-blue { fill: #18303f; }
+    }
+  </style>
+  <rect class="bg" x=".5" y=".5" width="959" height="295" rx="18"/>
+  <text x="36" y="46" class="h" text-anchor="start">The life of a session</text>
+  <line class="track" x1="96" y1="120" x2="864" y2="120"/>
+  <circle class="t-indigo" cx="96" cy="120" r="32"/>
+  <g class="icon s-indigo" transform="translate(75.78947368421052 99.78947368421052) scale(1.684)"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="m10 8 4 4-4 4"/><path d="M14 12H4"/></g>
+  <text x="96" y="184" class="h" text-anchor="middle">Sign in</text>
+  <text x="96" y="210" text-anchor="middle">The app creates the</text>
+  <text x="96" y="230" text-anchor="middle">session and a cookie.</text>
+  <circle class="t-teal" cx="352" cy="120" r="32"/>
+  <g class="icon s-teal" transform="translate(331.7894736842105 99.78947368421052) scale(1.684)"><path d="M20 11a8 8 0 0 0-14-4.500L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14 4.500l2-2.500"/><path d="M20 20v-5h-5"/></g>
+  <text x="352" y="184" class="h" text-anchor="middle">In use</text>
+  <text x="352" y="210" text-anchor="middle">A page in use renews</text>
+  <text x="352" y="230" text-anchor="middle">it every 10 minutes.</text>
+  <circle class="t-gold" cx="608" cy="120" r="32"/>
+  <g class="icon s-gold" transform="translate(587.7894736842105 99.78947368421052) scale(1.684)"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g>
+  <text x="608" y="184" class="h" text-anchor="middle">No use</text>
+  <text x="608" y="210" text-anchor="middle">The clock runs for</text>
+  <text x="608" y="230" text-anchor="middle">25 minutes.</text>
+  <circle class="t-rose" cx="864" cy="120" r="32"/>
+  <g class="icon s-rose" transform="translate(843.7894736842105 99.78947368421052) scale(1.684)"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="m16 8 4 4-4 4"/><path d="M20 12h-10"/></g>
+  <text x="864" y="184" class="h" text-anchor="middle">Ended</text>
+  <text x="864" y="210" text-anchor="middle">The user signs in</text>
+  <text x="864" y="230" text-anchor="middle">again.</text>
+  <text x="36" y="270" text-anchor="start">Logout, a locked account, a lost role or a new password end it at once.</text>
+
+</svg>

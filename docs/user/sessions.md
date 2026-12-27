@@ -1,7 +1,10 @@
 # Sessions
 
-A login creates a row in the table `auth_sessions`. The row decides whether the
-session is valid, so a deleted row signs the user out.
+A session keeps a user signed in between two requests. Each login creates a row in the
+table `auth_sessions`. The session is valid as long as this row exists and has not expired,
+so you sign a user out by deleting the row.
+
+![A login creates a session. Use renews it. After 25 minutes without use it ends. Logout, a locked account, a lost role or a new password end it at once](../diagrams/info-session.svg)
 
 A browser keeps the token of the session in a cookie. In a Reflex app it is also in the
 local storage. In a FastAPI app, scripts can't read the cookie.
@@ -45,3 +48,8 @@ without HTTPS under another host name.
 
 The name is `reflex_session`. An app with a [path prefix](path-prefix.md) gets its
 own name.
+
+## Next steps
+
+- [Protect pages and events](access.md)
+- [Change the session times](configuration.md#sessions)

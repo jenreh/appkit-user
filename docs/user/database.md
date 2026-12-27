@@ -25,6 +25,8 @@ with [`user_database_lifespan`](fastapi.md#3-write-the-app). The app answers req
 after that. If the upgrade fails, nothing is changed and the
 app does not start.
 
+![At the start the app compares the database with its revision. Outdated tables are upgraded in one transaction if auto_migrate is on. If it is off or the upgrade fails, the app does not start](../diagrams/database-upgrade.svg)
+
 You can run the same upgrade by hand, for example before you create the first
 administrator:
 

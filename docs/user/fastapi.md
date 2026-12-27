@@ -6,6 +6,8 @@ sessions, roles and a user administration. It does not need Reflex. For a Reflex
 
 The [FastAPI example](../examples/fastapi.md) is a finished app with a JavaScript frontend.
 
+![Install, configure, write the app, create the administrator and start](../diagrams/info-quickstart-fastapi.svg)
+
 ## 1. Install
 
 ```sh
@@ -203,8 +205,8 @@ curl -d "username=ada@example.com" --data-urlencode "password=$PASSWORD" \
 
 ### JWT
 
-A JWT is a signed text that names the user and the roles. Your app accepts it without a
-look into the database.
+A JWT (JSON Web Token) is a signed text that names the user and the roles. Your app checks
+the signature and does not look into the database.
 
 ![A client signs in and gets an access token and a refresh token. The API checks the access token without the database. After 5 minutes the client exchanges the refresh token for two new tokens](../diagrams/jwt.svg)
 

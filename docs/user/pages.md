@@ -137,3 +137,8 @@ mn.text(UserSession.user.email)
 
 The fields are `user_id`, `name`, `email`, `avatar_url`, `roles`, `is_active`,
 `is_admin`, `is_verified` and `needs_password_reset`.
+
+## Next steps
+
+- [Protect handlers and routes](access.md)
+- [Add the user table](users.md)

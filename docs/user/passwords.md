@@ -1,5 +1,8 @@
 # Passwords and emails
 
+This page explains which passwords are accepted, how users reset a forgotten password and
+how the app sends emails.
+
 ## Password rules
 
 A password has at least 12 characters, with an upper case letter, a lower case
@@ -13,6 +16,8 @@ You need the two password pages from
 [Pages and layouts](pages.md#login-password-reset-and-welcome) and an email
 provider. The user enters an email address and gets a link. The link works once
 and only for 30 minutes.
+
+![The user asks for a reset link. The app always shows the same answer and sends the link only to a registered address within the limit. The user sets a new password, the app checks the link and the rules, saves it and ends all sessions](../diagrams/password-reset.svg)
 
 The page always shows the same answer, so nobody can find out which addresses are
 registered. After 3 requests per hour for one address, no more emails are sent.
@@ -89,3 +94,8 @@ attempt back.
 > Behind a proxy, set `trusted_proxy_hops` in the settings of Reflex to the number
 > of proxies. Otherwise all users have the address of the proxy and lock each
 > other out. For FastAPI see [Behind a proxy](fastapi.md#behind-a-proxy).
+
+## Next steps
+
+- [Add passkeys](passkeys.md)
+- [All email settings](configuration.md#passwords-and-emails)

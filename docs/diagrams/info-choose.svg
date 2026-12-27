@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 338" width="960" height="338" role="img" aria-labelledby="title desc">
+  <title id="title">Which package do you need</title>
+  <desc id="desc">For a REST API or a single-page app install appkit-auth. For a Reflex web app install appkit-user, which installs appkit-auth.</desc>
+  <style>
+    .bg { fill: #f6f7fb; stroke: #e3e6ee; }
+    .card { fill: #ffffff; stroke: #e0e4ee; }
+    .icon { fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .track { stroke: #cfd5e3; stroke-width: 4; stroke-linecap: round; }
+    text { font: 15.5px Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #555e74; }
+    .h { font-size: 19px; font-weight: 650; fill: #182036; }
+    .big { font-size: 54px; font-weight: 700; letter-spacing: -2px; }
+    .unit { font-size: 17px; font-weight: 600; fill: #182036; }
+    .tag { font-size: 12.5px; font-weight: 700; letter-spacing: 1.2px; }
+    .white { fill: #ffffff; font-weight: 700; font-size: 13px; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; fill: #2c3550; }
+    .indigo { fill: #4453b8; } .s-indigo { stroke: #4453b8; } .t-indigo { fill: #eceefb; } .teal { fill: #127a70; } .s-teal { stroke: #127a70; } .t-teal { fill: #e3f4f1; } .gold { fill: #8f6c24; } .s-gold { stroke: #8f6c24; } .t-gold { fill: #f8f0dd; } .rose { fill: #a9443d; } .s-rose { stroke: #a9443d; } .t-rose { fill: #fbeae8; } .violet { fill: #7443a8; } .s-violet { stroke: #7443a8; } .t-violet { fill: #f2eafa; } .blue { fill: #1d6aa5; } .s-blue { stroke: #1d6aa5; } .t-blue { fill: #e4f0fa; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #171a23; stroke: #2b3040; }
+      .card { fill: #212634; stroke: #343b50; }
+      .track { stroke: #3b4257; }
+      text { fill: #a9b1c6; }
+      .h, .unit { fill: #eef0f7; }
+      .white { fill: #12151d; }
+      .code { fill: #d5dbec; }
+      .indigo { fill: #9aa7f5; } .s-indigo { stroke: #9aa7f5; } .t-indigo { fill: #262c4a; } .teal { fill: #5fd0c3; } .s-teal { stroke: #5fd0c3; } .t-teal { fill: #173634; } .gold { fill: #e0bd72; } .s-gold { stroke: #e0bd72; } .t-gold { fill: #3a301c; } .rose { fill: #f0a099; } .s-rose { stroke: #f0a099; } .t-rose { fill: #40262a; } .violet { fill: #c4a0ef; } .s-violet { stroke: #c4a0ef; } .t-violet { fill: #332745; } .blue { fill: #7fc1f2; } .s-blue { stroke: #7fc1f2; } .t-blue { fill: #18303f; }
+    }
+  </style>
+  <rect class="bg" x=".5" y=".5" width="959" height="337" rx="18"/>
+  <rect class="card" x="24" y="24" width="444" height="290" rx="14"/>
+  <circle class="t-teal" cx="78" cy="78" r="30"/>
+  <g class="icon s-teal" transform="translate(59.05263157894737 59.05263157894737) scale(1.579)"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.500h.01M7 16.500h.01"/></g>
+  <text x="124" y="66" class="tag teal" text-anchor="start">REST API OR SINGLE-PAGE APP</text>
+  <text x="124" y="94" class="h" text-anchor="start">appkit-auth for FastAPI</text>
+  <g class="icon s-teal" transform="translate(56 133) scale(.85)"><path d="m5 12.500 4.500 4.500L19 7"/></g>
+  <text x="86" y="148" text-anchor="start">REST routes for login and users</text>
+  <g class="icon s-teal" transform="translate(56 167) scale(.85)"><path d="m5 12.500 4.500 4.500L19 7"/></g>
+  <text x="86" y="182" text-anchor="start">Dependencies that protect routes</text>
+  <g class="icon s-teal" transform="translate(56 201) scale(.85)"><path d="m5 12.500 4.500 4.500L19 7"/></g>
+  <text x="86" y="216" text-anchor="start">Bearer tokens, JWTs, client secrets</text>
+  <g class="icon s-teal" transform="translate(56 235) scale(.85)"><path d="m5 12.500 4.500 4.500L19 7"/></g>
+  <text x="86" y="250" text-anchor="start">Does not need Reflex</text>
+  <rect class="t-teal" x="48" y="270" width="396" height="30" rx="8"/>
+  <text x="246" y="290" class="code" text-anchor="middle">uv add appkit-auth</text>
+  <rect class="card" x="492" y="24" width="444" height="290" rx="14"/>
+  <circle class="t-indigo" cx="546" cy="78" r="30"/>
+  <g class="icon s-indigo" transform="translate(527.0526315789474 59.05263157894737) scale(1.579)"><path d="m8 8-5 4 5 4"/><path d="m16 8 5 4-5 4"/><path d="m14 5-4 14"/></g>
+  <text x="592" y="66" class="tag indigo" text-anchor="start">WEB APP IN PYTHON</text>
+  <text x="592" y="94" class="h" text-anchor="start">appkit-user for Reflex</text>
+  <g class="icon s-indigo" transform="translate(524 133) scale(.85)"><path d="m5 12.500 4.500 4.500L19 7"/></g>
+  <text x="554" y="148" text-anchor="start">Ready login and password pages</text>
+  <g class="icon s-indigo" transform="translate(524 167) scale(.85)"><path d="m5 12.500 4.500 4.500L19 7"/></g>
+  <text x="554" y="182" text-anchor="start">User table with dialogs</text>
+  <g class="icon s-indigo" transform="translate(524 201) scale(.85)"><path d="m5 12.500 4.500 4.500L19 7"/></g>
+  <text x="554" y="216" text-anchor="start">Guards for pages and events</text>
+  <g class="icon s-indigo" transform="translate(524 235) scale(.85)"><path d="m5 12.500 4.500 4.500L19 7"/></g>
+  <text x="554" y="250" text-anchor="start">Installs appkit-auth for you</text>
+  <rect class="t-indigo" x="516" y="270" width="396" height="30" rx="8"/>
+  <text x="714" y="290" class="code" text-anchor="middle">uv add appkit-user</text>
+  <circle class="card" cx="480" cy="169" r="24"/>
+  <text x="480" y="174" class="h" text-anchor="middle">or</text>
+
+</svg>
