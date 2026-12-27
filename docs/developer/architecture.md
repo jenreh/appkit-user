@@ -23,6 +23,7 @@ The code is divided by topic. Each topic has the same layers.
 | `passkeys` | WebAuthn registration, login and credential management |
 | `access` | Roles and their permissions |
 | `tokens` | JWTs and refresh tokens |
+| `clients` | Apps that sign in without a user |
 | `mail` | Sends emails |
 | `database` | Tables and their revisions |
 | `unit_of_work` | One transaction with all repositories |
@@ -141,6 +142,10 @@ also ends the refresh tokens.
 An access token is checked without the database. Routes for administrators and the
 password change ask the database nevertheless, because a lost right has to count there at
 once.
+
+A client app has no row in `auth_sessions`. Its token names no user and has no `sid`, so
+the check of a user token refuses it, and the check of a client token refuses a user
+token. Only `require_client` and `require_caller` accept it.
 
 ## Assets
 

@@ -113,6 +113,8 @@ takes `{"email": ..., "password": ...}`.
 | `auth_router` | `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/session/prolong` |
 | `token_router` | `POST /auth/token` |
 | `jwt_router` | `POST /auth/jwt/token`, `POST /auth/jwt/refresh`, `POST /auth/jwt/revoke` |
+| `client_token_router` | `POST /auth/client/token`, client credentials grant. Needs `jwt` |
+| `clients_router` | `GET` and `POST /clients`, `GET`, `PATCH` and `DELETE /clients/{client_id}`, `POST /clients/{client_id}/secret`, `GET /permissions`. Only for administrators |
 | `password_router` | `POST /auth/password/reset-request`, `POST /auth/password/reset-confirm`, `POST /auth/password/change` |
 | `oauth_router` | `GET /auth/oauth/providers`, `GET /auth/oauth/{provider}/login`, `GET /auth/oauth/{provider}/callback` |
 | `users_router` | `GET` and `POST /users`, `GET`, `PATCH` and `DELETE /users/{id}`, `POST /users/{id}/approve`, `GET /roles`. Only for administrators |
@@ -192,8 +194,9 @@ and the user administration takes the same objects
 | Client | Router | Credential |
 | --- | --- | --- |
 | Browser, SPA | `auth_router` | `HttpOnly` cookie. Never store a token in the browser |
-| Script, other service | `token_router` | `Authorization: Bearer`, looked up in the database |
+| Script of a user | `token_router` | `Authorization: Bearer`, looked up in the database |
 | Client that requires a JWT | `jwt_router` | Access token for 5 minutes and a refresh token |
+| Another app, no user | `client_token_router` | Client id and secret for an access token. See below |
 
 An `Authorization` header rules the cookie out.
 
@@ -249,6 +252,31 @@ app:
 - A refresh token works once. `POST /auth/jwt/refresh` returns the next one.
 - The app doesn't start if `jwt_router` is included without usable settings.
 
+## Apps without a user
+
+For service-to-service calls. Don't create a technical user for them.
+
+```python
+# demo/imports.py
+from typing import Annotated
+
+from appkit_auth.fastapi import require_caller
+from appkit_auth.tokens import ClientPrincipal
+from appkit_auth.users import User
+from fastapi import Depends
+
+# Users with the permission and apps with it. `require_client` allows only apps.
+type Caller = Annotated[User | ClientPrincipal, Depends(require_caller("report:read"))]
+```
+
+- Include `client_token_router` and set `authentication.jwt`.
+- Register the app with `appkit-auth clients create <name> --permission report:read`,
+  `clients_router` or, in Reflex, `clients_table()`. The secret is shown once.
+- The app sends `grant_type=client_credentials` with HTTP Basic to
+  `/auth/client/token`. There is no refresh token.
+- All other dependencies answer an app with 401.
+- A token works until it expires, even after the app was disabled.
+
 ## Services
 
 Rules are in services, not in repositories. `appkit_auth.wiring` builds them:
@@ -283,6 +311,7 @@ name what is missing. To change only some roles, use `grant_roles(user_id, [...]
 | `get_password_reset_service` | Reset and change passwords |
 | `get_oauth_login_service` | Sign in with an OAuth provider |
 | `get_jwt_service` | Issue and check JWTs. `None` without the settings |
+| `get_client_service` | Register, change and delete client apps |
 | `get_access_policy` | Roles and permissions |
 
 ## Mistakes to avoid

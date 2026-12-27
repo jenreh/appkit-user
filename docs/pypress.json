@@ -16,10 +16,11 @@
       },
       {
         "text": "FastAPI",
-        "activeMatch": "^/(user/(fastapi|spa)|examples/fastapi)$",
+        "activeMatch": "^/(user/(fastapi|spa|clients)|examples/fastapi)$",
         "items": [
           { "text": "FastAPI apps", "link": "/user/fastapi" },
           { "text": "Single-page apps", "link": "/user/spa" },
+          { "text": "Apps without a user", "link": "/user/clients" },
           { "text": "FastAPI and JavaScript example", "link": "/examples/fastapi" }
         ]
       },
@@ -75,7 +76,8 @@
           "text": "appkit-auth for FastAPI",
           "items": [
             { "text": "FastAPI apps", "link": "/user/fastapi" },
-            { "text": "Single-page apps", "link": "/user/spa" }
+            { "text": "Single-page apps", "link": "/user/spa" },
+            { "text": "Apps without a user", "link": "/user/clients" }
           ]
         },
         {

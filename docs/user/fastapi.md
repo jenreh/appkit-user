@@ -136,6 +136,9 @@ Add one of these parameters to a route. Each one is the signed-in user.
 
 They are all in `appkit_auth.fastapi`. `User` is in `appkit_auth.users`.
 
+These are for users only. To let another app call a route, see
+[Apps without a user](clients.md).
+
 Use `dependencies` to protect a whole router:
 
 ```python
@@ -160,6 +163,8 @@ Include only the routers that your app needs.
 | `auth_router` | `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/session/prolong` |
 | `token_router` | `POST /auth/token` |
 | `jwt_router` | `POST /auth/jwt/token`, `POST /auth/jwt/refresh`, `POST /auth/jwt/revoke` |
+| `client_token_router` | `POST /auth/client/token`, for [apps without a user](clients.md) |
+| `clients_router` | `GET` and `POST /clients`, `GET`, `PATCH` and `DELETE /clients/{client_id}`, `POST /clients/{client_id}/secret`, `GET /permissions`. Only for administrators |
 | `password_router` | `POST /auth/password/reset-request`, `POST /auth/password/reset-confirm`, `POST /auth/password/change` |
 | `oauth_router` | `GET /auth/oauth/providers`, `GET /auth/oauth/{provider}/login`, `GET /auth/oauth/{provider}/callback` |
 | `users_router` | `GET` and `POST /users`, `GET`, `PATCH` and `DELETE /users/{id}`, `POST /users/{id}/approve`, `GET /roles`. Only for administrators |
@@ -173,11 +178,12 @@ Include only the routers that your app needs.
 | Client | Login | What the client sends | Ends |
 | --- | --- | --- | --- |
 | Browser | `/auth/login` | A cookie that scripts can't read | 25 minutes after the last `/auth/session/prolong` |
-| Script or another service | `/auth/token` | `Authorization: Bearer <token>` | The same |
+| Script that signs in as a user | `/auth/token` | `Authorization: Bearer <token>` | The same |
 | Client that needs a JWT | `/auth/jwt/token` | `Authorization: Bearer <token>` | After 5 minutes, then it uses the refresh token |
 
 The first two are the same kind of session, and each request looks it up in the
-database. [Single-page apps](spa.md) explains the browser in detail.
+database. [Single-page apps](spa.md) explains the browser in detail. A service without a
+user [signs in as itself](clients.md).
 
 If a request has an `Authorization` header, the cookie is ignored. So a proxy that asks
 for a password of its own must not pass its `Authorization` header on to the app.

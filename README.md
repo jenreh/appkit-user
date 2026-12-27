@@ -40,6 +40,7 @@ Both packages can do this:
 - Routers for login, OAuth, passwords and the administration of users
 - Dependencies that protect a route and give it the signed-in user
 - A cookie for browsers, a bearer token or a JWT for other clients
+- [Other apps sign in as themselves](https://github.com/jenreh/appkit-user/blob/main/docs/user/clients.md) with a client id and secret (OAuth 2.0 client credentials)
 - Protection against requests from pages of other origins
 
 ![A browser sends a cookie, a script a bearer token and another client a JWT. The dependency checks it and runs your route, or answers 401 or 403](https://raw.githubusercontent.com/jenreh/appkit-user/main/docs/diagrams/fastapi.svg)

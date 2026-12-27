@@ -44,6 +44,21 @@ If the login says that the email address or the password is wrong, run
 `uv run python -m notes_api.seed` again. It gives all demo users this password, also users
 that an older version of the seed created with another password.
 
+## Let another app call the API
+
+`GET /api/notes/count` uses `require_caller`, so another app may call it too. Register one
+and ask for a token, as [Apps without a user](../user/clients.md) describes:
+
+```sh
+uv run appkit-auth login ada@example.com
+uv run appkit-auth clients create reporting --permission note:read
+curl -u "<client_id>:<client_secret>" -d grant_type=client_credentials \
+  http://localhost:8000/api/auth/client/token
+curl -H "Authorization: Bearer <access_token>" http://localhost:8000/api/notes/count
+```
+
+This example makes a new signing key at each start, so it needs no setup.
+
 ## Try passkeys
 
 1. Sign in with your password and open **Profile** in the header.

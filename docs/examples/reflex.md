@@ -77,7 +77,7 @@ of your frontend. Credentials registered for `localhost` will not work there.
 | `erin@example.com` | There is a form to add notes. Only Erin's own notes have a delete button. |
 | `vic@example.com` | The notes are there, but no form to add one. |
 | `nora@example.com` | The login is refused, because nobody has approved the account. |
-| `ada@example.com` | All notes have a delete button. The link "Users" leads to the user table, where Ada can approve Nora and change roles. |
+| `ada@example.com` | All notes have a delete button. The link "Users" leads to the user table, where Ada can approve Nora and change roles. The link "Apps" leads to the [apps without a user](../user/clients.md). |
 
 Sign in as Erin and open <http://localhost:3000/admin/users>. The link to this page is
 hidden, but everyone can type the address. The page shows no user, because the server
@@ -114,9 +114,14 @@ sends the changed values back, and the page shows them.
 | `/` | Every signed-in user | This example |
 | `/profile` | Every signed-in user | `user_profile_view` |
 | `/admin/users` | Administrators | `users_table` |
+| `/admin/clients` | Administrators | `clients_table` |
 | `/login` | Everyone | `create_login_page` |
 | `/password-reset` and `/password-reset/confirm` | Everyone | `create_password_reset_request_page` and `create_password_reset_confirm_page` |
 | `/welcome` | Users who wait for approval after a login with OAuth | `create_welcome_page` |
+
+The seed registers the app `Reporting` for the second table. To see a secret, create a
+new one with the key button. This example has no token endpoint, so use the
+[FastAPI example](fastapi.md#let-another-app-call-the-api) to call an API with it.
 
 This example has no mail service. If you ask for a new password, the email is written to
 the log of the app.

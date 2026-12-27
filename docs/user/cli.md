@@ -104,6 +104,23 @@ The module has to register the `AccessPolicy` when it is imported. It should not
 pages or states. Without this setting, `roles list` does not work, and `roles grant` gives
 every name that you type, with a warning.
 
+## Manage apps
+
+These commands manage [apps without a user](clients.md). They need `roles_module`, as
+described above, to give permissions.
+
+| Command | What it does |
+| --- | --- |
+| `clients list` | Lists apps by name. `--limit` (default 200) and `--offset` select a part |
+| `clients show <client_id>` | Shows one app |
+| `clients create <name>` | Registers an app and shows its secret. Option: `--permission` |
+| `clients update <client_id>` | Changes `--name`, `--[no-]active` or the permissions. `--permission` replaces all of them |
+| `clients rotate-secret <client_id>` | Creates a new secret. The old one stops working |
+| `clients delete <client_id> --yes` | Deletes an app for good |
+
+The secret is part of the output of `create` and `rotate-secret`, and it is not shown
+again. Don't let it end up in a log.
+
 ## Use it in scripts and agents
 
 The result is JSON on the standard output. Messages go to the standard error output.
