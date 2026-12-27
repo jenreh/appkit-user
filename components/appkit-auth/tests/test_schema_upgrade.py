@@ -331,12 +331,12 @@ async def test_tables_of_a_newer_version_are_refused(engine: Engine) -> None:
 # Later revisions
 # ============================================================================
 
-REVISION_2 = """
+LATER_REVISION = """
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0002"
-down_revision = "0001"
+revision = "0004"
+down_revision = "0003"
 branch_labels = None
 depends_on = None
 
@@ -347,12 +347,12 @@ def upgrade() -> None:
 
 
 @pytest.fixture
-def second_revision(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
-    """A later appkit-user, which adds a column in revision 2."""
+def later_revision(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """A later appkit-user, which adds a column in revision 3."""
     scripts = tmp_path / "100% migrations"
     shutil.copytree(schema_migrations._SCRIPTS, scripts)
-    file = scripts / "versions" / "rev_0002_nickname.py"
-    file.write_text(REVISION_2)
+    file = scripts / "versions" / "rev_0004_nickname.py"
+    file.write_text(LATER_REVISION)
     monkeypatch.setattr(schema_migrations, "_SCRIPTS", scripts)
     schema_migrations._scripts.cache_clear()
     yield file
@@ -361,7 +361,7 @@ def second_revision(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator
 
 @pytest.mark.parametrize("recorded", [False, True])
 async def test_later_revisions_run_on_an_existing_database(
-    engine: Engine, second_revision: Path, recorded: bool
+    engine: Engine, later_revision: Path, recorded: bool
 ) -> None:
     build_baseline(engine)
     if recorded:
@@ -371,25 +371,25 @@ async def test_later_revisions_run_on_an_existing_database(
 
     await init_user_database()
 
-    assert revision(engine) == "0002"
+    assert revision(engine) == "0004"
     assert "nickname" in {c["name"] for c in inspect(engine).get_columns("auth_users")}
     assert emails(engine) == ["a@example.com"]
 
 
 async def test_no_revision_runs_on_a_new_database(
-    engine: Engine, second_revision: Path
+    engine: Engine, later_revision: Path
 ) -> None:
     await init_user_database()
 
-    assert revision(engine) == "0002"
+    assert revision(engine) == "0004"
     columns = {c["name"] for c in inspect(engine).get_columns("auth_users")}
     assert "nickname" not in columns
 
 
 async def test_failing_revision_leaves_the_database_as_it_was(
-    engine: Engine, second_revision: Path
+    engine: Engine, later_revision: Path
 ) -> None:
-    second_revision.write_text(REVISION_2 + "    raise ValueError('broken')\n")
+    later_revision.write_text(LATER_REVISION + "    raise ValueError('broken')\n")
     build_baseline(engine)
     run(engine, "DROP TABLE auth_login_throttle")
 

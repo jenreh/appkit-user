@@ -13,7 +13,7 @@ auth-test = [
     "appkit-auth[azure,resend]",
     "aiosqlite==0.22.1",
     "faker==40.83.0",
-    "psycopg[binary]==3.3.10",
+    "psycopg[binary]==3.3.11",
     "pytest==9.2.0",
     "pytest-asyncio==1.5.0",
     "pytest-cov==7.1.0",
@@ -27,7 +27,7 @@ dev = [
     "pre-commit==4.7.0",
     "ruff==0.17.8",
     "ty==1.5.0",
-    "pypress-toolkit==1.0.2",
+    "pypress-toolkit==1.1.1",
     "import-linter==2.18",
 ]
 
@@ -67,6 +67,7 @@ layers = [
     "fastapi",
     "wiring",
     "unit_of_work | mail",
+    "passkeys",
     "login | oauth | tokens",
     "passwords",
     "sessions | access",

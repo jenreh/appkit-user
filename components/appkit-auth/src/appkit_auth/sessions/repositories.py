@@ -186,6 +186,7 @@ def _stored(row: UserSessionEntity) -> StoredSession:
         session_id=row.id,
         user=User.model_validate(row.user) if row.user else None,
         expires_at=_to_aware_utc(row.expires_at),
+        created_at=_to_aware_utc(row.created),
     )
 
 
@@ -248,6 +249,14 @@ class SqlSessionStore:
 
     async def remove_all(self, user_id: int) -> int:
         return await session_repo.delete_all_by_user_id(self._session, user_id)
+
+    async def remove_others(self, user_id: int, session_id: int) -> None:
+        await self._session.execute(
+            delete(UserSessionEntity).where(
+                UserSessionEntity.user_id == user_id,
+                UserSessionEntity.id != session_id,
+            )
+        )
 
     async def _owned_row(
         self, session_id: int, user_id: int

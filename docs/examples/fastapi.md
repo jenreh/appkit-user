@@ -18,6 +18,8 @@ uv run python -m notes_api.seed
 uv run uvicorn notes_api.main:app
 ```
 
+In the root of the repository, `task example:fastapi` does the same with one command.
+
 1. `init-db-key` creates the key that encrypts some columns of the database. It writes the
    key to `.env`.
 2. `notes_api.seed` creates the database `notes.db` with four users and three notes. All
@@ -41,6 +43,25 @@ All demo users have the password `Demo-Password-1`.
 If the login says that the email address or the password is wrong, run
 `uv run python -m notes_api.seed` again. It gives all demo users this password, also users
 that an older version of the seed created with another password.
+
+## Try passkeys
+
+1. Sign in with your password and open **Profile** in the header.
+2. Enter a name, such as `Work laptop`, and choose **Add passkey**. Follow the
+   browser prompt to save the credential on your device or security key.
+3. Add another passkey on another device. Both appear in the list. Use **Rename**
+   to change a name or **Delete** to remove a passkey after confirmation.
+4. Sign out and choose **Sign in with a passkey**, the fingerprint button in the
+   list of other sign-in options. Choose your account in the browser prompt.
+
+You do not need to enter an email address for passkey login. To replace a passkey,
+add the replacement before deleting the old one.
+
+The example sets `passkeys.rp_id` to `localhost` and allows the origin
+`http://localhost:8000`. Open that address, including the hostname `localhost`.
+Passkeys need a supported browser and an authenticator with user verification.
+For deployment, change the RP ID to your hostname and set the allowed origin to
+the exact HTTPS address of the frontend. See [Passkeys](../user/passkeys.md).
 
 ## Things to try
 
@@ -66,7 +87,7 @@ The answer has the code `permission_denied`, and no note is added.
 
 ## How it is built
 
-![The browser calls auth_router, users_router and routes.py with a cookie. The two routers use the services of appkit-auth. routes.py first asks require_permission, then notes.py reads or writes the notes. The services and notes.py use the same SQLite file](../diagrams/example-fastapi-parts.svg)
+![The browser calls the authentication, passkey, user and note routes with a cookie. The routers use the services of appkit-auth. The note routes first ask require_permission, then notes.py reads or writes the notes. The services and notes.py use the same SQLite file](../diagrams/example-fastapi-parts.svg)
 
 The blue parts come from `appkit-auth`. Everything else belongs to this example. `main.py` also
 sends the files of the frontend to the browser, so the page and the API have the same
@@ -82,11 +103,12 @@ address.
 | [notes_api/main.py](https://github.com/jenreh/appkit-user/blob/main/examples/fastapi-notes/notes_api/main.py) | Puts the parts together |
 | [notes_api/seed.py](https://github.com/jenreh/appkit-user/blob/main/examples/fastapi-notes/notes_api/seed.py) | Creates the dummy data |
 | [frontend/api.js](https://github.com/jenreh/appkit-user/blob/main/examples/fastapi-notes/frontend/api.js) | One function for all calls, and how it handles errors |
-| [frontend/app.js](https://github.com/jenreh/appkit-user/blob/main/examples/fastapi-notes/frontend/app.js) | The login form, the notes and the list of users |
+| [frontend/app.js](https://github.com/jenreh/appkit-user/blob/main/examples/fastapi-notes/frontend/app.js) | The login form, profile with passkeys, notes and list of users |
+| [frontend/passkeys.js](https://github.com/jenreh/appkit-user/blob/main/examples/fastapi-notes/frontend/passkeys.js) | Calls the browser's WebAuthn API and converts binary values to and from base64url |
 
 ## How it works
 
-### The login
+### Password login
 
 ![BPMN diagram of the login. The API looks up the session. If it is valid, the frontend loads the notes. Otherwise the user enters email and password, and the API checks them. It creates the session and sets the cookie, or the frontend shows the error](../diagrams/example-fastapi-login.svg)
 
@@ -96,6 +118,22 @@ belong to a valid session. This is why you stay signed in after a reload.
 The session is in a cookie with the attribute `HttpOnly`. The browser sends it with each
 request, but scripts can't read it. So a script that an attacker brings into the page can't
 steal the session.
+
+### Passkey login and the profile
+
+`main.py` mounts `passkey_router` at `/api`, beside `auth_router`. The frontend asks
+`/api/auth/passkeys/login/options` for a challenge. `passkeys.js` passes the options
+to `navigator.credentials.get()` and sends the signed response to
+`/api/auth/passkeys/login/verify`. The API creates the same session cookie as
+password login, so the notes and their permission checks work in the same way.
+
+The Profile view asks for registration options while the user is signed in, then
+calls `navigator.credentials.create()`. The API stores the public credential and
+its name. The private key stays with the authenticator. List, rename and delete
+requests use the current user's session.
+
+The [passkey documentation](../user/passkeys.md#registration-in-this-implementation) shows both flows in
+diagrams and lists the REST routes.
 
 ### A protected request
 
@@ -163,8 +201,10 @@ approved from the start.
 4. Copy the `lifespan` and the calls of `include_router` from `main.py`.
 5. Add `Depends(require_permission(...))` to each of your routes. FastAPI does not protect
    a route on its own, so a route without it is open to everyone.
-6. Copy `api.js`, and keep the upper half of it. If the frontend has another address than
-   the API, read [Single-page apps](../user/spa.md) for the settings.
+6. Copy `api.js`, and keep the upper half of it. For passkeys, also copy `passkeys.js`
+   and the login and profile handlers from `app.js`. Set the RP ID and origins for
+   your frontend. If the frontend has another address than the API, read
+   [Single-page apps](../user/spa.md) for the settings.
 7. Leave out `seed.py`. Create the first administrator
    [with the command line](../user/fastapi.md#4-create-the-administrator-and-start-the-app).
    This user has to choose a new password at the first login, so your app also needs the
@@ -188,4 +228,5 @@ Before other people use your app, do these things too:
 | A call answers `403` with `origin_refused` | The page has another address than `server_url` and `server_port`. Add it to [`trusted_origins`](../user/configuration.md#address). |
 | The login answers `429` | There were too many failed logins. Wait for the time that the page shows. |
 | The database can't be read after you deleted `.env` | The key is gone. Delete `notes.db`, then run `init-db-key` and `notes_api.seed` again. |
-| Port 8000 is in use | Start `uvicorn` with `--port 8001` and change `server_port` in `config.yaml`. |
+| Port 8000 is in use | Start `uvicorn` with `--port 8001`, change `server_port` in `config.yaml` and set `passkeys.origins` to `http://localhost:8001`. |
+| The browser refuses a passkey | Open `http://localhost:8000`, use a supported browser and check `passkeys.rp_id` and `passkeys.origins`. Register a new passkey if the hostname changed. |

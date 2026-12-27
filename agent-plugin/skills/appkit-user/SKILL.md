@@ -1,7 +1,7 @@
 ---
 name: appkit-user
 description: >
-  Login, sessions, roles and user management with appkit-auth (FastAPI) and
+  Login, passkeys, sessions, roles and user management with appkit-auth (FastAPI) and
   appkit-user (Reflex): session guard, REST, JWT and OAuth login, SPA backends,
   permissions, authentication settings, authenticated_page, login, password-reset and
   welcome pages, admin approval, auth decorators, auth database tables, the first
@@ -51,6 +51,7 @@ Read the file for the task before writing code. Each one has complete examples.
 | Event handlers, own REST routes, current user, public events, admin approval | Reflex | [`references/access-control.md`](references/access-control.md) |
 | Declare roles and permissions | Both | [`references/fastapi.md`](references/fastapi.md#roles-and-permissions) |
 | Tables, Alembic, encryption key, first administrator, session cleanup | Both | [`references/setup.md`](references/setup.md#database-tables) |
+| Passkey login, enrollment, profile management or WebAuthn | Both | [`references/passkeys.md`](references/passkeys.md) |
 | YAML settings, OAuth providers, email, login throttle, proxy | Both | [`references/configuration.md`](references/configuration.md) |
 | Links, redirects, cookie name, storage keys or OAuth below a path prefix | Both | [`references/path-prefix.md`](references/path-prefix.md) |
 | Tests for guarded handlers, REST routes, services or a path prefix | Both | [`references/testing.md`](references/testing.md) |

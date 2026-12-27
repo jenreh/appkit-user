@@ -96,6 +96,11 @@ input {
   align-items: start;
 }
 
+.row button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 button {
   padding: 0.5rem 1rem;
   background: var(--accent);
@@ -148,4 +153,60 @@ li p {
 
 #login-error:not(:empty) {
   margin-bottom: 1rem;
+}
+
+nav {
+  display: flex;
+  gap: 1rem;
+}
+
+nav a {
+  color: var(--accent);
+}
+
+nav a[aria-current="page"] {
+  font-weight: 700;
+}
+
+.login-options {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+#passkey-login {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.passkey-heading,
+#passkey-form {
+  margin-top: 1.25rem;
+}
+
+#passkeys li {
+  flex-wrap: wrap;
+}
+
+#passkeys form {
+  flex-basis: 100%;
+}
+
+#passkeys form input {
+  margin-bottom: 0;
+}
+
+@media (max-width: 32rem) {
+  #passkey-form .row,
+  #passkeys form {
+    flex-wrap: wrap;
+  }
 }

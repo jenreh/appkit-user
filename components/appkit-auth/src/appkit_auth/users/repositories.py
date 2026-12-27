@@ -89,6 +89,11 @@ class SqlUserStore:
         entity._password = password_hash  # noqa: SLF001
         await self._session.flush()
 
+    async def clear_password(self, user_id: int) -> None:
+        entity = await self._session.get_one(UserEntity, user_id)
+        entity._password = None  # noqa: SLF001
+        await self._session.flush()
+
     async def record_login(self, user_id: int, at: datetime) -> None:
         entity = await self._session.get_one(UserEntity, user_id)
         entity.last_login = at

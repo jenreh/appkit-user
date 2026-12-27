@@ -234,3 +234,12 @@ def app_welcome() -> rx.Component:
 create_login_page(default_layout, logo="/img/logo.svg", logo_dark="/img/logo_dark.svg")
 create_welcome_page(default_layout, content=app_welcome, title="Welcome")
 ```
+
+## Passkeys on the profile
+
+When `authentication.passkeys` is configured, `user_profile_view()` includes the
+passkey section. Users can add, rename and delete multiple credentials. For a
+custom profile, use `passkey_profile_section()` from
+`appkit_user.user_management.components.passkeys`.
+[passkeys.md](passkeys.md) has configuration and security rules. The fingerprint
+login button is the first SSO option in the existing login form.

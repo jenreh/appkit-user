@@ -41,6 +41,8 @@ class TestLogin:
             "is_active": True,
             "is_admin": False,
             "needs_password_reset": False,
+            "passkey_only": False,
+            "passkey_review": False,
             "roles": ["editor"],
         }
         assert body["permissions"] == ["report:read"]

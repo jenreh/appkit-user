@@ -19,6 +19,7 @@ from appkit_auth.fastapi.login_routes import auth_router, token_router
 from appkit_auth.fastapi.oauth_routes import oauth_router
 from appkit_auth.fastapi.password_routes import password_router
 from appkit_auth.fastapi.user_routes import users_router
+from appkit_auth.fastapi.passkey_routes import passkey_router
 
 __all__ = [
     "CurrentSession",
@@ -32,6 +33,7 @@ __all__ = [
     "current_session",
     "jwt_router",
     "oauth_router",
+    "passkey_router",
     "password_router",
     "require_admin",
     "require_permission",

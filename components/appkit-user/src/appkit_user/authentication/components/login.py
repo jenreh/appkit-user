@@ -107,7 +107,13 @@ def login_form(logo: str, logo_dark: str, margin_left: str = "0px") -> rx.Compon
                             name="username",
                             left_section=rx.icon("user", size=17),
                             placeholder="Deine E-Mail-Adresse",
-                            auto_focus=True,
+                            # "webauthn" lets the browser suggest passkeys here.
+                            # Given as attributes: the component would turn an
+                            # ``auto_complete`` argument into a CSS property.
+                            custom_attrs={
+                                "autoComplete": "username webauthn",
+                                "autoFocus": True,
+                            },
                             required=True,
                             size="md",
                         ),
@@ -115,6 +121,7 @@ def login_form(logo: str, logo_dark: str, margin_left: str = "0px") -> rx.Compon
                             name="password",
                             left_section=rx.icon("lock", size=17),
                             placeholder="Dein Passwort",
+                            custom_attrs={"autoComplete": "current-password"},
                             required=True,
                             size="md",
                         ),
@@ -141,15 +148,32 @@ def login_form(logo: str, logo_dark: str, margin_left: str = "0px") -> rx.Compon
                         gap="xs",
                     ),
                     on_submit=LoginState.login_with_password,
+                    on_mount=LoginState.offer_passkey_autofill,
                     class_name="w-full",
                 ),
                 rx.cond(
                     LoginState.enable_github_oauth
                     | LoginState.enable_azure_oauth
                     | LoginState.enable_google_oauth
-                    | LoginState.enable_apple_oauth,
+                    | LoginState.enable_apple_oauth
+                    | LoginState.enable_passkeys,
                     mn.stack(
                         mn.divider(label="oder", label_position="center"),
+                        rx.cond(
+                            LoginState.enable_passkeys,
+                            mn.button(
+                                "Mit Passkey anmelden",
+                                left_section=rx.icon("fingerprint", size=20),
+                                right_section=rx.el.span(),
+                                on_click=LoginState.login_with_passkey,
+                                loading=LoginState.is_loading,
+                                variant="default",
+                                size="md",
+                                fw="300",
+                                justify="space-between",
+                                full_width=True,
+                            ),
+                        ),
                         oauth_button(
                             provider=OAuthProvider.GOOGLE,
                             text="Mit Google anmelden",

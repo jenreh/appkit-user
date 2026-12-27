@@ -80,3 +80,34 @@ def test_sync_mirrors_refreshes_and_rebuilds(tmp_path: Path, source: Path) -> No
 
     assert commands == ["lock refresh --item jenreh-reflex", "build", "validate"]
     assert parts_at_build == [PARTS]
+
+
+def test_sync_validates_a_native_plugin_marketplace(
+    tmp_path: Path, source: Path
+) -> None:
+    repo = tmp_path / "agent-skills"
+    target = repo / sync_agent_skill.TARGET
+    write(target / "SKILL.md", "old")
+    write(repo / ".claude-plugin/marketplace.json", '{"name": "jenreh"}')
+    commands: list[list[str]] = []
+
+    def run(command: list[str], cwd: Path) -> None:
+        assert cwd == repo
+        commands.append(command)
+
+    sync_agent_skill.sync(source, repo, run)
+
+    assert (target / "SKILL.md").read_text() == "new"
+    assert commands == [["claude", "plugin", "validate", "."]]
+    assert not (repo / "registry").exists()
+
+
+def test_sync_checks_layout_before_overwriting_target(
+    tmp_path: Path, source: Path
+) -> None:
+    repo = tmp_path / "unknown-layout"
+    target = repo / sync_agent_skill.TARGET
+    write(target / "SKILL.md", "uncommitted work")
+    with pytest.raises(FileNotFoundError):
+        sync_agent_skill.sync(source, repo)
+    assert (target / "SKILL.md").read_text() == "uncommitted work"

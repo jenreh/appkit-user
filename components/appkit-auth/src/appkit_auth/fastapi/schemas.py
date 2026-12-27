@@ -81,6 +81,8 @@ class UserResponse(BaseModel):
     is_active: bool
     is_admin: bool
     needs_password_reset: bool
+    passkey_only: bool
+    passkey_review: bool
     roles: list[str]
 
     @classmethod

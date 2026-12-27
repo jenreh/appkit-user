@@ -102,7 +102,7 @@ app:
 | `password_reset.templates_dir` | none | Folder with your own email templates |
 | `login_rate_limit.enabled` | `true` | Limit failed password logins |
 | `login_rate_limit.max_attempts` | `5` | Failed logins per email address |
-| `login_rate_limit.max_attempts_per_client` | `20` | Failed logins per client address |
+| `login_rate_limit.max_attempts_per_client` | `20` | Failed logins per client address. A client may ask for ten times as many passkey challenges |
 | `login_rate_limit.window_minutes` | `15` | Time in which failed logins are counted |
 | `login_rate_limit.lockout_minutes` | `15` | How long further logins are refused |
 
@@ -122,3 +122,9 @@ is refused.
 | `jwt.access_token_minutes` | `5` | How long an access token works. It can't be ended earlier |
 | `jwt.refresh_token_days` | `14` | How long a refresh token works. Each exchange starts this time again |
 | `jwt.leeway_seconds` | `10` | Tolerated difference between the clocks of two servers |
+
+## Passkeys
+
+Set `passkeys` to enable passwordless login and profile management. It defaults to
+`null`. The required fields are `rp_id` and `rp_name`;
+[Passkeys](passkeys.md#enable-passkeys) explains origins and local development.

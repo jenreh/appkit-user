@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 464" width="800" height="464" role="img" aria-labelledby="title desc">
   <title id="title">Parts of the FastAPI example</title>
-  <desc id="desc">The frontend calls auth_router, users_router and the routes of the notes with a cookie. The two routers and require_permission use the services of appkit-auth, which read and write users and sessions. The routes of the notes first ask require_permission and then use notes.py, which reads and writes the notes.</desc>
+  <desc id="desc">The frontend calls auth_router, passkey_router, users_router and the routes of the notes with a cookie. The routers and require_permission use the services of appkit-auth, which read and write users, sessions and passkeys. The routes of the notes first ask require_permission and then use notes.py, which reads and writes the notes.</desc>
   <style>
     .bg { fill: url(#paper); stroke: #e3e6ee; }
     .zone { fill: #ffffff; fill-opacity: .55; stroke: #d5d9e4; stroke-dasharray: 2 4; }
@@ -65,16 +65,17 @@
   <text x="220" y="42" class="zone-name">FASTAPI APP, MAIN.PY</text>
   <rect class="box" x="24" y="146" width="124" height="80" rx="9" filter="url(#lift)"/>
   <text x="86" y="174" class="title" text-anchor="middle">Browser</text>
-  <text x="86" y="193" text-anchor="middle">app.js</text>
-  <text x="86" y="210" text-anchor="middle">and api.js</text>
+  <text x="86" y="193" text-anchor="middle">app.js, api.js</text>
+  <text x="86" y="210" text-anchor="middle">passkeys.js</text>
   <path class="line" d="M148 170 H176 V91 H224" marker-end="url(#tip)"/>
   <path class="line" d="M148 186 H224" marker-end="url(#tip)"/>
   <path class="line" d="M148 202 H176 V281 H224" marker-end="url(#tip)"/>
   <text x="170" y="80" class="label" text-anchor="middle">cookie</text>
   <rect class="main" x="224" y="56" width="160" height="70" rx="9" filter="url(#lift)"/>
   <path class="rule" d="M290 57 h28"/>
-  <text x="304" y="87.5" class="title main-title" text-anchor="middle">auth_router</text>
-  <text x="304" y="106.5" class="main-text" text-anchor="middle">/api/auth</text>
+  <text x="304" y="77" class="title main-title" text-anchor="middle">auth_router</text>
+  <text x="304" y="96" class="title main-title" text-anchor="middle">passkey_router</text>
+  <text x="304" y="115" class="main-text" text-anchor="middle">/api/auth/…</text>
   <rect class="main" x="224" y="151" width="160" height="70" rx="9" filter="url(#lift)"/>
   <path class="rule" d="M290 152 h28"/>
   <text x="304" y="182.5" class="title main-title" text-anchor="middle">users_router</text>
@@ -86,7 +87,7 @@
   <path class="rule" d="M526 57 h28"/>
   <text x="540" y="126.5" class="title main-title" text-anchor="middle">Services</text>
   <text x="540" y="145.5" class="main-text" text-anchor="middle">login, sessions</text>
-  <text x="540" y="162.5" class="main-text" text-anchor="middle">and users</text>
+  <text x="540" y="162.5" class="main-text" text-anchor="middle">users, passkeys</text>
   <path class="line" d="M384 91 H460" marker-end="url(#tip)"/>
   <path class="line" d="M384 186 H460" marker-end="url(#tip)"/>
   <path class="line" d="M384 281 H460" marker-end="url(#tip)"/>

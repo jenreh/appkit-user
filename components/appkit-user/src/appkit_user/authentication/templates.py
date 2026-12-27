@@ -6,6 +6,7 @@ import reflex as rx
 
 import appkit_mantine as mn
 from appkit_user.authentication.components import default_fallback, session_monitor
+from appkit_user.authentication.components.passkey_prompt import passkey_prompt
 from appkit_user.authentication.states import UserSession
 
 # Meta tags for the app.
@@ -89,6 +90,7 @@ def authenticated_page(
             default_page = mn.theme_wrapper(
                 rx.fragment(
                     session_monitor(),
+                    passkey_prompt(),
                     resolved_template(page_content()),
                 )
             )

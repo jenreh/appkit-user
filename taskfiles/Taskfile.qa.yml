@@ -44,7 +44,7 @@ tasks:
 
   boundaries:
     desc: Check with import-linter which module may import which
-    cmd: "{{.RUNNER}} lint-imports"
+    cmd: "{{.RUNNER}} lint-imports --cache-dir .cache/import-linter"
 
   pre-commit:
     desc: Run all pre-commit hooks (incl. betterleaks) on every file

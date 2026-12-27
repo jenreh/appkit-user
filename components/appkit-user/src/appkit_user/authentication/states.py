@@ -1,25 +1,32 @@
 import logging
 from collections.abc import AsyncGenerator, Iterator
 from datetime import UTC, datetime, timedelta
-from typing import Final
+from typing import Any, Final
 
 import reflex as rx
 from reflex.event import EventSpec
 from reflex.state import BaseState
 
-from appkit_auth.configuration import OAuthProvider
+from appkit_auth.configuration import OAuthProvider, get_auth_config
 from appkit_auth.login import LoginOutcome, LoginResult
 from appkit_auth.oauth import OAuthLoginError, UnsupportedProviderError
+from appkit_auth.passkeys import PasskeyError
 from appkit_auth.public_path import safe_redirect_path, strip_public_prefix
 from appkit_auth.sessions import IssuedSession, SessionStatus, SessionValidationResult
 from appkit_auth.users import User, is_pending_approval
 from appkit_auth.wiring import (
     get_login_service,
     get_oauth_login_service,
+    get_passkey_service,
     get_session_service,
     get_session_validator,
 )
 from appkit_user.authentication.access import public_event
+from appkit_user.authentication.passkey_browser import (
+    browser_error,
+    browser_script,
+    signal_script,
+)
 from appkit_user.authentication.route_access import LOGIN_ROUTE, welcome_route
 from appkit_user.configuration import get_user_config
 
@@ -32,6 +39,10 @@ def _session_monitor_interval() -> timedelta:
 
 
 PASSWORD_RESET_CONFIRM_ROUTE = "/password-reset/confirm"  # noqa: S105
+# An open login page renews its passkey challenge for about an hour.
+_AUTOFILL_ROUNDS: Final = 12
+# Longer than any challenge lifetime, after which the browser answers itself.
+_AUTOFILL_TIMEOUT_SECONDS: Final = 610
 FORCED_RESET_MESSAGE = "Bitte vergeben Sie jetzt ein neues Passwort."
 
 
@@ -296,6 +307,134 @@ class LoginState(UserSession):
         """Whether Azure OAuth is enabled."""
         return OAuthProvider.AZURE in get_oauth_login_service().enabled_providers()
 
+    _passkey_request: str = ""
+    offer_passkey: bool = False
+    """Set by a password login, so that the app can suggest a passkey."""
+
+    @rx.var
+    def enable_passkeys(self) -> bool:
+        return get_auth_config().passkeys is not None
+
+    @rx.event
+    @public_event
+    async def login_with_passkey(self) -> EventSpec | None:
+        await self._prepare_login()
+        self.is_loading = True
+        self.error_message = ""
+        try:
+            options = await get_passkey_service().begin_login(
+                self.router.session.client_token,
+                str(getattr(self.router.session, "client_ip", "") or ""),
+            )
+            self._passkey_request = options.request_id
+            return rx.call_script(
+                browser_script(options.options, "get"),
+                callback=LoginState.finish_passkey_login,
+            )
+        except PasskeyError as error:
+            self.error_message = (
+                _locked_message(error.retry_after)
+                if error.code == "locked"
+                else browser_error({})
+            )
+        except Exception:
+            self.error_message = browser_error({})
+        self.is_loading = False
+        return None
+
+    @rx.event
+    @public_event
+    async def finish_passkey_login(self, answer: dict[str, Any]) -> list[EventSpec]:
+        request_id, self._passkey_request = self._passkey_request, ""
+        try:
+            if "credential" not in answer:
+                self.error_message = browser_error(answer)
+                return []
+            return await self._complete_passkey_login(request_id, answer["credential"])
+        finally:
+            self.is_loading = False
+
+    @rx.event(background=True)
+    @public_event
+    async def offer_passkey_autofill(self) -> AsyncGenerator[EventSpec]:
+        """Suggest saved passkeys in the email field of the login form.
+
+        A background task, so that waiting for the user blocks no other event.
+        """
+        # The request stays in this task: a second task, e.g. from a form that
+        # mounts again, must not take or clear the request of this one.
+        answer: dict[str, Any] = {}
+        request_id = ""
+        for _ in range(_AUTOFILL_ROUNDS):
+            async with self:
+                pending = await self._begin_autofill()
+            if pending is None:
+                return
+            request_id, script = pending
+            try:
+                answer = await rx.call_script(script, timeout=_AUTOFILL_TIMEOUT_SECONDS)
+            except Exception:
+                logger.debug("No answer to the passkey suggestion", exc_info=True)
+                return
+            if answer.get("error") != "expired":
+                break
+        async with self:
+            events = await self._finish_autofill(request_id, answer)
+        for event in events:
+            yield event
+
+    async def _begin_autofill(self) -> tuple[str, str] | None:
+        """A request ID and the script that waits for a passkey, or None."""
+        if get_auth_config().passkeys is None:
+            return None
+        try:
+            options = await get_passkey_service().begin_login(
+                self.router.session.client_token,
+                str(getattr(self.router.session, "client_ip", "") or ""),
+            )
+        except PasskeyError:
+            # The form works without suggestions, so nothing is shown.
+            return None
+        return options.request_id, browser_script(options.options, "autofill")
+
+    async def _finish_autofill(
+        self, request_id: str, answer: dict[str, Any]
+    ) -> list[EventSpec]:
+        """Sign in with the chosen passkey. A dismissed suggestion is no error."""
+        if "credential" not in answer:
+            return []
+        try:
+            await self._prepare_login()
+        except Exception:
+            logger.exception("Could not prepare the passkey login")
+            return []
+        return await self._complete_passkey_login(request_id, answer["credential"])
+
+    async def _complete_passkey_login(
+        self, request_id: str, credential: dict[str, Any]
+    ) -> list[EventSpec]:
+        try:
+            result = await get_passkey_service().complete_login(
+                request_id,
+                self.router.session.client_token,
+                credential,
+                str(getattr(self.router.session, "client_ip", "") or ""),
+            )
+            return self._answer_login(result)
+        except PasskeyError as error:
+            self.error_message = browser_error({})
+            config = get_auth_config().passkeys
+            if error.code != "unknown_credential" or config is None:
+                return []
+            signal = {
+                "rpId": config.rp_id,
+                "credentialId": str(credential["id"]),
+            }
+            return [rx.call_script(signal_script("signalUnknownCredential", signal))]
+        except Exception:
+            self.error_message = browser_error({})
+            return []
+
     @rx.var
     def enable_github_oauth(self) -> bool:
         """Whether GitHub OAuth is enabled."""
@@ -329,6 +468,7 @@ class LoginState(UserSession):
         """Login with username and password."""
         self.is_loading = True
         self.error_message = ""
+        self.offer_passkey = False
 
         await self._prepare_login()
 
@@ -338,6 +478,7 @@ class LoginState(UserSession):
                 form_data["password"],
                 str(getattr(self.router.session, "client_ip", "") or ""),
             )
+            self.offer_passkey = result.session is not None
             for event in self._answer_login(result):
                 yield event
 

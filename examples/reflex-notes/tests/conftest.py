@@ -20,6 +20,11 @@ PASSWORD = "Only-for-tests-1"  # noqa: S105  betterleaks:allow
 
 
 @pytest.fixture
+def demo_password() -> str:
+    return PASSWORD
+
+
+@pytest.fixture
 async def database(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[None]:

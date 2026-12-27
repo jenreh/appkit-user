@@ -89,6 +89,8 @@ it when the public API changes, then run `task skill:sync` to copy it into the
 - Release with `task release:build` (see docs/developer/release.md). Run
   `task release:suggest` first and show the user the suggested version. Don't
   write release notes by hand.
+- do not add yourself to commit messages, PR summaries, PRs, and commits or anything
+  else that goes to github
 
 ## Working style
 

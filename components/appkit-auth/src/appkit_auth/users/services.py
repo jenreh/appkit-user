@@ -151,6 +151,22 @@ class UserService:
                 raise UserNotFoundError(user_id)
         logger.info("Deleted user_id=%s", user_id)
 
+    async def enable_password(self, user_id: int) -> User:
+        """Restore the password login of a user who lost the passkeys.
+
+        There is no password afterwards: the user sets one with a reset email.
+
+        Raises:
+            UserNotFoundError: If there is no such user.
+        """
+        async with self._unit_of_work() as work:
+            user = await self._require(work, user_id)
+            restored = await work.users.save(
+                user.model_copy(update={"passkey_only": False})
+            )
+        logger.info("Enabled the password login: user_id=%s", user_id)
+        return restored
+
     async def approve(self, user_id: int) -> User:
         """Give a user who awaits approval access to the app.
 
@@ -172,7 +188,12 @@ class UserService:
         password_hash: str | None = None,
     ) -> User:
         self._check_roles(changes.roles or [], already_given=before.roles)
-        after = await work.users.save(changes.apply_to(before))
+        changed = changes.apply_to(before)
+        # An administrator restores the password login of a user who lost the
+        # passkeys, with a new password or a forced reset.
+        if password_hash or changes.needs_password_reset:
+            changed = changed.model_copy(update={"passkey_only": False})
+        after = await work.users.save(changed)
         if password_hash:
             await work.users.set_password(before.user_id, password_hash)
         if password_hash or loses_rights(before, after):

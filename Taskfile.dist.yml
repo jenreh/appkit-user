@@ -39,6 +39,32 @@ tasks:
       - echo "🔒 Installing pre-commit hooks..."
       - uv run pre-commit install --install-hooks
 
+  # ----------------------------------------------------------------------------
+  # Examples
+  # ----------------------------------------------------------------------------
+  # Each example is a uv project of its own, so it runs in its folder. The database
+  # key is only written if .env has none, and the seed keeps existing data.
+
+  example:fastapi:
+    desc: Start the FastAPI example on http://localhost:8000
+    dir: examples/fastapi-notes
+    cmds:
+      - uv run appkit-auth init-db-key
+      - uv run python -m notes_api.seed
+      - uv run uvicorn notes_api.main:app {{.CLI_ARGS}}
+
+  example:reflex:
+    desc: Start the Reflex example on http://localhost:3000
+    dir: examples/reflex-notes
+    cmds:
+      - uv run appkit-auth init-db-key
+      - uv run python -m notes_app.seed
+      - uv run reflex run {{.CLI_ARGS}}
+
+  # ----------------------------------------------------------------------------
+  # Build and maintenance
+  # ----------------------------------------------------------------------------
+
   skill:sync:
     desc: Copy the appkit-user skill into the jenreh-reflex plugin of agent-skills
     vars:

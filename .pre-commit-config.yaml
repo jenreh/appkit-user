@@ -60,7 +60,7 @@ repos:
     hooks:
       - id: import-contracts
         name: import contracts
-        entry: uv run --no-sync lint-imports
+        entry: uv run --no-sync lint-imports --cache-dir .cache/import-linter
         language: system
         files: '^(components/.*\.py|pyproject\.toml)$'
         pass_filenames: false
