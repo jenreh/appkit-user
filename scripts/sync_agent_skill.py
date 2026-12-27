@@ -2,7 +2,7 @@
 """Copies the appkit-user skill into the jenreh-reflex plugin of agent-skills.
 
 The skill is edited in this repository. Its copy in agent-skills is overwritten,
-then skill-dojo records the edit, rebuilds the marketplace and validates it.
+then the marketplace is validated. Legacy registries are rebuilt with skill-dojo.
 Review and commit the result there.
 
 Usage: sync_agent_skill.py <path to the agent-skills checkout>
@@ -56,9 +56,16 @@ def _write_parts(lock: Path, parts: list[object]) -> None:
 
 
 def sync(source: Path, repository: Path, run: Runner = run_command) -> None:
-    mirror(source, repository / TARGET)
     lock = repository / LOCK
+    if not lock.is_file():
+        marketplace = repository / ".claude-plugin" / "marketplace.json"
+        if not marketplace.is_file():
+            raise FileNotFoundError(f"No marketplace or registry found in {repository}")
+        mirror(source, repository / TARGET)
+        run(["claude", "plugin", "validate", "."], repository)
+        return
     parts = _read_parts(lock)
+    mirror(source, repository / TARGET)
     # Only this plugin, so that other uncommitted work is not recorded.
     run([*SKILL_DOJO, "lock", "refresh", "--item", PLUGIN], repository)
     # skill-dojo 0.0.1 drops the parts (where bundled agents and servers came
