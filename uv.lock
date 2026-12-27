@@ -233,7 +233,7 @@ dev = [
     { name = "aiosqlite", specifier = "==0.22.1" },
     { name = "appkit-auth", extras = ["azure", "resend"], editable = "components/appkit-auth" },
     { name = "appkit-user", extras = ["azure", "resend"], editable = "components/appkit-user" },
-    { name = "bump-my-version", specifier = "==1.8.8" },
+    { name = "bump-my-version", specifier = "==1.8.9" },
     { name = "faker", specifier = "==40.83.0" },
     { name = "git-cliff", specifier = "==2.14.2" },
     { name = "import-linter", specifier = "==2.18" },
@@ -295,7 +295,7 @@ wheels = [
 
 [[package]]
 name = "bump-my-version"
-version = "1.8.8"
+version = "1.8.9"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
@@ -308,9 +308,9 @@ dependencies = [
     { name = "tomlkit" },
     { name = "wcmatch" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b7/59/657999153fc2feb391722e9cba6b69172d09bdbaa68424fbd881b47a73aa/bump_my_version-1.8.8.tar.gz", hash = "sha256:de201b3a0e65c0c9d9b147f27169b9241d011976e52af1a5a042099911a8a9e3", size = 1134686, upload-time = "2026-12-12T17:45:52.305Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/81/a1/60973e154027c30d03387fb1db51c0dc6366c8b5221d5c5bb97537310bca/bump_my_version-1.8.9.tar.gz", hash = "sha256:8e8411bab09eb344bf70dbab54b67f46a972bc8852fb4ae70f8b9a4116febee8", size = 1132734, upload-time = "2026-12-27T13:48:10.399Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4a/e8/b0c0592266bcce69252804782c197e561b80f34a8a2a93e3ffd6958b3453/bump_my_version-1.8.8-py3-none-any.whl", hash = "sha256:0d6effd35c0ca3221ddc594957dba5d21f3db378a204ea85c095d7746328ec42", size = 70898, upload-time = "2026-12-12T17:45:50.91Z" },
+    { url = "https://files.pythonhosted.org/packages/b5/b4/b89af65463b393352bdafdbb0ee62d5c79aa8b362a072cec255e8138fca2/bump_my_version-1.8.9-py3-none-any.whl", hash = "sha256:9459b0cb442bd2e372676dae3794e6609175aa4eee0ce78ad2a0d86170df2b2f", size = 70899, upload-time = "2026-12-27T13:48:08.473Z" },
 ]
 
 [[package]]

@@ -22,6 +22,7 @@ from sqlalchemy.engine.mock import MockConnection
 
 from appkit_auth.database import schema_migrations
 from appkit_auth.database.entities import (
+    AuthClientEntity,
     LoginThrottleEntity,
     OAuthAccountEntity,
     OAuthStateEntity,
@@ -52,6 +53,7 @@ _ENTITIES: tuple[type[Base], ...] = (
     PasskeyUserEntity,
     PasskeyEntity,
     PasskeyChallengeEntity,
+    AuthClientEntity,
 )
 
 # Any number works, as long as every process uses the same one.

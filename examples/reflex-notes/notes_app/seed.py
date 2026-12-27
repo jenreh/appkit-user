@@ -9,12 +9,13 @@ import logging
 from typing import Final
 
 import notes_app.configuration  # noqa: F401  loads the settings
+from appkit_auth.clients import ClientCreate
 from appkit_auth.database import init_user_database
 from appkit_auth.users import UserCreate, UserUpdate
-from appkit_auth.wiring import get_user_service
+from appkit_auth.wiring import get_client_service, get_user_service
 from appkit_commons.database.session import get_async_session_manager
 from notes_app.notes import add_note, create_note_table
-from notes_app.roles import EDITOR, VIEWER
+from notes_app.roles import EDITOR, READ_NOTES, VIEWER
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +42,9 @@ USERS: Final = (
     ),
     UserCreate(email="nora@example.com", name="Nora New", roles=[VIEWER.name]),
 )
+# An app without a user, so that the page "Apps" has a row. Its secret is not kept:
+# create a new one on that page.
+DEMO_APP: Final = ClientCreate(name="Reporting", permissions=[READ_NOTES])
 NOTES: Final = {
     "ada@example.com": ["The office is closed on Friday."],
     "erin@example.com": [
@@ -51,7 +55,7 @@ NOTES: Final = {
 
 
 async def seed(password: str) -> None:
-    """Create the tables, the users and their notes.
+    """Create the tables, the users, their notes and an app.
 
     Users from an earlier run keep their data, but get this password.
     """
@@ -59,6 +63,14 @@ async def seed(password: str) -> None:
     await create_note_table()
     for user in USERS:
         await _add_user(user, password)
+    await _add_demo_app()
+
+
+async def _add_demo_app() -> None:
+    clients = get_client_service()
+    if all(app.name != DEMO_APP.name for app in await clients.list_clients()):
+        await clients.create(DEMO_APP)
+        logger.info("Registered the app %s", DEMO_APP.name)
 
 
 async def _add_user(new_user: UserCreate, password: str) -> None:

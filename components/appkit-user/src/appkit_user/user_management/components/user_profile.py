@@ -21,12 +21,14 @@ def _status_row(label: str, active: bool = False) -> rx.Component:
             active,
             rx.icon(
                 "circle-check",
-                class_name="w-5 h-5 text-teal-500",
+                size=20,
+                color="var(--mantine-color-teal-6)",
                 stroke_width=2,
             ),
             rx.icon(
                 "circle-x",
-                class_name="w-5 h-5 text-red-400",
+                size=20,
+                color="var(--mantine-color-red-5)",
                 stroke_width=2,
             ),
         ),
@@ -40,7 +42,7 @@ def _status_section() -> rx.Component:
     """Render the user status section."""
     return mn.stack(
         mn.group(
-            rx.icon("shield", class_name="w-4 h-4", stroke_width=1.5),
+            rx.icon("shield", size=16, stroke_width=1.5),
             mn.text("Status", size="sm", fw=500),
             w="100%",
             align="center",
@@ -107,7 +109,6 @@ def _personal_info_section() -> rx.Component:
                     _status_section(),
                     gap="md",
                 ),
-                class_name="w-full",
             ),
             span={"base": 12, "md": 7},
         ),

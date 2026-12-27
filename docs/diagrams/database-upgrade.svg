@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 310" width="1060" height="310" role="img" aria-labelledby="title desc">
+  <title id="title">Tables at the start</title>
+  <desc id="desc">At the start the app compares the database with its own revision. Current tables: it serves requests. Outdated tables are upgraded in one transaction if auto_migrate is on. Otherwise, or if the upgrade fails, the app does not start.</desc>
+  <style>
+    .bg { fill: url(#paper); stroke: #e3e6ee; }
+    .pool { fill: #ffffff; fill-opacity: .55; stroke: #a9b1c4; }
+    .task { fill: #ffffff; stroke: #7c859b; }
+    .shape { fill: #ffffff; stroke: #7c859b; stroke-width: 1.4; }
+    .end { stroke-width: 3; }
+    .fail { fill: #fdf5f4; stroke: #b8574e; }
+    .bolt { fill: #b8574e; }
+    .line { fill: none; stroke: #7c859b; stroke-width: 1.3; }
+    .bad { stroke: #b8574e; }
+    .mark { stroke: #7c859b; stroke-width: 2.4; }
+    .tip { fill: #7c859b; }
+    .tip-bad { fill: #b8574e; }
+    text { font: 12px Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #454e65; }
+    .name { font-weight: 500; fill: #182036; }
+    .lane { font-size: 12px; font-weight: 600; fill: #866a2e; }
+    @media (prefers-color-scheme: dark) {
+      .bg { stroke: #2b3040; }
+      .p1 { stop-color: #1b1f2b; }
+      .p2 { stop-color: #14171f; }
+      .pool { fill-opacity: .025; stroke: #4a5269; }
+      .task, .shape { fill: #232836; stroke: #8d97b0; }
+      .fail { fill: #35252a; stroke: #de8a82; }
+      .bolt, .tip-bad { fill: #de8a82; }
+      .line, .mark { stroke: #8d97b0; }
+      .bad { stroke: #de8a82; }
+      .tip { fill: #8d97b0; }
+      text { fill: #c3cade; }
+      .name { fill: #eef0f7; }
+      .lane { fill: #d9b978; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop class="p1" offset="0" stop-color="#fcfdfe"/><stop class="p2" offset="1" stop-color="#f3f5f9"/></linearGradient>
+    <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0 1 L10 5 L0 9 z"/></marker>
+    <marker id="tip-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip-bad" d="M0 1 L10 5 L0 9 z"/></marker>
+  </defs>
+  <rect class="bg" x=".5" y=".5" width="1059" height="309" rx="14"/>
+  <path class="line" d="M96 100 H130" marker-end="url(#tip)"/>
+  <path class="line" d="M242 100 H300" marker-end="url(#tip)"/>
+  <path class="line" d="M340 100 H744" marker-end="url(#tip)"/>
+  <path class="line" d="M320 120 V200 H450" marker-end="url(#tip)"/>
+  <path class="line" d="M490 200 H574" marker-end="url(#tip)"/>
+  <path class="line" d="M686 200 H800 V128" marker-end="url(#tip)"/>
+  <path class="line" d="M856 100 H928" marker-end="url(#tip)"/>
+  <path class="line bad" d="M470 220 V256 H900 V200 H928" marker-end="url(#tip-bad)"/>
+  <path class="line bad" d="M630 238 V256 H900 V200 H928" marker-end="url(#tip-bad)"/>
+  <rect class="pool" x="16" y="20" width="1028" height="270"/>
+  <path class="pool" d="M44 20 V290"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 155.0) rotate(-90)">Your app at the start</text>
+  <circle class="shape" cx="84" cy="100" r="12"/>
+  <text x="84" y="130" text-anchor="middle">App starts</text>
+  <rect class="task" x="130" y="72" width="112" height="56" rx="9"/>
+  <text x="186" y="97.0" class="name" text-anchor="middle">Take the lock,</text>
+  <text x="186" y="112.0" class="name" text-anchor="middle">read revision</text>
+  <path class="shape" d="M320 80 L340 100 L320 120 L300 100 z"/>
+  <path class="mark" d="M314.5 94.5 L325.5 105.5 M325.5 94.5 L314.5 105.5"/>
+  <text x="320" y="72" text-anchor="middle">Up to date?</text>
+  <path class="shape" d="M470 180 L490 200 L470 220 L450 200 z"/>
+  <path class="mark" d="M464.5 194.5 L475.5 205.5 M475.5 194.5 L464.5 205.5"/>
+  <text x="470" y="172" text-anchor="middle"></text>
+  <text x="470" y="164" text-anchor="middle">auto_migrate</text>
+  <text x="470" y="179" text-anchor="middle">on?</text>
+  <rect class="task" x="574" y="172" width="112" height="56" rx="9"/>
+  <text x="630" y="197.0" class="name" text-anchor="middle">Upgrade in one</text>
+  <text x="630" y="212.0" class="name" text-anchor="middle">transaction</text>
+  <circle class="shape fail" cx="630" cy="228" r="10"/><circle class="shape fail" cx="630" cy="228" r="7.5"/>
+  <path class="bolt" transform="translate(630 228) scale(.75)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <rect class="task" x="744" y="72" width="112" height="56" rx="9"/>
+  <text x="800" y="97.0" class="name" text-anchor="middle">Answer</text>
+  <text x="800" y="112.0" class="name" text-anchor="middle">requests</text>
+  <circle class="shape end" cx="940" cy="100" r="12"/>
+  <text x="940" y="130" text-anchor="middle">Running</text>
+  <circle class="shape end fail" cx="940" cy="200" r="12"/>
+  <text x="940" y="230" text-anchor="middle">Does not start</text>
+  <text x="362" y="92" text-anchor="middle">yes</text>
+  <text x="332" y="160" text-anchor="start">no</text>
+  <text x="510" y="192" text-anchor="middle">yes</text>
+  <text x="482" y="250" text-anchor="start">no</text>
+</svg>

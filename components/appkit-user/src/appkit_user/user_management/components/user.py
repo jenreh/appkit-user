@@ -4,6 +4,7 @@ import reflex as rx
 
 import appkit_mantine as mn
 from appkit_auth.users.domain import User
+from appkit_user.user_management.components.modal import form_modal
 from appkit_user.user_management.states.user_states import UserState
 
 
@@ -88,47 +89,35 @@ def user_form_fields(user: User | None = None) -> rx.Component:
     status_fields = [
         mn.stack(
             mn.divider(label="Status", size="xs", w="100%", my="xs"),
-            mn.flex(
-                mn.box(
-                    mn.switch(
-                        label="Aktiv",
-                        name="is_active",
-                        default_checked=(
-                            user.is_active
-                            if is_edit_mode and user.is_active is not None
-                            else True  # Default True for new users
-                        ),
-                        size="sm",
-                    ),
-                    class_name="w-[50%] max-w-[50%] flex-grow",
+            mn.switch(
+                label="Aktiv",
+                name="is_active",
+                default_checked=(
+                    user.is_active
+                    if is_edit_mode and user.is_active is not None
+                    else True  # Default True for new users
                 ),
-                mn.box(
-                    mn.switch(
-                        label="Verifiziert",
-                        name="is_verified",
-                        default_checked=(
-                            user.is_verified
-                            if is_edit_mode and user.is_verified is not None
-                            else True  # Default True for new users created by admin
-                        ),
-                        size="sm",
-                    ),
-                    class_name="w-[50%] max-w-[50%] flex-grow",
+                size="sm",
+            ),
+            mn.switch(
+                label="Verifiziert",
+                name="is_verified",
+                default_checked=(
+                    user.is_verified
+                    if is_edit_mode and user.is_verified is not None
+                    else True  # Default True for new users created by admin
                 ),
-                mn.box(
-                    mn.switch(
-                        label="Superuser",
-                        name="is_admin",
-                        default_checked=(
-                            user.is_admin
-                            if is_edit_mode and user.is_admin is not None
-                            else False
-                        ),
-                        size="sm",
-                    ),
-                    class_name="w-[50%] max-w-[50%] flex-grow",
+                size="sm",
+            ),
+            mn.switch(
+                label="Superuser",
+                name="is_admin",
+                default_checked=(
+                    user.is_admin
+                    if is_edit_mode and user.is_admin is not None
+                    else False
                 ),
-                class_name="w-full flex-wrap gap-2",
+                size="sm",
             ),
             mn.space(h="2rem"),
             align="stretch",
@@ -213,72 +202,12 @@ def user_form_fields(user: User | None = None) -> rx.Component:
     )
 
 
-def _modal_footer(
-    submit_label: str,
-    on_cancel: rx.EventHandler,
-) -> rx.Component:
-    """Footer buttons for add/edit modals."""
-    return mn.flex(
-        mn.button(
-            "Abbrechen",
-            variant="subtle",
-            on_click=on_cancel,
-        ),
-        mn.button(
-            submit_label,
-            type="submit",
-            loading=UserState.is_loading,
-        ),
-        direction="row",
-        gap="9px",
-        justify="flex-end",
-        p="16px",
-        border_top="1px solid var(--mantine-color-default-border)",
-        bg="var(--mantine-color-body)",
-        w="100%",
-        pos="sticky",
-        style={"bottom": "0", "zIndex": "200"},
-    )
-
-
-def _user_modal(
-    title: str,
-    opened: bool | rx.Var,
-    on_close: rx.EventHandler,
-    on_submit: rx.EventHandler,
-    submit_label: str,
-    content: rx.Component,
-) -> rx.Component:
-    """Shared modal structure for add/edit user."""
-    return mn.modal.root(
-        mn.modal.overlay(background_opacity=0.5, blur=4),
-        mn.modal.content(
-            rx.form.root(
-                mn.modal.header(
-                    mn.modal.title(title),
-                    mn.modal.close_button(),
-                ),
-                mn.modal.body(
-                    content,
-                ),
-                _modal_footer(submit_label, on_close),
-                on_submit=on_submit,
-                reset_on_submit=False,
-            ),
-        ),
-        opened=opened,
-        on_close=on_close,
-        size="lg",
-        centered=True,
-    )
-
-
 def loading() -> rx.Component:
     """Loading indicator for the users table."""
     return mn.table.tr(
         mn.table.td(
             mn.group(
-                rx.spinner(size="3"),
+                mn.loader(size="sm"),
                 mn.text("Lade Benutzer...", size="sm"),
                 align="center",
                 justify="center",
@@ -292,25 +221,27 @@ def loading() -> rx.Component:
 
 def add_user_modal() -> rx.Component:
     """Modal for adding a new user."""
-    return _user_modal(
+    return form_modal(
         title="Benutzer hinzufügen",
         opened=UserState.add_modal_open,
         on_close=UserState.close_add_modal,
         on_submit=UserState.create_user,
         submit_label="Benutzer speichern",
         content=user_form_fields(),
+        loading=UserState.is_loading,
     )
 
 
 def edit_user_modal() -> rx.Component:
     """Modal for editing an existing user."""
-    return _user_modal(
+    return form_modal(
         title="Benutzer bearbeiten",
         opened=UserState.edit_modal_open,
         on_close=UserState.close_edit_modal,
         on_submit=UserState.update_user,
         submit_label="Benutzer aktualisieren",
         content=user_form_fields(user=UserState.selected_user),
+        loading=UserState.is_loading,
     )
 
 

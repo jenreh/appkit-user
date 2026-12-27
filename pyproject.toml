@@ -22,7 +22,7 @@ auth-test = [
 dev = [
     { include-group = "auth-test" },
     "appkit-user[azure,resend]",
-    "bump-my-version==1.8.8",
+    "bump-my-version==1.8.9",
     "git-cliff==2.14.2",
     "pre-commit==4.7.0",
     "ruff==0.17.8",
@@ -67,7 +67,7 @@ layers = [
     "fastapi",
     "wiring",
     "unit_of_work | mail",
-    "passkeys",
+    "passkeys | clients",
     "login | oauth | tokens",
     "passwords",
     "sessions | access",

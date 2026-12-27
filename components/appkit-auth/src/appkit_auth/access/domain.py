@@ -49,6 +49,11 @@ class AccessPolicy:
     def role_names(self) -> frozenset[str]:
         return frozenset(self._roles)
 
+    @property
+    def permissions(self) -> frozenset[str]:
+        """Every permission that a role declares."""
+        return self._declared
+
     def permissions_of(self, user: User) -> frozenset[str]:
         """What the roles of the user grant. Administrators hold everything.
 

@@ -49,6 +49,11 @@ exit code is 0 for success, 2 for a wrong argument and 1 for all other errors.
 | List the declared roles | `uv run appkit-auth roles list` |
 | Give roles | `uv run appkit-auth roles grant <user> <role>...` |
 | Take roles | `uv run appkit-auth roles revoke <user> <role>...` |
+| List client apps | `uv run appkit-auth clients list` |
+| Register a client app | `uv run appkit-auth clients create <name> [--permission <resource:action>]...` |
+| Change a client app | `uv run appkit-auth clients update <client_id> [--name <name>] [--permission <p>]... [--[no-]active]` |
+| New secret | `uv run appkit-auth clients rotate-secret <client_id>` |
+| Delete a client app | `uv run appkit-auth clients delete <client_id> --yes` |
 
 A user has these fields: `user_id`, `name`, `email`, `avatar_url`, `is_verified`,
 `is_admin`, `is_active`, `needs_password_reset`, `roles`. A user with
@@ -65,6 +70,9 @@ uv run appkit-auth users list | jq '[.[] | select(.is_verified | not)]'
   someone out, `--no-active` can be undone and a deletion can't.
 - **Lost rights end all sessions** of that user: `--no-admin`, `--no-active` and
   `roles revoke`. If it is the signed-in administrator, the next command needs a new login.
+- **A client secret is printed once.** `create` and `rotate-secret` print it. Let the user
+  run these themselves if it must not end up in your context, and never write it into
+  code. Confirm before `rotate-secret`, because the running app stops working.
 - **Nobody gets a password here.** A new user signs in with OAuth or uses the password reset
   of the app.
 - **Roles are declared in code** (`AccessPolicy`), so the command can't create one. It knows

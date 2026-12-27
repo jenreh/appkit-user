@@ -83,7 +83,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
     column-gap: 3rem;
-    align-items: center;
+    align-items: start;
     margin-top: 6rem;
   }
 
@@ -129,4 +129,10 @@
   font-size: 0.875rem;
   letter-spacing: 0.04em;
   color: var(--vp-c-warning-1);
+}
+
+/* Infographics and diagrams on doc pages keep their own rounded frame. */
+.vp-doc img[src$=".svg"] {
+  display: block;
+  margin: 1.5rem auto;
 }

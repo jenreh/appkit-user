@@ -152,3 +152,8 @@ handler or in the REST route.
 > [!NOTE]
 > `requires_admin` exists twice. The one in `authentication.components` is a
 > component, and the one in `authentication.decorators` protects a handler.
+
+## Next steps
+
+- [Declare roles and permissions](roles.md)
+- [Manage users](users.md)

@@ -9,6 +9,8 @@ For an API without Reflex, use [`appkit-auth`](fastapi.md).
 The [Reflex example](../examples/reflex.md) is a finished app with roles and a layout of its
 own.
 
+![Install, configure, write the app, create the tables and the administrator, start](../diagrams/info-quickstart-reflex.svg)
+
 ## 1. Install
 
 Create a project and add the packages. `aiosqlite` is the driver for the SQLite

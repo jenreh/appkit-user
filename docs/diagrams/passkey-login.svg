@@ -63,24 +63,24 @@
   <path class="line bad" d="M620 448 V474" marker-end="url(#tip-bad)"/>
   <path class="line bad" d="M170 448 V474" marker-end="url(#tip-bad)"/>
   <circle class="shape" cx="76" cy="75" r="12"/>
-  <text x="76" y="53" text-anchor="middle">Login page open</text>
+  <text x="76" y="105" text-anchor="middle">Login page</text>
   <rect class="task" x="118" y="382" width="104" height="56" rx="9"/>
-  <text x="170" y="406.5" class="name" text-anchor="middle">Check limit;</text>
-  <text x="170" y="421.5" class="name" text-anchor="middle">save challenge</text>
+  <text x="170" y="406.5" class="name" text-anchor="middle">Check the limit,</text>
+  <text x="170" y="421.5" class="name" text-anchor="middle">create challenge</text>
   <circle class="shape fail" cx="170" cy="438" r="10"/><circle class="shape fail" cx="170" cy="438" r="7.5"/>
   <path class="bolt" transform="translate(170 438) scale(.75)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
   <circle class="shape end fail" cx="170" cy="486" r="12"/>
   <text x="170" y="515" text-anchor="middle">Login locked</text>
   <rect class="task" x="268" y="157" width="104" height="56" rx="9"/>
-  <text x="320" y="181.5" class="name" text-anchor="middle">Suggest passkey;</text>
+  <text x="320" y="181.5" class="name" text-anchor="middle">Offer passkeys,</text>
   <text x="320" y="196.5" class="name" text-anchor="middle">user picks one</text>
   <rect class="task" x="418" y="267" width="104" height="56" rx="9"/>
-  <text x="470" y="291.5" class="name" text-anchor="middle">Verify user;</text>
-  <text x="470" y="306.5" class="name" text-anchor="middle">sign response</text>
+  <text x="470" y="291.5" class="name" text-anchor="middle">Check the user,</text>
+  <text x="470" y="306.5" class="name" text-anchor="middle">sign challenge</text>
   <text x="470" y="341" text-anchor="middle">Use private key</text>
   <rect class="task" x="568" y="382" width="104" height="56" rx="9"/>
-  <text x="620" y="406.5" class="name" text-anchor="middle">Consume once;</text>
-  <text x="620" y="421.5" class="name" text-anchor="middle">verify + count</text>
+  <text x="620" y="406.5" class="name" text-anchor="middle">Check answer,</text>
+  <text x="620" y="421.5" class="name" text-anchor="middle">use it once</text>
   <circle class="shape fail" cx="620" cy="438" r="10"/><circle class="shape fail" cx="620" cy="438" r="7.5"/>
   <path class="bolt" transform="translate(620 438) scale(.75)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
   <circle class="shape end fail" cx="620" cy="486" r="12"/>
@@ -97,7 +97,7 @@
   <text x="840" y="406.5" class="name" text-anchor="middle">Issue normal</text>
   <text x="840" y="421.5" class="name" text-anchor="middle">session</text>
   <rect class="task" x="918" y="157" width="104" height="56" rx="9"/>
-  <text x="970" y="181.5" class="name" text-anchor="middle">Adopt session;</text>
+  <text x="970" y="181.5" class="name" text-anchor="middle">Store session,</text>
   <text x="970" y="196.5" class="name" text-anchor="middle">redirect</text>
   <circle class="shape end" cx="970" cy="75" r="12"/>
   <text x="970" y="53" text-anchor="middle">Signed in</text>

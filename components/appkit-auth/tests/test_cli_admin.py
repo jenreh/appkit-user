@@ -500,3 +500,43 @@ class TestRun:
 def test_counts_are_not_negative() -> None:
     with pytest.raises(SystemExit):
         cli._parser().parse_args(["users", "list", "--limit", "-1"])
+
+
+class TestClients:
+    async def test_manages_a_client(
+        self, invoke: Invoke, signed_in: User, roles_module: Any
+    ) -> None:
+        roles_module()
+        created = await invoke(
+            "clients", "create", "Billing", "--permission", "report:read"
+        )
+        client_id = created["client_id"]
+
+        assert created["client_secret"].startswith("cs_")
+        assert [c["client_id"] for c in await invoke("clients", "list")] == [client_id]
+        changed = await invoke("clients", "update", client_id, "--no-active")
+        assert changed["is_active"] is False
+        assert "client_secret" not in await invoke("clients", "show", client_id)
+        rotated = await invoke("clients", "rotate-secret", client_id)
+        assert rotated["client_secret"] != created["client_secret"]
+
+        with pytest.raises(admin.CliError, match="--yes"):
+            await invoke("clients", "delete", client_id)
+        await invoke("clients", "delete", client_id, "--yes")
+        assert await invoke("clients", "list") == []
+
+    async def test_needs_the_roles_of_the_app_for_permissions(
+        self, invoke: Invoke, signed_in: User
+    ) -> None:
+        with pytest.raises(admin.CliError, match="roles_module"):
+            await invoke("clients", "create", "x", "--permission", "report:read")
+
+    async def test_wants_to_know_what_to_change(
+        self, invoke: Invoke, signed_in: User
+    ) -> None:
+        with pytest.raises(admin.CliError, match="what to change"):
+            await invoke("clients", "update", "cl_x")
+
+    async def test_needs_a_login(self, invoke: Invoke) -> None:
+        with pytest.raises(admin.CliError, match="Not signed in"):
+            await invoke("clients", "list")

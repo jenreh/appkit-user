@@ -69,6 +69,13 @@ For a different arrangement, the parts are in
 `edit_user_modal`, `search_user_input`, `pending_only_switch`, `user_table_view`.
 Without the two modals on the page, the buttons open nothing.
 
+### Client apps
+
+`clients_table()` from `appkit_user.user_management.components` manages
+[apps without a user](fastapi.md#apps-without-a-user). Put it on an `admin_only` page with
+`on_load=ClientState.load_clients` (`appkit_user.user_management.states`). Register the
+`AccessPolicy`, or there are no permissions to choose.
+
 ### Profile page and the current user
 
 `UserSession.user` is the signed-in user for components. Its fields are `user_id`,

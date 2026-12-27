@@ -4,6 +4,7 @@ import reflex as rx
 
 import appkit_mantine as mn
 from appkit_user.authentication.components.components import (
+    app_link,
     password_rules_checklist,
     themed_logo,
 )
@@ -83,21 +84,13 @@ def password_reset_request_form(
                             loading=PasswordResetRequestState.is_loading,
                         ),
                         mn.group(
-                            rx.link(
-                                mn.text(
-                                    "Zurück zur Anmeldung",
-                                    size="sm",
-                                    c="blue",
-                                ),
-                                href="/login",
-                            ),
+                            app_link("Zurück zur Anmeldung", "/login", size="sm"),
                             justify="flex-end",
                             w="100%",
                         ),
                         gap="md",
                     ),
                     on_submit=PasswordResetRequestState.request_password_reset,
-                    class_name="w-full",
                 ),
                 gap="lg",
             ),
@@ -193,13 +186,8 @@ def password_reset_confirm_form(
                                         loading=PasswordResetConfirmState.is_loading,
                                     ),
                                     mn.group(
-                                        rx.link(
-                                            mn.text(
-                                                "Zurück zur Anmeldung",
-                                                size="sm",
-                                                c="blue",
-                                            ),
-                                            href="/login",
+                                        app_link(
+                                            "Zurück zur Anmeldung", "/login", size="sm"
                                         ),
                                         justify="flex-end",
                                         w="100%",
@@ -207,7 +195,6 @@ def password_reset_confirm_form(
                                     gap="md",
                                 ),
                                 on_submit=PasswordResetConfirmState.confirm_password_reset,
-                                class_name="w-full",
                             ),
                             gap="lg",
                         ),

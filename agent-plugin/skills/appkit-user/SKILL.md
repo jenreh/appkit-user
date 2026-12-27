@@ -49,6 +49,7 @@ Read the file for the task before writing code. Each one has complete examples.
 | New app, layouts, wiring of the guards | Reflex | [`references/setup.md`](references/setup.md) |
 | Protected, public, admin and profile pages, login, password-reset and welcome pages | Reflex | [`references/pages.md`](references/pages.md) |
 | Event handlers, own REST routes, current user, public events, admin approval | Reflex | [`references/access-control.md`](references/access-control.md) |
+| Another app calls the API without a user (client credentials) | Both | [`references/fastapi.md`](references/fastapi.md#apps-without-a-user) |
 | Declare roles and permissions | Both | [`references/fastapi.md`](references/fastapi.md#roles-and-permissions) |
 | Tables, Alembic, encryption key, first administrator, session cleanup | Both | [`references/setup.md`](references/setup.md#database-tables) |
 | Passkey login, enrollment, profile management or WebAuthn | Both | [`references/passkeys.md`](references/passkeys.md) |

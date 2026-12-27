@@ -20,6 +20,7 @@ def app_layout(content: rx.Component) -> rx.Component:
                 _link("Profile", "/profile"),
                 # Only hides the link. The page and its events have their own check.
                 requires_admin(_link("Users", "/admin/users")),
+                requires_admin(_link("Apps", "/admin/clients")),
                 mn.text(
                     UserSession.user.name,
                     c="dimmed",
@@ -40,7 +41,8 @@ def app_layout(content: rx.Component) -> rx.Component:
 
 
 def _link(label: str, href: str) -> rx.Component:
-    return rx.link(label, href=href)
+    anchor = mn.anchor(label, size="sm", custom_attrs={"component": "span"})
+    return rx.link(anchor, href=href, underline="none")
 
 
 def public_layout(
@@ -51,7 +53,7 @@ def public_layout(
     def decorator(content: Callable[[], rx.Component]) -> rx.Component:
         @rx.page(route=route, title=title, on_load=on_load)
         def page() -> rx.Component:
-            return rx.box(content(), padding_top="12vh")
+            return mn.box(content(), pt="12vh")
 
         return page
 

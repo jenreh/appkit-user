@@ -34,6 +34,7 @@ TABLES = {
     "auth_passkey_users",
     "auth_passkeys",
     "auth_passkey_challenges",
+    "auth_clients",
 }
 RECORD = "auth_schema_version"
 

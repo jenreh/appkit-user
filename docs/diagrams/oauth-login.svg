@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 480" width="1180" height="480" role="img" aria-labelledby="title desc">
+  <title id="title">OAuth login</title>
+  <desc id="desc">The user chooses a provider. The app sends the browser there and the user signs in. The provider calls back. The app checks the answer and the confirmed email address. A new user waits for approval, a known user gets a session.</desc>
+  <style>
+    .bg { fill: url(#paper); stroke: #e3e6ee; }
+    .pool { fill: #ffffff; fill-opacity: .55; stroke: #a9b1c4; }
+    .task { fill: #ffffff; stroke: #7c859b; }
+    .shape { fill: #ffffff; stroke: #7c859b; stroke-width: 1.4; }
+    .end { stroke-width: 3; }
+    .fail { fill: #fdf5f4; stroke: #b8574e; }
+    .bolt { fill: #b8574e; }
+    .line { fill: none; stroke: #7c859b; stroke-width: 1.3; }
+    .bad { stroke: #b8574e; }
+    .mark { stroke: #7c859b; stroke-width: 2.4; }
+    .tip { fill: #7c859b; }
+    .tip-bad { fill: #b8574e; }
+    text { font: 12px Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #454e65; }
+    .name { font-weight: 500; fill: #182036; }
+    .lane { font-size: 12px; font-weight: 600; fill: #866a2e; }
+    @media (prefers-color-scheme: dark) {
+      .bg { stroke: #2b3040; }
+      .p1 { stop-color: #1b1f2b; }
+      .p2 { stop-color: #14171f; }
+      .pool { fill-opacity: .025; stroke: #4a5269; }
+      .task, .shape { fill: #232836; stroke: #8d97b0; }
+      .fail { fill: #35252a; stroke: #de8a82; }
+      .bolt, .tip-bad { fill: #de8a82; }
+      .line, .mark { stroke: #8d97b0; }
+      .bad { stroke: #de8a82; }
+      .tip { fill: #8d97b0; }
+      text { fill: #c3cade; }
+      .name { fill: #eef0f7; }
+      .lane { fill: #d9b978; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop class="p1" offset="0" stop-color="#fcfdfe"/><stop class="p2" offset="1" stop-color="#f3f5f9"/></linearGradient>
+    <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0 1 L10 5 L0 9 z"/></marker>
+    <marker id="tip-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip-bad" d="M0 1 L10 5 L0 9 z"/></marker>
+  </defs>
+  <rect class="bg" x=".5" y=".5" width="1179" height="479" rx="14"/>
+  <path class="line" d="M96 80 H128" marker-end="url(#tip)"/>
+  <path class="line" d="M184 108 V177" marker-end="url(#tip)"/>
+  <path class="line" d="M184 233 V385 H264" marker-end="url(#tip)"/>
+  <path class="line" d="M376 385 H392 V205 H402" marker-end="url(#tip)"/>
+  <path class="line" d="M514 205 H542" marker-end="url(#tip)"/>
+  <path class="line" d="M654 205 H706" marker-end="url(#tip)"/>
+  <path class="line" d="M746 205 H800" marker-end="url(#tip)"/>
+  <path class="line" d="M912 205 H1010 V92" marker-end="url(#tip)"/>
+  <path class="line" d="M726 225 V280 H800" marker-end="url(#tip)"/>
+  <path class="line" d="M912 280 H998" marker-end="url(#tip)"/>
+  <path class="line bad" d="M458 243 V268" marker-end="url(#tip-bad)"/>
+  <rect class="pool" x="16" y="20" width="1148" height="120"/>
+  <path class="pool" d="M44 20 V140"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 80.0) rotate(-90)">User</text>
+  <rect class="pool" x="16" y="140" width="1148" height="210"/>
+  <path class="pool" d="M44 140 V350"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 245.0) rotate(-90)">Your app</text>
+  <rect class="pool" x="16" y="350" width="1148" height="110"/>
+  <path class="pool" d="M44 350 V460"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 405.0) rotate(-90)">Provider</text>
+  <circle class="shape" cx="84" cy="80" r="12"/>
+  <text x="84" y="110" text-anchor="middle">Login page</text>
+  <rect class="task" x="128" y="52" width="112" height="56" rx="9"/>
+  <text x="184" y="77.0" class="name" text-anchor="middle">Click the</text>
+  <text x="184" y="92.0" class="name" text-anchor="middle">provider button</text>
+  <rect class="task" x="128" y="177" width="112" height="56" rx="9"/>
+  <text x="184" y="202.0" class="name" text-anchor="middle">Redirect to</text>
+  <text x="184" y="217.0" class="name" text-anchor="middle">the provider</text>
+  <rect class="task" x="264" y="357" width="112" height="56" rx="9"/>
+  <text x="320" y="382.0" class="name" text-anchor="middle">Sign in and</text>
+  <text x="320" y="397.0" class="name" text-anchor="middle">consent</text>
+  <rect class="task" x="402" y="177" width="112" height="56" rx="9"/>
+  <text x="458" y="202.0" class="name" text-anchor="middle">Check answer</text>
+  <text x="458" y="217.0" class="name" text-anchor="middle">and email</text>
+  <circle class="shape fail" cx="458" cy="233" r="10"/><circle class="shape fail" cx="458" cy="233" r="7.5"/>
+  <path class="bolt" transform="translate(458 233) scale(.75)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <circle class="shape end fail" cx="458" cy="280" r="12"/>
+  <text x="458" y="310" text-anchor="middle">Login refused</text>
+  <rect class="task" x="542" y="177" width="112" height="56" rx="9"/>
+  <text x="598" y="202.0" class="name" text-anchor="middle">Find or create</text>
+  <text x="598" y="217.0" class="name" text-anchor="middle">the user</text>
+  <path class="shape" d="M726 185 L746 205 L726 225 L706 205 z"/>
+  <path class="mark" d="M720.5 199.5 L731.5 210.5 M731.5 199.5 L720.5 210.5"/>
+  <text x="726" y="177" text-anchor="middle">Approved?</text>
+  <rect class="task" x="800" y="177" width="112" height="56" rx="9"/>
+  <text x="856" y="202.0" class="name" text-anchor="middle">Create a</text>
+  <text x="856" y="217.0" class="name" text-anchor="middle">session</text>
+  <circle class="shape end" cx="1010" cy="80" r="12"/>
+  <text x="1010" y="110" text-anchor="middle">Signed in</text>
+  <rect class="task" x="800" y="252" width="112" height="56" rx="9"/>
+  <text x="856" y="277.0" class="name" text-anchor="middle">First time: email</text>
+  <text x="856" y="292.0" class="name" text-anchor="middle">administrators</text>
+  <circle class="shape end" cx="1010" cy="280" r="12"/>
+  <text x="1010" y="310" text-anchor="middle">Waits for approval</text>
+  <text x="766" y="197" text-anchor="middle">yes</text>
+  <text x="738" y="252" text-anchor="start">no</text>
+</svg>

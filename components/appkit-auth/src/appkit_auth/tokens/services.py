@@ -19,6 +19,7 @@ from appkit_auth.sessions import (
 )
 from appkit_auth.tokens.domain import (
     AccessClaims,
+    ClientPrincipal,
     InvalidAccessTokenError,
     TokenPair,
 )
@@ -34,6 +35,10 @@ class AccessTokenCodec(Protocol):
 
     def decode(self, token: str) -> AccessClaims:
         """Raises ``InvalidAccessTokenError`` for every unacceptable token."""
+        ...
+
+    def decode_client(self, token: str) -> ClientPrincipal:
+        """Like ``decode``, for the token of a client app."""
         ...
 
 
@@ -101,6 +106,17 @@ class JwtService:
         """
         claims = self._claims(access_token)
         return claims.user if claims else None
+
+    def verify_client(self, access_token: str) -> ClientPrincipal | None:
+        """The client app that the token names, or None.
+
+        A token of a user is no error here: the caller checks it next.
+        """
+        try:
+            return self._codec.decode_client(access_token)
+        except InvalidAccessTokenError as e:
+            logger.debug("No client token: %s", e)
+            return None
 
     async def check(self, access_token: str) -> SessionValidationResult:
         """Like ``verify``, but the database decides. It never raises."""

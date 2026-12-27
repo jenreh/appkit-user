@@ -7,6 +7,8 @@ button for each provider in your configuration, next to the form for a password.
 > This page is about Reflex apps and `appkit-user`. A FastAPI app needs only step 2 and
 > [another callback address](fastapi.md#oauth-login).
 
+![The user chooses a provider and signs in there. The app checks the answer and the confirmed email address. A new user waits for approval and a known user gets a session](../diagrams/oauth-login.svg)
+
 | Provider | `provider` | Where you register your app |
 | --- | --- | --- |
 | GitHub | `github` | [Developer settings](https://github.com/settings/developers) |
@@ -101,3 +103,8 @@ The settings also accept the provider `apple`, but don't offer it to your users
 yet. Apple sends its answer as a POST request when an app asks for the email
 address. The callback page can't read that, and nobody has tested the login
 against Apple.
+
+## Next steps
+
+- [Approve new users](users.md#approve-new-users)
+- [Add passkeys](passkeys.md)

@@ -23,6 +23,7 @@ The code is divided by topic. Each topic has the same layers.
 | `passkeys` | WebAuthn registration, login and credential management |
 | `access` | Roles and their permissions |
 | `tokens` | JWTs and refresh tokens |
+| `clients` | Apps that sign in without a user |
 | `mail` | Sends emails |
 | `database` | Tables and their revisions |
 | `unit_of_work` | One transaction with all repositories |
@@ -142,6 +143,10 @@ An access token is checked without the database. Routes for administrators and t
 password change ask the database nevertheless, because a lost right has to count there at
 once.
 
+A client app has no row in `auth_sessions`. Its token names no user and has no `sid`, so
+the check of a user token refuses it, and the check of a client token refuses a user
+token. Only `require_client` and `require_caller` accept it.
+
 ## Assets
 
 The wheel of appkit-auth contains the email templates. The logos and the icons of the
@@ -149,8 +154,8 @@ OAuth buttons are in no wheel, so the app has to supply them.
 
 ## Passkeys
 
-The [passkey guide](../user/passkeys.md#registration-in-this-implementation) shows
-registration and login as BPMN diagrams. Both adapters call `PasskeyService`.
+[How passkeys work](passkeys.md) shows registration and login as BPMN diagrams. Both
+adapters call `PasskeyService`.
 
 An account that signs in with passkeys only has `passkey_only` set and no password
 hash. So the password login needs no extra check. Every path that sets a password

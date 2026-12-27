@@ -5,7 +5,8 @@ from typing import Annotated, Self
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, StringConstraints
 
-from appkit_auth.fastapi import require_permission
+from appkit_auth.fastapi import require_caller, require_permission
+from appkit_auth.tokens import ClientPrincipal
 from appkit_auth.users import User
 from notes_api import notes
 from notes_api.notes import MAX_LENGTH, Note
@@ -17,6 +18,16 @@ router = APIRouter(prefix="/notes", tags=["notes"])
 # 401, and without the permission 403. The route does not run then.
 type NoteReader = Annotated[User, Depends(require_permission(READ_NOTES))]
 type NoteWriter = Annotated[User, Depends(require_permission(WRITE_NOTES))]
+
+
+# A signed-in user or a client app, so that another service can call the route too.
+type ReadingCaller = Annotated[
+    User | ClientPrincipal, Depends(require_caller(READ_NOTES))
+]
+
+
+class NoteCount(BaseModel):
+    count: int
 
 
 class NoteRequest(BaseModel):
@@ -46,6 +57,11 @@ class NoteResponse(BaseModel):
 @router.get("")
 async def list_notes(user: NoteReader) -> list[NoteResponse]:
     return [NoteResponse.of(note, user) for note in await notes.list_notes()]
+
+
+@router.get("/count")
+async def count_notes(_caller: ReadingCaller) -> NoteCount:
+    return NoteCount(count=len(await notes.list_notes()))
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

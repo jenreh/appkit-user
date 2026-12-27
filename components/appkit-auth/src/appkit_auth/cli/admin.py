@@ -1,4 +1,4 @@
-"""Commands for administrators: sign in, manage users and their roles.
+"""Commands for administrators: sign in, manage users, roles and client apps.
 
 The result of a command is JSON on stdout. Messages go to the log on stderr.
 """
@@ -14,10 +14,18 @@ from collections.abc import Awaitable, Callable, Mapping
 from pathlib import Path
 from typing import Any, Final
 
+from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
 from appkit_auth.access import AccessPolicy
 from appkit_auth.cli.session_store import delete_token, read_token, save_token
+from appkit_auth.clients import (
+    Client,
+    ClientCreate,
+    ClientError,
+    ClientUpdate,
+    NewSecret,
+)
 from appkit_auth.configuration import get_auth_config
 from appkit_auth.login import LoginOutcome
 from appkit_auth.sessions import SessionStatus
@@ -31,6 +39,7 @@ from appkit_auth.users import (
 )
 from appkit_auth.wiring import (
     get_access_policy,
+    get_client_service,
     get_login_service,
     get_session_service,
     get_session_validator,
@@ -61,7 +70,7 @@ def run(command: str, args: Namespace) -> int:
     """Run a command, print its result and return the exit code."""
     try:
         result = asyncio.run(execute(command, args))
-    except (CliError, UserError) as e:
+    except (CliError, UserError, ClientError, ValidationError) as e:
         logger.error("%s", e)
         return 1
     except SQLAlchemyError as e:
@@ -273,6 +282,68 @@ def _load_policy() -> bool:
     return True
 
 
+# ----------------------------------------------------------------------------
+# Client apps
+# ----------------------------------------------------------------------------
+
+
+async def _list_clients(args: Namespace) -> list[dict[str, Any]]:
+    clients = await get_client_service().list_clients(args.limit, args.offset)
+    return [_shown_client(client) for client in clients]
+
+
+async def _show_client(args: Namespace) -> dict[str, Any]:
+    return _shown_client(await get_client_service().get(args.client_id))
+
+
+async def _create_client(args: Namespace) -> dict[str, Any]:
+    _load_permissions(args.permission)
+    new = ClientCreate(name=args.name, permissions=args.permission)
+    return _shown_secret(await get_client_service().create(new))
+
+
+async def _update_client(args: Namespace) -> dict[str, Any]:
+    changes = ClientUpdate(
+        name=args.name, permissions=args.permission, is_active=args.active
+    )
+    if changes == ClientUpdate():
+        raise CliError("Say what to change, e.g. --name. See --help.")
+    _load_permissions(args.permission)
+    service = get_client_service()
+    return _shown_client(await service.update(args.client_id, changes))
+
+
+async def _rotate_secret(args: Namespace) -> dict[str, Any]:
+    return _shown_secret(await get_client_service().rotate_secret(args.client_id))
+
+
+async def _delete_client(args: Namespace) -> None:
+    client = await get_client_service().get(args.client_id)
+    if not args.yes:
+        raise CliError(
+            f"This deletes client {client.client_id} ({client.name}) for good. "
+            "Repeat the command with --yes."
+        )
+    await get_client_service().delete(client.client_id)
+
+
+def _load_permissions(wanted: list[str] | None) -> None:
+    """Permissions are declared by the app, so its roles have to be known."""
+    if wanted and not _load_policy():
+        raise CliError(
+            "The permissions are declared in the code of the app. Set "
+            "authentication.roles_module to the module that registers them."
+        )
+
+
+def _shown_client(client: Client) -> dict[str, Any]:
+    return client.model_dump(mode="json")
+
+
+def _shown_secret(new: NewSecret) -> dict[str, Any]:
+    return _shown_client(new.client) | {"client_secret": new.secret}
+
+
 type _Command = Callable[[Namespace], Awaitable[Any]]
 
 _OPEN_COMMANDS: Final[Mapping[str, _Command]] = {"login": _login, "logout": _logout}
@@ -287,4 +358,10 @@ _ADMIN_COMMANDS: Final[Mapping[str, _Command]] = {
     "roles list": _list_roles,
     "roles grant": _grant_roles,
     "roles revoke": _revoke_roles,
+    "clients list": _list_clients,
+    "clients show": _show_client,
+    "clients create": _create_client,
+    "clients update": _update_client,
+    "clients rotate-secret": _rotate_secret,
+    "clients delete": _delete_client,
 }

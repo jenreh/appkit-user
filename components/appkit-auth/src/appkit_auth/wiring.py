@@ -8,8 +8,14 @@ from collections.abc import Callable
 from datetime import timedelta
 
 from appkit_auth.access import AccessPolicy
+from appkit_auth.clients import ClientGrantService, ClientService
 from appkit_auth.clock import utc_now
-from appkit_auth.configuration import LoginRateLimitConfig, get_auth_config
+from appkit_auth.configuration import (
+    AuthConfiguration,
+    JwtConfig,
+    LoginRateLimitConfig,
+    get_auth_config,
+)
 from appkit_auth.login import LoginService, LoginThrottle
 from appkit_auth.mail.providers import get_email_service
 from appkit_auth.oauth import OAuthLoginService
@@ -27,6 +33,8 @@ from appkit_commons.registry import service_registry
 __all__ = [
     "get_access_policy",
     "get_approval_notifier",
+    "get_client_grant_service",
+    "get_client_service",
     "get_jwt_service",
     "get_login_service",
     "get_oauth_login_service",
@@ -80,10 +88,34 @@ def get_jwt_service() -> JwtService | None:
         return None
     return JwtService(
         sql_unit_of_work,
-        PyJwtCodec(config.jwt, config.jwt.issuer or config.own_origin),
+        _codec(config, config.jwt),
         utc_now,
         access_lifetime=timedelta(minutes=config.jwt.access_token_minutes),
         refresh_lifetime=timedelta(days=config.jwt.refresh_token_days),
+    )
+
+
+def get_client_service() -> ClientService:
+    """Administration of the client apps."""
+    return ClientService(sql_unit_of_work, get_access_policy().permissions)
+
+
+def get_client_grant_service() -> ClientGrantService | None:
+    """Gives client apps their tokens. None if JWTs are not configured.
+
+    Raises:
+        ValueError: If a configured key is unusable.
+    """
+    config = get_auth_config()
+    if config.jwt is None:
+        return None
+    return ClientGrantService(
+        sql_unit_of_work,
+        _codec(config, config.jwt),
+        LoginThrottle(config.login_rate_limit, sql_unit_of_work, utc_now),
+        get_access_policy().permissions,
+        utc_now,
+        lifetime=timedelta(minutes=config.jwt.access_token_minutes),
     )
 
 
@@ -153,6 +185,10 @@ def get_password_reset_service() -> PasswordResetService:
         reset_url=f"{config.effective_frontend_url}{config.password_reset.confirm_route}",
         find_mailer=get_email_service,
     )
+
+
+def _codec(config: AuthConfiguration, jwt: JwtConfig) -> PyJwtCodec:
+    return PyJwtCodec(jwt, jwt.issuer or config.own_origin)
 
 
 def _options_limit(limits: LoginRateLimitConfig) -> LoginRateLimitConfig:

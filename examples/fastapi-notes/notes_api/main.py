@@ -11,7 +11,13 @@ from fastapi.staticfiles import StaticFiles
 
 import notes_api.configuration  # noqa: F401  loads the settings
 import notes_api.roles  # noqa: F401  registers the roles
-from appkit_auth.fastapi import auth_router, passkey_router, users_router
+from appkit_auth.fastapi import (
+    auth_router,
+    client_token_router,
+    clients_router,
+    passkey_router,
+    users_router,
+)
 from appkit_auth.startup import user_database_lifespan
 from notes_api import routes
 from notes_api.notes import create_note_table
@@ -44,6 +50,9 @@ async def use_localhost(
 app.include_router(auth_router, prefix="/api")
 app.include_router(passkey_router, prefix="/api")
 app.include_router(users_router, prefix="/api")
+# Apps that sign in without a user: administrators register them, then they get tokens.
+app.include_router(clients_router, prefix="/api")
+app.include_router(client_token_router, prefix="/api")
 app.include_router(routes.router, prefix="/api")
 
 # The last one, because it answers every path that no route has. The files are public,

@@ -96,3 +96,8 @@ When [passkeys](passkeys.md) are configured, this view also lets the user add,
 rename and delete multiple passkeys. Each user manages only their own credentials.
 A user can also [sign in with passkeys only](passkeys.md#sign-in-with-passkeys-only).
 Setting a password or forcing a reset for such a user restores the password login.
+
+## Next steps
+
+- [Decide what a role may do](roles.md)
+- [Manage users in a terminal](cli.md#manage-users)

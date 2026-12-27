@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 264" width="960" height="264" role="img" aria-labelledby="title desc">
+  <title id="title">Reflex quick start in five steps</title>
+  <desc id="desc">Step 1: Install. Step 2: Configure. Step 3: Write the app. Step 4: Set up. Step 5: Start.</desc>
+  <style>
+    .bg { fill: #f6f7fb; stroke: #e3e6ee; }
+    .card { fill: #ffffff; stroke: #e0e4ee; }
+    .icon { fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .track { stroke: #cfd5e3; stroke-width: 4; stroke-linecap: round; }
+    text { font: 15.5px Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #555e74; }
+    .h { font-size: 19px; font-weight: 650; fill: #182036; }
+    .big { font-size: 54px; font-weight: 700; letter-spacing: -2px; }
+    .unit { font-size: 17px; font-weight: 600; fill: #182036; }
+    .tag { font-size: 12.5px; font-weight: 700; letter-spacing: 1.2px; }
+    .white { fill: #ffffff; font-weight: 700; font-size: 13px; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; fill: #2c3550; }
+    .indigo { fill: #4453b8; } .s-indigo { stroke: #4453b8; } .t-indigo { fill: #eceefb; } .teal { fill: #127a70; } .s-teal { stroke: #127a70; } .t-teal { fill: #e3f4f1; } .gold { fill: #8f6c24; } .s-gold { stroke: #8f6c24; } .t-gold { fill: #f8f0dd; } .rose { fill: #a9443d; } .s-rose { stroke: #a9443d; } .t-rose { fill: #fbeae8; } .violet { fill: #7443a8; } .s-violet { stroke: #7443a8; } .t-violet { fill: #f2eafa; } .blue { fill: #1d6aa5; } .s-blue { stroke: #1d6aa5; } .t-blue { fill: #e4f0fa; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #171a23; stroke: #2b3040; }
+      .card { fill: #212634; stroke: #343b50; }
+      .track { stroke: #3b4257; }
+      text { fill: #a9b1c6; }
+      .h, .unit { fill: #eef0f7; }
+      .white { fill: #12151d; }
+      .code { fill: #d5dbec; }
+      .indigo { fill: #9aa7f5; } .s-indigo { stroke: #9aa7f5; } .t-indigo { fill: #262c4a; } .teal { fill: #5fd0c3; } .s-teal { stroke: #5fd0c3; } .t-teal { fill: #173634; } .gold { fill: #e0bd72; } .s-gold { stroke: #e0bd72; } .t-gold { fill: #3a301c; } .rose { fill: #f0a099; } .s-rose { stroke: #f0a099; } .t-rose { fill: #40262a; } .violet { fill: #c4a0ef; } .s-violet { stroke: #c4a0ef; } .t-violet { fill: #332745; } .blue { fill: #7fc1f2; } .s-blue { stroke: #7fc1f2; } .t-blue { fill: #18303f; }
+    }
+  </style>
+  <rect class="bg" x=".5" y=".5" width="959" height="263" rx="18"/>
+  <line class="track" x1="109.6" y1="66" x2="850.4" y2="66"/>
+  <circle class="t-indigo" cx="109.6" cy="66" r="30"/>
+  <g class="icon s-indigo" transform="translate(90.65263157894736 47.05263157894737) scale(1.579)"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/></g>
+  <circle class="indigo" cx="132.6" cy="44" r="12"/>
+  <text x="132.6" y="48.5" class="white" text-anchor="middle">1</text>
+  <rect class="card" x="24.0" y="116" width="171.2" height="124" rx="14"/>
+  <text x="109.6" y="148" class="h" text-anchor="middle">Install</text>
+  <text x="109.6" y="178" class="code" text-anchor="middle">uv add appkit-user</text>
+  <text x="109.6" y="198" text-anchor="middle">and a driver</text>
+  <circle class="t-blue" cx="294.79999999999995" cy="66" r="30"/>
+  <g class="icon s-blue" transform="translate(275.85263157894735 47.05263157894737) scale(1.579)"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></g>
+  <circle class="blue" cx="317.79999999999995" cy="44" r="12"/>
+  <text x="317.79999999999995" y="48.5" class="white" text-anchor="middle">2</text>
+  <rect class="card" x="209.2" y="116" width="171.2" height="124" rx="14"/>
+  <text x="294.79999999999995" y="148" class="h" text-anchor="middle">Configure</text>
+  <text x="294.79999999999995" y="178" text-anchor="middle">config.yaml and</text>
+  <text x="294.79999999999995" y="198" text-anchor="middle">rxconfig.py</text>
+  <circle class="t-teal" cx="480.0" cy="66" r="30"/>
+  <g class="icon s-teal" transform="translate(461.0526315789474 47.05263157894737) scale(1.579)"><path d="m8 8-5 4 5 4"/><path d="m16 8 5 4-5 4"/><path d="m14 5-4 14"/></g>
+  <circle class="teal" cx="503.0" cy="44" r="12"/>
+  <text x="503.0" y="48.5" class="white" text-anchor="middle">3</text>
+  <rect class="card" x="394.4" y="116" width="171.2" height="124" rx="14"/>
+  <text x="480.0" y="148" class="h" text-anchor="middle">Write the app</text>
+  <text x="480.0" y="178" text-anchor="middle">Pages and</text>
+  <text x="480.0" y="198" text-anchor="middle">two guards</text>
+  <circle class="t-gold" cx="665.1999999999999" cy="66" r="30"/>
+  <g class="icon s-gold" transform="translate(646.2526315789473 47.05263157894737) scale(1.579)"><path d="M12 3 4 6v6c0 5 3.500 7.500 8 9 4.500-1.500 8-4 8-9V6z"/><path d="m8.500 12 2.500 2.500 4.500-5"/></g>
+  <circle class="gold" cx="688.1999999999999" cy="44" r="12"/>
+  <text x="688.1999999999999" y="48.5" class="white" text-anchor="middle">4</text>
+  <rect class="card" x="579.5999999999999" y="116" width="171.2" height="124" rx="14"/>
+  <text x="665.1999999999999" y="148" class="h" text-anchor="middle">Set up</text>
+  <text x="665.1999999999999" y="178" text-anchor="middle">Tables and the</text>
+  <text x="665.1999999999999" y="198" text-anchor="middle">administrator</text>
+  <circle class="t-violet" cx="850.4" cy="66" r="30"/>
+  <g class="icon s-violet" transform="translate(831.4526315789474 47.05263157894737) scale(1.579)"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z"/></g>
+  <circle class="violet" cx="873.4" cy="44" r="12"/>
+  <text x="873.4" y="48.5" class="white" text-anchor="middle">5</text>
+  <rect class="card" x="764.8" y="116" width="171.2" height="124" rx="14"/>
+  <text x="850.4" y="148" class="h" text-anchor="middle">Start</text>
+  <text x="850.4" y="178" class="code" text-anchor="middle">reflex run</text>
+  <text x="850.4" y="198" text-anchor="middle">and sign in</text>
+
+</svg>

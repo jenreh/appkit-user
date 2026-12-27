@@ -62,9 +62,9 @@
   <path class="line" d="M970 157 V87" marker-end="url(#tip)"/>
   <path class="line bad" d="M170 448 V474" marker-end="url(#tip-bad)"/>
   <circle class="shape" cx="76" cy="75" r="12"/>
-  <text x="76" y="53" text-anchor="middle">Add passkey</text>
+  <text x="76" y="105" text-anchor="middle">Add passkey</text>
   <rect class="task" x="118" y="382" width="104" height="56" rx="9"/>
-  <text x="170" y="406.5" class="name" text-anchor="middle">Check session;</text>
+  <text x="170" y="406.5" class="name" text-anchor="middle">Check session,</text>
   <text x="170" y="421.5" class="name" text-anchor="middle">save challenge</text>
   <circle class="shape fail" cx="170" cy="438" r="10"/><circle class="shape fail" cx="170" cy="438" r="7.5"/>
   <path class="bolt" transform="translate(170 438) scale(.75)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
@@ -74,12 +74,12 @@
   <text x="320" y="181.5" class="name" text-anchor="middle">Call WebAuthn</text>
   <text x="320" y="196.5" class="name" text-anchor="middle">create()</text>
   <rect class="task" x="418" y="267" width="104" height="56" rx="9"/>
-  <text x="470" y="291.5" class="name" text-anchor="middle">Verify user;</text>
+  <text x="470" y="291.5" class="name" text-anchor="middle">Check the user,</text>
   <text x="470" y="306.5" class="name" text-anchor="middle">create key pair</text>
   <text x="470" y="341" text-anchor="middle">Keep private key</text>
   <rect class="task" x="568" y="382" width="104" height="56" rx="9"/>
-  <text x="620" y="406.5" class="name" text-anchor="middle">Consume once;</text>
-  <text x="620" y="421.5" class="name" text-anchor="middle">verify response</text>
+  <text x="620" y="406.5" class="name" text-anchor="middle">Use once,</text>
+  <text x="620" y="421.5" class="name" text-anchor="middle">check answer</text>
   <path class="shape" d="M720 390 L740 410 L720 430 L700 410 z"/>
   <path class="mark" d="M714.5 404.5 L725.5 415.5 M725.5 404.5 L714.5 415.5"/>
   <text x="720" y="368" text-anchor="middle">Checks pass?</text>

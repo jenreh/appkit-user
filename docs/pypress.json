@@ -1,105 +1,296 @@
 {
   "title": "appkit-user",
   "description": "Authentication for FastAPI and user management for Reflex",
-  "styles": ["custom.css"],
+  "styles": [
+    "custom.css"
+  ],
   "themeConfig": {
     "nav": [
-      { "text": "Home", "link": "/" },
       {
         "text": "Get started",
-        "activeMatch": "^/(user/|user/migration-2\\.0|examples/)$",
+        "activeMatch": "^/user/($|fastapi|reflex|migration-2\\.0)",
         "items": [
-          { "text": "Choose your package", "link": "/user/" },
-          { "text": "Examples", "link": "/examples/" },
-          { "text": "Migrate to 2.0", "link": "/user/migration-2.0" }
+          {
+            "text": "Choose your package",
+            "link": "/user/"
+          },
+          {
+            "text": "FastAPI quick start",
+            "link": "/user/fastapi"
+          },
+          {
+            "text": "Reflex quick start",
+            "link": "/user/reflex"
+          },
+          {
+            "text": "Migrate to 2.0",
+            "link": "/user/migration-2.0"
+          }
         ]
       },
       {
-        "text": "FastAPI",
-        "activeMatch": "^/(user/(fastapi|spa)|examples/fastapi)$",
+        "text": "Guides",
+        "activeMatch": "^/user/(passwords|passkeys|oauth|sessions|roles|users|spa|clients|pages|access)$",
         "items": [
-          { "text": "FastAPI apps", "link": "/user/fastapi" },
-          { "text": "Single-page apps", "link": "/user/spa" },
-          { "text": "FastAPI and JavaScript example", "link": "/examples/fastapi" }
+          {
+            "text": "Sign-in",
+            "items": [
+              {
+                "text": "Passwords and emails",
+                "link": "/user/passwords"
+              },
+              {
+                "text": "Passkeys",
+                "link": "/user/passkeys"
+              },
+              {
+                "text": "OAuth login",
+                "link": "/user/oauth"
+              },
+              {
+                "text": "Sessions",
+                "link": "/user/sessions"
+              }
+            ]
+          },
+          {
+            "text": "Users and rights",
+            "items": [
+              {
+                "text": "Roles and permissions",
+                "link": "/user/roles"
+              },
+              {
+                "text": "Manage users",
+                "link": "/user/users"
+              }
+            ]
+          },
+          {
+            "text": "FastAPI",
+            "items": [
+              {
+                "text": "Single-page apps",
+                "link": "/user/spa"
+              },
+              {
+                "text": "Apps without a user",
+                "link": "/user/clients"
+              }
+            ]
+          },
+          {
+            "text": "Reflex",
+            "items": [
+              {
+                "text": "Pages and layouts",
+                "link": "/user/pages"
+              },
+              {
+                "text": "Access rules",
+                "link": "/user/access"
+              }
+            ]
+          }
         ]
       },
       {
-        "text": "Reflex",
-        "activeMatch": "^/(user/(reflex|pages|access|users)|examples/reflex)$",
+        "text": "Operate",
+        "activeMatch": "^/user/(configuration|database|cli|path-prefix|testing|troubleshooting)$",
         "items": [
-          { "text": "Reflex apps", "link": "/user/reflex" },
-          { "text": "Pages and layouts", "link": "/user/pages" },
-          { "text": "Access rules", "link": "/user/access" },
-          { "text": "Manage users", "link": "/user/users" },
-          { "text": "Reflex example", "link": "/examples/reflex" }
+          {
+            "text": "Configuration",
+            "link": "/user/configuration"
+          },
+          {
+            "text": "Database",
+            "link": "/user/database"
+          },
+          {
+            "text": "Command line",
+            "link": "/user/cli"
+          },
+          {
+            "text": "Path prefix",
+            "link": "/user/path-prefix"
+          },
+          {
+            "text": "Testing your app",
+            "link": "/user/testing"
+          },
+          {
+            "text": "Troubleshooting",
+            "link": "/user/troubleshooting"
+          }
         ]
       },
       {
-        "text": "Shared guides",
-        "activeMatch": "^/user/(configuration|database|roles|oauth|passkeys|passwords|sessions|path-prefix|testing|cli)$",
+        "text": "Examples",
+        "activeMatch": "^/examples/",
         "items": [
-          { "text": "Configuration", "link": "/user/configuration" },
-          { "text": "Database", "link": "/user/database" },
-          { "text": "Roles and permissions", "link": "/user/roles" },
-          { "text": "OAuth login", "link": "/user/oauth" },
-          { "text": "Passkeys", "link": "/user/passkeys" },
-          { "text": "Passwords and emails", "link": "/user/passwords" },
-          { "text": "Sessions", "link": "/user/sessions" },
-          { "text": "Path prefix", "link": "/user/path-prefix" },
-          { "text": "Testing your app", "link": "/user/testing" },
-          { "text": "Command line", "link": "/user/cli" }
+          {
+            "text": "Overview",
+            "link": "/examples/"
+          },
+          {
+            "text": "FastAPI and JavaScript",
+            "link": "/examples/fastapi"
+          },
+          {
+            "text": "Reflex",
+            "link": "/examples/reflex"
+          }
         ]
       },
       {
         "text": "Developer",
         "activeMatch": "^/developer/",
         "items": [
-          { "text": "Overview", "link": "/developer/" },
-          { "text": "Architecture", "link": "/developer/architecture" },
-          { "text": "Passkey design", "link": "/developer/passkeys-design" },
-          { "text": "Release", "link": "/developer/release" }
+          {
+            "text": "Overview",
+            "link": "/developer/"
+          },
+          {
+            "text": "Architecture",
+            "link": "/developer/architecture"
+          },
+          {
+            "text": "How passkeys work",
+            "link": "/developer/passkeys"
+          },
+          {
+            "text": "Passkey design record",
+            "link": "/developer/passkeys-design"
+          },
+          {
+            "text": "Release",
+            "link": "/developer/release"
+          }
         ]
       }
     ],
     "sidebar": {
-      "/": [{ "text": "appkit-user", "link": "/" }],
+      "/": [
+        {
+          "text": "appkit-user",
+          "link": "/"
+        }
+      ],
       "/user/": [
         {
-          "text": "Start",
+          "text": "Get started",
+          "collapsed": false,
           "items": [
-            { "text": "Choose your package", "link": "/user/" },
-            { "text": "Migrate to 2.0", "link": "/user/migration-2.0" }
+            {
+              "text": "Choose your package",
+              "link": "/user/"
+            },
+            {
+              "text": "FastAPI quick start",
+              "link": "/user/fastapi"
+            },
+            {
+              "text": "Reflex quick start",
+              "link": "/user/reflex"
+            },
+            {
+              "text": "Migrate to 2.0",
+              "link": "/user/migration-2.0"
+            }
           ]
         },
         {
-          "text": "appkit-auth for FastAPI",
+          "text": "Sign-in",
+          "collapsed": false,
           "items": [
-            { "text": "FastAPI apps", "link": "/user/fastapi" },
-            { "text": "Single-page apps", "link": "/user/spa" }
+            {
+              "text": "Passwords and emails",
+              "link": "/user/passwords"
+            },
+            {
+              "text": "Passkeys",
+              "link": "/user/passkeys"
+            },
+            {
+              "text": "OAuth login",
+              "link": "/user/oauth"
+            },
+            {
+              "text": "Sessions",
+              "link": "/user/sessions"
+            }
           ]
         },
         {
-          "text": "appkit-user for Reflex",
+          "text": "Users and rights",
+          "collapsed": false,
           "items": [
-            { "text": "Reflex apps", "link": "/user/reflex" },
-            { "text": "Pages and layouts", "link": "/user/pages" },
-            { "text": "Access rules", "link": "/user/access" },
-            { "text": "Manage users", "link": "/user/users" }
+            {
+              "text": "Roles and permissions",
+              "link": "/user/roles"
+            },
+            {
+              "text": "Manage users",
+              "link": "/user/users"
+            }
           ]
         },
         {
-          "text": "For both packages",
+          "text": "FastAPI",
+          "collapsed": false,
           "items": [
-            { "text": "Configuration", "link": "/user/configuration" },
-            { "text": "Database", "link": "/user/database" },
-            { "text": "Roles and permissions", "link": "/user/roles" },
-            { "text": "OAuth login", "link": "/user/oauth" },
-            { "text": "Passkeys", "link": "/user/passkeys" },
-            { "text": "Passwords and emails", "link": "/user/passwords" },
-            { "text": "Sessions", "link": "/user/sessions" },
-            { "text": "Path prefix", "link": "/user/path-prefix" },
-            { "text": "Testing your app", "link": "/user/testing" },
-            { "text": "Command line", "link": "/user/cli" }
+            {
+              "text": "Single-page apps",
+              "link": "/user/spa"
+            },
+            {
+              "text": "Apps without a user",
+              "link": "/user/clients"
+            }
+          ]
+        },
+        {
+          "text": "Reflex",
+          "collapsed": false,
+          "items": [
+            {
+              "text": "Pages and layouts",
+              "link": "/user/pages"
+            },
+            {
+              "text": "Access rules",
+              "link": "/user/access"
+            }
+          ]
+        },
+        {
+          "text": "Operate",
+          "collapsed": false,
+          "items": [
+            {
+              "text": "Configuration",
+              "link": "/user/configuration"
+            },
+            {
+              "text": "Database",
+              "link": "/user/database"
+            },
+            {
+              "text": "Command line",
+              "link": "/user/cli"
+            },
+            {
+              "text": "Path prefix",
+              "link": "/user/path-prefix"
+            },
+            {
+              "text": "Testing your app",
+              "link": "/user/testing"
+            },
+            {
+              "text": "Troubleshooting",
+              "link": "/user/troubleshooting"
+            }
           ]
         }
       ],
@@ -107,9 +298,18 @@
         {
           "text": "Examples",
           "items": [
-            { "text": "Overview", "link": "/examples/" },
-            { "text": "FastAPI and JavaScript", "link": "/examples/fastapi" },
-            { "text": "Reflex", "link": "/examples/reflex" }
+            {
+              "text": "Overview",
+              "link": "/examples/"
+            },
+            {
+              "text": "FastAPI and JavaScript",
+              "link": "/examples/fastapi"
+            },
+            {
+              "text": "Reflex",
+              "link": "/examples/reflex"
+            }
           ]
         }
       ],
@@ -117,17 +317,38 @@
         {
           "text": "Developer",
           "items": [
-            { "text": "Overview", "link": "/developer/" },
-            { "text": "Architecture", "link": "/developer/architecture" },
-            { "text": "Passkey design", "link": "/developer/passkeys-design" },
-            { "text": "Release", "link": "/developer/release" }
+            {
+              "text": "Overview",
+              "link": "/developer/"
+            },
+            {
+              "text": "Architecture",
+              "link": "/developer/architecture"
+            },
+            {
+              "text": "How passkeys work",
+              "link": "/developer/passkeys"
+            },
+            {
+              "text": "Passkey design record",
+              "link": "/developer/passkeys-design"
+            },
+            {
+              "text": "Release",
+              "link": "/developer/release"
+            }
           ]
         }
       ]
     },
     "socialLinks": [
-      { "icon": "github", "link": "https://github.com/jenreh/appkit-user" }
+      {
+        "icon": "github",
+        "link": "https://github.com/jenreh/appkit-user"
+      }
     ],
-    "footer": { "message": "Released under the MIT License." }
+    "footer": {
+      "message": "Released under the MIT License."
+    }
   }
 }

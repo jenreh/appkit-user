@@ -91,6 +91,27 @@ create_login_page(public_layout)
 text. Add `logout_button()` from `appkit_user.authentication.components` to it, so
 that the user can sign out.
 
+## Apps without a user
+
+`clients_table()` lets administrators register [apps](clients.md), choose their
+permissions, create new secrets and delete them:
+
+```python
+from appkit_user.user_management.components import clients_table
+from appkit_user.user_management.states import ClientState
+
+
+@authenticated_page(
+    route="/admin/clients",
+    title="Apps",
+    template=app_layout,
+    admin_only=True,
+    on_load=ClientState.load_clients,
+)
+def clients_page() -> rx.Component:
+    return clients_table()
+```
+
 ## Logos
 
 The login and password pages show `/img/appkit_logo.svg` in light mode and
@@ -116,3 +137,8 @@ mn.text(UserSession.user.email)
 
 The fields are `user_id`, `name`, `email`, `avatar_url`, `roles`, `is_active`,
 `is_admin`, `is_verified` and `needs_password_reset`.
+
+## Next steps
+
+- [Protect handlers and routes](access.md)
+- [Add the user table](users.md)

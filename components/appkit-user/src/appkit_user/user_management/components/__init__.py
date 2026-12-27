@@ -1,3 +1,4 @@
+from appkit_user.user_management.components.clients import clients_table
 from appkit_user.user_management.components.user import (
     users_table,
     add_user_button,
@@ -11,6 +12,7 @@ from appkit_user.user_management.components.user_profile import user_profile_vie
 
 __all__ = [
     "add_user_button",
+    "clients_table",
     "delete_user_button",
     "loading",
     "update_user_button",
