@@ -1,11 +1,12 @@
 """The app: the routes of appkit-auth, the notes and the JavaScript frontend."""
 
 import logging
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 import notes_api.configuration  # noqa: F401  loads the settings
@@ -28,6 +29,18 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
 
 
 app = FastAPI(title="Team notes", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def use_localhost(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    # Uvicorn prints 127.0.0.1, but browsers refuse the passkeys of `localhost` there.
+    if request.url.hostname == "127.0.0.1":
+        return RedirectResponse(str(request.url.replace(hostname="localhost")))
+    return await call_next(request)
+
+
 app.include_router(auth_router, prefix="/api")
 app.include_router(passkey_router, prefix="/api")
 app.include_router(users_router, prefix="/api")

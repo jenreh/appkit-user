@@ -40,3 +40,11 @@ def test_passkeys_refuse_another_origin(browser: TestClient) -> None:
 
     assert response.status_code == 403
     assert response.json()["detail"]["code"] == "origin_refused"
+
+
+def test_loopback_address_redirects_to_localhost(browser: TestClient) -> None:
+    """Browsers refuse passkeys of `localhost` on a page from 127.0.0.1."""
+    response = browser.get("http://127.0.0.1:8000/?a=1", follow_redirects=False)
+
+    assert response.status_code == 307
+    assert response.headers["location"] == "http://localhost:8000/?a=1"
