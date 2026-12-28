@@ -11,7 +11,7 @@ from appkit_auth.configuration import OAuthProvider, get_auth_config
 from appkit_auth.login import LoginOutcome, LoginResult
 from appkit_auth.oauth import OAuthLoginError, UnsupportedProviderError
 from appkit_auth.passkeys import PasskeyError
-from appkit_auth.public_path import safe_redirect_path, strip_public_prefix
+from appkit_auth.public_path import safe_redirect_path
 from appkit_auth.sessions import IssuedSession, SessionStatus, SessionValidationResult
 from appkit_auth.users import User, is_pending_approval
 from appkit_auth.wiring import (
@@ -27,7 +27,11 @@ from appkit_user.authentication.passkey_browser import (
     browser_script,
     signal_script,
 )
-from appkit_user.authentication.route_access import LOGIN_ROUTE, welcome_route
+from appkit_user.authentication.route_access import (
+    LOGIN_ROUTE,
+    app_route,
+    welcome_route,
+)
 from appkit_user.configuration import get_user_config
 
 logger = logging.getLogger(__name__)
@@ -605,7 +609,7 @@ class LoginState(UserSession):
         if not self.is_hydrated:
             return LoginState.redir()  # type: ignore[operator, no-any-return]
 
-        path = strip_public_prefix(self.router.url.path)
+        path = app_route(self.router.url.path)
         is_auth = await self.is_authenticated
 
         logger.debug("Redir check: auth=%s, path=%s", is_auth, path)

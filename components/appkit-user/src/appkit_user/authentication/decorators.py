@@ -17,11 +17,11 @@ from typing import Any, Final
 import reflex as rx
 from reflex.event import EventSpec
 
-from appkit_auth.public_path import safe_redirect_path, strip_public_prefix
+from appkit_auth.public_path import safe_redirect_path
 from appkit_auth.sessions.domain import SessionStatus
 from appkit_auth.users.domain import is_pending_approval
 from appkit_auth.wiring import get_session_validator
-from appkit_user.authentication.route_access import welcome_route
+from appkit_user.authentication.route_access import app_route, welcome_route
 from appkit_user.authentication.states import LoginState, UserSession
 
 logger = logging.getLogger(__name__)
@@ -44,7 +44,7 @@ async def _send_to_login(state: Any, login_state: LoginState) -> EventSpec:
         user_session = await state.get_state(UserSession)
         await user_session.terminate_session()  # type: ignore[operator]  # rx.event handler invoked directly
     # Set after the teardown, which resets LoginState.
-    target = safe_redirect_path(strip_public_prefix(login_state.router.url.path))
+    target = safe_redirect_path(app_route(login_state.router.url.path))
     if target and target not in (_HOME_ROUTE, login_state.login_route):
         login_state.redirect_to = target
     return rx.redirect(login_state.login_route)
