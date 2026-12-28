@@ -221,6 +221,19 @@ class TestDecorators:
         state.user_session.terminate_session.assert_not_awaited()
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("path", ["/login", "/login/"])
+    async def test_login_page_is_not_remembered(
+        self, validator: MagicMock, path: str
+    ) -> None:
+        validator.validate.return_value = SessionValidationResult(SessionStatus.ABSENT)
+        state = _DecoratedState(token="", user_id=0)
+        state.login_state.router.url.path = path
+
+        await state.handler()
+
+        assert state.login_state.redirect_to == ""
+
+    @pytest.mark.asyncio
     async def test_database_error_refuses_but_keeps_the_session(
         self, validator: MagicMock
     ) -> None:

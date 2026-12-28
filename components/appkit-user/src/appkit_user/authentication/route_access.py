@@ -10,6 +10,7 @@ states imports from here.
 import fnmatch
 from typing import Final
 
+from appkit_auth.public_path import strip_public_prefix
 from appkit_user.configuration import get_user_config
 
 LOGIN_ROUTE: Final = "/login"
@@ -22,6 +23,14 @@ def _normalize_path(path: str) -> str:
     if len(path) > 1 and path.endswith("/"):
         path = path.rstrip("/") or "/"
     return path
+
+
+def app_route(browser_path: str) -> str:
+    """App relative route of a browser path, to compare it with another route.
+
+    The built frontend serves ``/login`` as ``/login/``.
+    """
+    return _normalize_path(strip_public_prefix(browser_path))
 
 
 def is_public_route(path: str) -> bool:

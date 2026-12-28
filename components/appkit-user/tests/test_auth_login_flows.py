@@ -334,8 +334,11 @@ class TestRedir:
     ) -> None:
         set_public_path_prefix(monkeypatch, prefix)
 
-        tab.visit("/login")
-        assert await tab.login.redir() is None
+        # The built frontend serves /login as /login/.
+        for login_page in ("/login", "/login/"):
+            tab.visit(login_page)
+            assert await tab.login.redir() is None
+            assert tab.login.redirect_to == ""
 
         tab.visit("/dashboard")
         assert tab.login.router.url.path == f"{prefix}/dashboard"
@@ -347,6 +350,7 @@ class TestRedir:
         [
             ("/login", "/reports", "/reports"),
             ("/login", "", "/"),
+            ("/login/", "", "/"),
             ("/login", "https://evil.example", "/"),
             ("/oauth/github/callback", "", "/"),
             ("/dashboard", "", None),
@@ -363,7 +367,8 @@ class TestRedir:
         assert tab.login.redirect_to == ""
 
     @pytest.mark.parametrize(
-        ("path", "expected"), [("/reports", "/welcome"), ("/welcome", None)]
+        ("path", "expected"),
+        [("/reports", "/welcome"), ("/welcome", None), ("/welcome/", None)],
     )
     async def test_pending_user(
         self, tab: Tab, path: str, expected: str | None
