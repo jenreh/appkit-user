@@ -163,8 +163,13 @@ class UserSession(rx.State):
         """Adopt a VALID validation result into this state."""
         if not result.is_valid or result.user is None:
             return
-        self.user = result.user
-        self.user_id = result.user.user_id
+        # Reflex counts every assignment as a change, also one of an equal value.
+        # ``authenticated_user`` would then read the session again after every
+        # guarded event, although the guard has just done so.
+        user = result.user
+        if self.user != user or self.user_id != user.user_id:
+            self.user = user
+            self.user_id = user.user_id
         self._trust_session_until(result.expires_at)
         # Backfill the mirror for sessions created before the cookie existed.
         # Without this, everyone logged in at deploy time keeps a working
@@ -680,11 +685,6 @@ class LoginState(UserSession):
 
         if result.is_valid:
             self._cache_session(result)
-
-            # Sync with parent state
-            user_session_state = await self.get_state(UserSession)
-            user_session_state.user_id = self.user_id
-            user_session_state.user = self.user
             return None
 
         if result.status is SessionStatus.ERROR:

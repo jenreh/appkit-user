@@ -5,19 +5,23 @@
 inherited vars in its own way in ``reset()``. So no stub replaces the states.
 """
 
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 import reflex as rx
 from _events import redirect_path
 from _states import Tab, add_user, open_tab, sign_in
-from sqlalchemy import select, update
+from reflex_base.constants.state import FIELD_MARKER
+from sqlalchemy import event, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from appkit_auth.database.entities import UserEntity, UserSessionEntity
 from appkit_auth.sessions import SessionStatus, SessionValidationResult
 from appkit_auth.users import User, UserUpdate
 from appkit_auth.wiring import get_session_service, get_user_service
+from appkit_user.authentication.decorators import is_authenticated
 from appkit_user.authentication.states import UserSession, _session_monitor_interval
 
 Database = async_sessionmaker[AsyncSession]
@@ -34,6 +38,13 @@ async def tab(user: User) -> Tab:
     tab = await open_tab("/dashboard")
     await sign_in(tab, user)
     tab.login._session_expires_at = None
+    return tab
+
+
+@pytest.fixture
+async def shown(tab: Tab) -> Tab:
+    """The tab after the browser got all values."""
+    await _send(tab)
     return tab
 
 
@@ -67,6 +78,36 @@ async def _set_expiry(database: Database, expires_at: datetime) -> None:
 
 async def _expire(database: Database) -> None:
     await _set_expiry(database, datetime.now(UTC) - timedelta(minutes=1))
+
+
+async def _send(tab: Tab) -> dict[str, Any]:
+    """The session values that Reflex sends to the browser after an event."""
+    delta = await tab.root._get_resolved_delta()
+    tab.root._clean()
+    values = delta.get(UserSession.get_full_name(), {})
+    return {name.removesuffix(FIELD_MARKER): value for name, value in values.items()}
+
+
+async def _run_guarded(tab: Tab) -> Any:
+    @is_authenticated
+    async def handler(_state: rx.State) -> str:
+        return "done"
+
+    return await handler(tab.login)
+
+
+@pytest.fixture
+def statements(shown: Tab, auth_database: Database) -> Iterator[list[str]]:  # noqa: ARG001
+    """Every SQL statement after the browser got all values."""
+    engine = auth_database.kw["bind"].sync_engine
+    seen: list[str] = []
+
+    def note(_connection: Any, _cursor: Any, statement: str, *_: Any) -> None:
+        seen.append(statement)
+
+    event.listen(engine, "before_cursor_execute", note)
+    yield seen
+    event.remove(engine, "before_cursor_execute", note)
 
 
 def _assert_signed_out(tab: Tab) -> None:
@@ -199,6 +240,51 @@ class TestExpiryCache:
         session._cache_session(self._result(timedelta(minutes=25)))
 
         assert session.session_cookie == expected
+
+
+class TestRepeatedCheck:
+    """Every guarded event checks the session in the database."""
+
+    async def test_same_user_is_read_only_once(
+        self, shown: Tab, statements: list[str]
+    ) -> None:
+        assert await _run_guarded(shown) == "done"
+        sent = await _send(shown)
+
+        assert len(statements) == 1
+        assert sent == {}
+
+    async def test_monitor_reads_the_session_only_once(
+        self, shown: Tab, statements: list[str]
+    ) -> None:
+        shown.login._session_expires_at = None
+
+        assert await shown.login.check_auth() is None
+        await _send(shown)
+
+        assert len(statements) == 1
+
+    async def test_changed_user_is_shown_at_once(
+        self, shown: Tab, auth_database: Database
+    ) -> None:
+        async with auth_database() as session, session.begin():
+            await session.execute(update(UserEntity).values(name="Alice B."))
+
+        await _run_guarded(shown)
+        sent = await _send(shown)
+
+        assert sent["user"].name == "Alice B."
+        assert sent["authenticated_user"].name == "Alice B."
+
+    async def test_revoked_session_is_shown_at_once(self, shown: Tab) -> None:
+        await get_session_service().revoke(shown.session.auth_token)
+
+        denial = await _run_guarded(shown)
+        sent = await _send(shown)
+
+        assert redirect_path(denial) == "/login"
+        assert sent["is_authenticated"] is False
+        assert sent["user"] is None
 
 
 class TestProlongSession:
