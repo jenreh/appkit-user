@@ -1,6 +1,6 @@
 [project]
 name = "appkit-user"
-version = "2.1.1"
+version = "2.1.2"
 description = "Reflex authentication and user management: login pages, passkeys, OAuth2 (Google, GitHub, Microsoft Entra ID), sessions, RBAC and an admin page"
 readme = "README.md"
 requires-python = ">=3.14"
@@ -40,7 +40,7 @@ classifiers = [
 ]
 
 dependencies = [
-    "appkit-auth==2.1.1",
+    "appkit-auth==2.1.2",
     "appkit-commons>=2.0.0",
     "appkit-mantine>=1.24.0",
     "fastapi>=0.168.3",
