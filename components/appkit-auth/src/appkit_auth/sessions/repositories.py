@@ -147,8 +147,12 @@ class UserSessionRepository(BaseRepository[UserSessionEntity, AsyncSession]):
         Returns:
              int: The number of deleted sessions.
         """
-        now = datetime.now(UTC).replace(tzinfo=None)
-        stmt = delete(UserSessionEntity).where(UserSessionEntity.expires_at < now)
+        # SQLite returns times without a zone, which Python cannot compare here.
+        stmt = (
+            delete(UserSessionEntity)
+            .where(UserSessionEntity.expires_at < datetime.now(UTC))
+            .execution_options(synchronize_session="fetch")
+        )
         result = cast("CursorResult[Any]", await session.execute(stmt))
         await session.flush()
         return result.rowcount
@@ -172,12 +176,8 @@ class UserSessionRepository(BaseRepository[UserSessionEntity, AsyncSession]):
 session_repo = UserSessionRepository()
 
 
-def _to_naive_utc(value: datetime) -> datetime:
-    """``auth_sessions.expires_at`` has no time zone and holds UTC."""
-    return value.astimezone(UTC).replace(tzinfo=None)
-
-
 def _to_aware_utc(value: datetime) -> datetime:
+    """SQLite returns UTC without the time zone."""
     return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
 
 
@@ -212,7 +212,7 @@ class SqlSessionStore:
             UserSessionEntity(
                 user_id=user_id,
                 session_id=hash_token(token),
-                expires_at=_to_naive_utc(expires_at),
+                expires_at=expires_at.astimezone(UTC),
             ),
         )
         return row.id
@@ -227,7 +227,7 @@ class SqlSessionStore:
                 UserSessionEntity.id == session_id,
                 UserSessionEntity.session_id == hash_token(old),
             )
-            .values(session_id=hash_token(new), expires_at=_to_naive_utc(expires_at))
+            .values(session_id=hash_token(new), expires_at=expires_at.astimezone(UTC))
             .execution_options(synchronize_session=False)
         )
         return cast("CursorResult[Any]", result).rowcount == 1
@@ -235,7 +235,7 @@ class SqlSessionStore:
     async def extend(self, session_id: int, expires_at: datetime) -> None:
         row = await session_repo.find_by_id(self._session, session_id)
         if row is not None:
-            row.expires_at = _to_naive_utc(expires_at)
+            row.expires_at = expires_at.astimezone(UTC)
 
     async def remove(self, token: str, user_id: int = 0) -> None:
         row = await self._row(token, user_id)
