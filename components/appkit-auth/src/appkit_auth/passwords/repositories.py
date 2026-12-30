@@ -150,14 +150,12 @@ class PasswordResetRequestRepository(
         self, session: AsyncSession, email: str, since: datetime
     ) -> int:
         """Count the reset requests for an email after ``since``."""
-        since_naive = since.astimezone(UTC).replace(tzinfo=None)
-
         stmt = (
             select(func.count())
             .select_from(PasswordResetRequestEntity)
             .where(
                 PasswordResetRequestEntity.email == email,
-                PasswordResetRequestEntity.created >= since_naive,
+                PasswordResetRequestEntity.created >= since.astimezone(UTC),
             )
         )
         result = await session.execute(stmt)
@@ -174,10 +172,11 @@ class PasswordResetRequestRepository(
             Number of requests deleted
         """
         cutoff = datetime.now(UTC) - timedelta(days=days)
-        cutoff_naive = cutoff.replace(tzinfo=None)
-
-        stmt = delete(PasswordResetRequestEntity).where(
-            PasswordResetRequestEntity.created < cutoff_naive
+        # SQLite returns times without a zone, which Python cannot compare here.
+        stmt = (
+            delete(PasswordResetRequestEntity)
+            .where(PasswordResetRequestEntity.created < cutoff)
+            .execution_options(synchronize_session="fetch")
         )
         result = await session.execute(stmt)
         await session.flush()

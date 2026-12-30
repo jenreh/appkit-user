@@ -79,7 +79,7 @@ async def test_valid_session(
 
     assert result.status is SessionStatus.VALID
     assert result.user == user
-    # The column is naive. A shifted or naive value would end sessions at the
+    # SQLite stores no time zone. A shifted or naive value would end sessions at the
     # wrong time.
     assert result.expires_at == issued.expires_at
     assert result.expires_at is not None

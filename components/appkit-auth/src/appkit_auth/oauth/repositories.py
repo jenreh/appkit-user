@@ -18,9 +18,12 @@ class OAuthStateRepository(BaseRepository[OAuthStateEntity, AsyncSession]):
 
     async def delete_expired(self, session: AsyncSession) -> int:
         """Clean up expired OAuth states and return count of deleted records."""
-        # Use naive datetime to match SQLite's storage of timezone-aware datetimes
-        now = datetime.now(UTC).replace(tzinfo=None)
-        stmt = delete(OAuthStateEntity).where(OAuthStateEntity.expires_at < now)
+        # SQLite returns times without a zone, which Python cannot compare here.
+        stmt = (
+            delete(OAuthStateEntity)
+            .where(OAuthStateEntity.expires_at < datetime.now(UTC))
+            .execution_options(synchronize_session="fetch")
+        )
         result = cast("CursorResult[Any]", await session.execute(stmt))
         await session.flush()
         return result.rowcount
