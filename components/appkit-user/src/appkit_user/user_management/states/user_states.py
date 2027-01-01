@@ -18,6 +18,7 @@ from appkit_auth.wiring import get_user_service
 from appkit_commons.roles import Role
 from appkit_user.authentication.access import admin_state
 from appkit_user.authentication.decorators import requires_admin
+from appkit_user.user_management.apps import AppEntry, AppRoles, RoleGroup
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +41,37 @@ def _error_text(error: Exception) -> str:
     return "Die Aktion ist fehlgeschlagen. Bitte versuchen Sie es erneut."
 
 
+def _role_dict(role: Role | dict[str, str]) -> dict[str, str]:
+    if isinstance(role, dict):
+        return role
+    return {
+        "name": role.name,
+        "label": role.label,
+        "description": role.description or "",
+        "group": role.group or "default",
+    }
+
+
+def _grouped(roles: list[dict[str, str]]) -> dict[str, list[dict[str, str]]]:
+    """The roles by group. Groups and roles keep their order."""
+    groups: dict[str, list[dict[str, str]]] = {}
+    for role in roles:
+        groups.setdefault(role.get("group", "default"), []).append(role)
+    return groups
+
+
+def _app_entry(app: AppRoles) -> AppEntry:
+    others = [_role_dict(role) for role in app.roles if role.name != app.access_role]
+    return AppEntry(
+        name=app.name,
+        access_role=app.access_role,
+        groups=[
+            RoleGroup(name=name, roles=roles)
+            for name, roles in _grouped(others).items()
+        ],
+    )
+
+
 @admin_state
 class UserState(rx.State):
     users: list[User] = []
@@ -48,6 +80,10 @@ class UserState(rx.State):
     available_roles: list[dict[str, str]] = []
     grouped_roles: dict[str, list[dict[str, str]]] = {}
     sorted_group_names: list[str] = []
+    available_apps: list[AppEntry] = []
+    """Empty unless there are at least two apps to choose from."""
+    selected_app: str = ""
+    """The access role of the app whose roles the dialog shows."""
 
     add_modal_open: bool = False
     edit_modal_open: bool = False
@@ -86,6 +122,7 @@ class UserState(rx.State):
 
     def open_add_modal(self) -> None:
         """Open the add user modal."""
+        self._select_first_app()
         self.add_modal_open = True
 
     def close_add_modal(self) -> None:
@@ -94,6 +131,7 @@ class UserState(rx.State):
 
     def open_edit_modal(self) -> None:
         """Open the edit user modal."""
+        self._select_first_app()
         self.edit_modal_open = True
 
     def close_edit_modal(self) -> None:
@@ -110,32 +148,32 @@ class UserState(rx.State):
     @rx.event
     def set_available_roles(self, roles_list: list[Role]) -> None:
         """Set roles grouped by group in original order."""
-        # Normalize roles to dict structure
-        roles_dicts = [
-            role
-            if isinstance(role, dict)
-            else {
-                "name": role.name,
-                "label": role.label,
-                "description": role.description or "",
-                "group": role.group or "default",
-            }
-            for role in roles_list
-        ]
+        self.available_roles = [_role_dict(role) for role in roles_list]
+        self.grouped_roles = _grouped(self.available_roles)
+        self.sorted_group_names = list(self.grouped_roles)
+        self.available_apps = []
 
-        # Group roles by group (preserving order)
-        grouped: dict[str, list[dict[str, str]]] = {}
-        group_order: list[str] = []
-        for role in roles_dicts:
-            group_name = role.get("group", "default")
-            if group_name not in grouped:
-                grouped[group_name] = []
-                group_order.append(group_name)
-            grouped[group_name].append(role)
+    @rx.event
+    def set_available_apps(self, apps: list[AppRoles]) -> None:
+        """Set the apps of the server and their roles, instead of plain roles.
 
-        self.available_roles = roles_dicts
-        self.grouped_roles = grouped
-        self.sorted_group_names = group_order
+        The roles of a single app are shown like plain roles, without a list of apps.
+        """
+        # The browser sends the apps back as dicts.
+        apps = [AppRoles.model_validate(app) for app in apps]
+        self.set_available_roles([role for app in apps for role in app.roles])
+        if len(apps) > 1:
+            self.available_apps = [_app_entry(app) for app in apps]
+
+    @rx.event
+    def select_app(self, access_role: str) -> None:
+        """Show the roles of an app in the dialog."""
+        self.selected_app = access_role
+
+    def _select_first_app(self) -> None:
+        self.selected_app = (
+            self.available_apps[0].access_role if self.available_apps else ""
+        )
 
     def _get_selected_roles(self, form_data: dict) -> list[str]:
         """Extract selected roles from form data."""

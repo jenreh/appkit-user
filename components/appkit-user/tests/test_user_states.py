@@ -20,6 +20,7 @@ from appkit_auth.wiring import get_user_service
 from appkit_commons.registry import service_registry
 from appkit_commons.roles import Role
 from appkit_commons.testing import TEST_PASSWORD
+from appkit_user.user_management.apps import AppEntry, AppRoles
 from appkit_user.user_management.states.user_states import UserState
 
 _PATCH = "appkit_user.user_management.states.user_states"
@@ -48,6 +49,8 @@ class _StubUserState:
         self.available_roles: list[dict[str, str]] = []
         self.grouped_roles: dict[str, list[dict[str, str]]] = {}
         self.sorted_group_names: list[str] = []
+        self.available_apps: list[AppEntry] = []
+        self.selected_app: str = ""
         self.add_modal_open: bool = False
         self.edit_modal_open: bool = False
         self.search_filter: str = ""
@@ -76,6 +79,9 @@ class _StubUserState:
     close_edit_modal = _unwrap("close_edit_modal")
     select_user_and_open_edit = _unwrap("select_user_and_open_edit")
     set_available_roles = _unwrap("set_available_roles")
+    set_available_apps = _unwrap("set_available_apps")
+    select_app = _unwrap("select_app")
+    _select_first_app = _unwrap("_select_first_app")
     _get_selected_roles = _unwrap("_get_selected_roles")
     _load_users = _unwrap("_load_users")
     load_users = _unwrap("load_users")
@@ -199,6 +205,68 @@ class TestSetAvailableRoles:
         state = _make_state()
         state.set_available_roles([{"name": "admin", "label": "Admin", "group": "g1"}])
         assert len(state.available_roles) == 1
+
+
+def _app(name: str, *extra_roles: Role) -> AppRoles:
+    access = Role(name=f"{name}_user", label="User", group=name)
+    return AppRoles(
+        name=name.title(), access_role=access.name, roles=[access, *extra_roles]
+    )
+
+
+class TestSetAvailableApps:
+    def test_access_role_is_apart_from_the_other_roles(self) -> None:
+        state = _make_state()
+        editor = Role(name="notes_editor", label="Editor", group="Content")
+        admin = Role(name="notes_admin", label="Admin", group="Administration")
+
+        state.set_available_apps([_app("notes", editor, admin), _app("polls")])
+
+        notes, polls = state.available_apps
+        assert (notes.name, notes.access_role) == ("Notes", "notes_user")
+        assert [
+            (group.name, [role["name"] for role in group.roles])
+            for group in notes.groups
+        ] == [("Content", ["notes_editor"]), ("Administration", ["notes_admin"])]
+        assert polls.groups == []
+
+    def test_apps_as_the_browser_sends_them(self) -> None:
+        state = _make_state()
+        apps = [_app("notes").model_dump(), _app("polls").model_dump()]
+
+        state.set_available_apps(apps)
+
+        assert [app.name for app in state.available_apps] == ["Notes", "Polls"]
+
+    def test_one_app_is_shown_as_plain_roles(self) -> None:
+        state = _make_state()
+        editor = Role(name="notes_editor", label="Editor", group="notes")
+
+        state.set_available_apps([_app("notes", editor)])
+
+        assert state.available_apps == []
+        assert [role["name"] for role in state.grouped_roles["notes"]] == [
+            "notes_user",
+            "notes_editor",
+        ]
+
+    def test_plain_roles_replace_the_apps(self) -> None:
+        state = _make_state()
+        state.set_available_apps([_app("notes"), _app("polls")])
+
+        state.set_available_roles([Role(name="editor", label="Editor")])
+
+        assert state.available_apps == []
+
+    def test_dialog_opens_with_the_first_app(self) -> None:
+        state = _make_state()
+        state.set_available_apps([_app("notes"), _app("polls")])
+
+        for open_dialog in (state.open_add_modal, state.open_edit_modal):
+            state.select_app("polls_user")
+            assert state.selected_app == "polls_user"
+            open_dialog()
+            assert state.selected_app == "notes_user"
 
 
 class TestGetSelectedRoles:

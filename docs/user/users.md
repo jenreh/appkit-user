@@ -45,6 +45,35 @@ Your app decides which roles there are. `set_available_roles` passes them to the
 dialogs, where they are grouped by `group`. Check a role with
 [`requires_role`](access.md#parts-of-a-page) or with `user.roles` in your code.
 
+### Several apps on one server
+
+If your server hosts several apps, pass the apps instead of the roles. Each app names
+the role that opens it:
+
+```python
+from appkit_user.user_management.apps import AppRoles
+
+APPS = [
+    AppRoles(name="Reports", access_role="viewer", roles=ROLES),
+    AppRoles(
+        name="Polls",
+        access_role="polls_user",
+        roles=[Role(name="polls_user", label="Polls")],
+    ),
+]
+
+on_load = [UserState.set_available_apps(APPS), UserState.load_users]
+```
+
+The dialogs then have three columns: the data of the user, the apps, and the other
+roles of the selected app. The checkbox of an app gives its `access_role`. Without this
+role the other roles of the app stay as they are.
+
+With only one app there is no list of apps, and the dialogs show its roles as above.
+Every role needs its own name, also across apps.
+
+### Permissions and administrators
+
 Your roles can also have [permissions](roles.md), which REST routes check.
 
 An administrator does not need a role. `is_admin` is a property of the user.

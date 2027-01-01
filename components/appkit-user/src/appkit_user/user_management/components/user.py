@@ -4,12 +4,13 @@ import reflex as rx
 
 import appkit_mantine as mn
 from appkit_auth.users.domain import User
+from appkit_user.user_management.apps import AppEntry, RoleGroup
 from appkit_user.user_management.components.modal import form_modal
 from appkit_user.user_management.states.user_states import UserState
 
 
 def role_checkbox(
-    user: User, role: dict[str, str], is_edit_mode: bool = False
+    user: User | None, role: dict[str, str], is_edit_mode: bool = False
 ) -> rx.Component:
     """Checkbox for a role in the user form."""
     name = role.get("name")
@@ -41,6 +42,126 @@ def role_checkbox(
             w="100%",
         ),
         rx.fragment(),
+    )
+
+
+def _role_group(
+    group_name: str | rx.Var,
+    roles: list[dict[str, str]],
+    user: User | None,
+) -> rx.Component:
+    """A group of roles with a headline."""
+    return mn.stack(
+        mn.divider(label=group_name, size="xs", w="100%", my="3px"),
+        rx.foreach(
+            roles,
+            lambda role: role_checkbox(
+                user=user, role=role, is_edit_mode=user is not None
+            ),
+        ),
+        gap="xs",
+        my="4px",
+        w="100%",
+    )
+
+
+def _column(title: str, *content: rx.Component, **props: Any) -> rx.Component:
+    """A column of the dialog that scrolls below its title."""
+    return mn.box(
+        mn.text(title, size="sm", fw="500", mt="3px"),
+        mn.scroll_area.autosize(
+            mn.stack(*content, gap="xs", my="6px", w="100%"),
+            mah="60vh",
+            w="100%",
+            type="auto",
+            offset_scrollbars=True,
+            p="0",
+        ),
+        flex="1",
+        miw="0",
+        h="100%",
+        overflow="hidden",
+        **props,
+    )
+
+
+def _app_row(app: AppEntry, user: User | None) -> rx.Component:
+    """An app: the checkbox gives access, and a click on the row shows its roles."""
+    is_selected = UserState.selected_app == app.access_role
+    return mn.group(
+        mn.checkbox(
+            name=f"role_{app.access_role}",
+            default_checked=(
+                user.roles.contains(app.access_role) if user is not None else False
+            ),
+            size="sm",
+            custom_attrs={"aria-label": app.name},
+        ),
+        mn.unstyled_button(
+            mn.text(app.name, size="sm", truncate="end"),
+            flex="1",
+            miw="0",
+            py="8px",
+            custom_attrs={"aria-pressed": is_selected},
+        ),
+        rx.icon("chevron-right", size=16, opacity=rx.cond(is_selected, "1", "0.35")),
+        # Clicks on the checkbox and the button arrive here too.
+        on_click=UserState.select_app(app.access_role),
+        gap="sm",
+        px="sm",
+        wrap="nowrap",
+        bg=rx.cond(is_selected, "var(--mantine-primary-color-light)", "transparent"),
+        style={"cursor": "pointer", "borderRadius": "var(--mantine-radius-sm)"},
+    )
+
+
+def _app_roles(app: AppEntry, user: User | None) -> rx.Component:
+    """The roles of an app, hidden unless the app is selected.
+
+    They stay in the page, because the form submits only inputs that are there.
+    """
+
+    def render_group(group: RoleGroup) -> rx.Component:
+        return _role_group(group.name, group.roles, user)
+
+    return mn.box(
+        rx.cond(
+            app.groups.length() > 0,
+            mn.stack(rx.foreach(app.groups, render_group), gap="xs"),
+            mn.text("Diese App hat keine weiteren Rollen.", size="sm", c="dimmed"),
+        ),
+        display=rx.cond(UserState.selected_app == app.access_role, "block", "none"),
+        w="100%",
+    )
+
+
+def _role_columns(user: User | None) -> rx.Component:
+    """The apps and the roles of the selected one, or only roles without apps."""
+
+    def render_row(app: AppEntry) -> rx.Component:
+        return _app_row(app, user)
+
+    def render_roles(app: AppEntry) -> rx.Component:
+        return _app_roles(app, user)
+
+    def render_group(group_name: str) -> rx.Component:
+        return _role_group(group_name, UserState.grouped_roles[group_name], user)
+
+    return rx.cond(
+        UserState.available_apps.length() > 0,
+        rx.fragment(
+            _column("Apps", rx.foreach(UserState.available_apps, render_row)),
+            _column(
+                "Rollen",
+                rx.foreach(UserState.available_apps, render_roles),
+                # Otherwise the dialog changes its height with the selected app, and
+                # the apps move away below the pointer.
+                mih="calc(60vh + 2rem)",
+            ),
+        ),
+        _column(
+            "Berechtigungen", rx.foreach(UserState.sorted_group_names, render_group)
+        ),
     )
 
 
@@ -127,42 +248,6 @@ def user_form_fields(user: User | None = None) -> rx.Component:
         ),
     ]
 
-    # Role fields (available for both add and edit modes)
-    def render_role_group(group_name: str, roles: list[dict[str, str]]) -> rx.Component:
-        """Render a group of roles with a headline."""
-        return mn.stack(
-            mn.divider(
-                label=group_name,
-                size="xs",
-                w="100%",
-                my="3px",
-            ),
-            rx.foreach(
-                roles,
-                lambda role: role_checkbox(
-                    user=user, role=role, is_edit_mode=is_edit_mode
-                ),
-            ),
-            gap="xs",
-            my="4px",
-            w="100%",
-        )
-
-    role_fields = [
-        mn.stack(
-            rx.foreach(
-                UserState.sorted_group_names,
-                lambda group_name: render_role_group(
-                    group_name,
-                    UserState.grouped_roles[group_name],
-                ),
-            ),
-            gap="xs",
-            my="6px",
-            w="100%",
-        ),
-    ]
-
     # Combine all fields
     left_fields = basic_fields + status_fields
 
@@ -179,26 +264,12 @@ def user_form_fields(user: User | None = None) -> rx.Component:
             miw="0",
             overflow="hidden",
         ),
-        mn.box(
-            mn.text("Berechtigungen", size="sm", fw="500", mt="3px"),
-            mn.scroll_area.autosize(
-                *role_fields,
-                mah="60vh",
-                w="100%",
-                type="always",
-                offset_scrollbars=True,
-                p="0",
-            ),
-            flex="1",
-            miw="0",
-            h="100%",
-            overflow="hidden",
-        ),
-        direction="row",
+        _role_columns(user),
+        direction={"base": "column", "sm": "row"},
         gap="md",
         w="100%",
         h="100%",
-        align="flex-start",
+        align={"base": "stretch", "sm": "flex-start"},
     )
 
 
@@ -219,6 +290,11 @@ def loading() -> rx.Component:
     )
 
 
+def _dialog_size() -> rx.Var:
+    """Three columns need more room than two."""
+    return rx.cond(UserState.available_apps.length() > 0, "60rem", "lg")
+
+
 def add_user_modal() -> rx.Component:
     """Modal for adding a new user."""
     return form_modal(
@@ -229,6 +305,7 @@ def add_user_modal() -> rx.Component:
         submit_label="Benutzer speichern",
         content=user_form_fields(),
         loading=UserState.is_loading,
+        size=_dialog_size(),
     )
 
 
@@ -242,6 +319,7 @@ def edit_user_modal() -> rx.Component:
         submit_label="Benutzer aktualisieren",
         content=user_form_fields(user=UserState.selected_user),
         loading=UserState.is_loading,
+        size=_dialog_size(),
     )
 
 

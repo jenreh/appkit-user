@@ -64,6 +64,20 @@ def users_page() -> rx.Component:
     return users_table()
 ```
 
+A server that hosts several apps passes them instead of the roles. The dialogs then list
+the apps next to the roles of the selected app (with one app: only its roles):
+
+```python
+from appkit_user.user_management.apps import AppRoles
+
+APPS = [
+    # The checkbox of the app gives access_role, which has to be one of roles.
+    AppRoles(name="Notes", access_role="notes_user", roles=NOTES_ROLES),
+    AppRoles(name="Polls", access_role="polls_user", roles=POLLS_ROLES),
+]
+# on_load=[UserState.set_available_apps(APPS), UserState.load_users]
+```
+
 For a different arrangement, the parts are in
 `appkit_user.user_management.components.user`: `add_user_button`, `add_user_modal`,
 `edit_user_modal`, `search_user_input`, `pending_only_switch`, `user_table_view`.
