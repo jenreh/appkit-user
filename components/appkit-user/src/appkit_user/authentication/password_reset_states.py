@@ -110,6 +110,7 @@ class PasswordResetConfirmState(rx.State):
     @rx.event
     async def validate_token(self) -> AsyncGenerator:
         """Validate token from URL on page load."""
+        self.token_error = ""
         # Extract token from URL query params
         self.token = self.router.url.query_parameters.get("token", "")
 
