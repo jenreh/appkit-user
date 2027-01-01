@@ -15,6 +15,7 @@ def form_modal(
     submit_label: str,
     content: rx.Component,
     loading: bool | rx.Var = False,
+    size: str | rx.Var = "lg",
 ) -> rx.Component:
     """A dialog with a form, a cancel button and a button that submits it."""
     return mn.modal.root(
@@ -35,7 +36,7 @@ def form_modal(
         ),
         opened=opened,
         on_close=on_close,
-        size="lg",
+        size=size,
         centered=True,
     )
 

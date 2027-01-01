@@ -107,6 +107,16 @@ class TestValidateToken:
         assert state.user_name == "alice"
         assert state.user_id == user.user_id
 
+    async def test_valid_token_clears_the_error_of_an_older_link(
+        self, tab: Tab, state: PasswordResetConfirmState, user: User
+    ) -> None:
+        await self._open(tab, state, token="outdated")
+        assert state.token_error
+
+        await self._open(tab, state, token=await _issue_token(user))
+
+        assert state.token_error == ""
+
     @pytest.mark.parametrize(
         ("query", "expected"),
         [
