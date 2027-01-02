@@ -122,6 +122,8 @@ The password input appears only after the email recipient enters the code shown
 in the browser that requested sign-in and approves the password option. The email
 can be opened on any device that can reach the app. The link and the approved
 attempt share the configured deadline, five minutes after the request by default.
+The waiting screen can copy the code. Resending is available after 30 seconds
+and replaces the previous link and code.
 A passkey can still be used directly, without requesting an email. A successful
 passkey login following email approval remembers the passkey view in that browser
 for 30 days, or until the user chooses **Andere Anmeldeoptionen**.

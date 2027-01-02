@@ -161,6 +161,51 @@ def _approved_password_form() -> rx.Component:
     )
 
 
+def _pending_approval() -> rx.Component:
+    seconds = LoginState.approval_resend_seconds
+    cooling_down = seconds > 0
+    return mn.stack(
+        mn.text(
+            "Falls die Adresse für die Anmeldung verfügbar ist, erhalten Sie eine E-Mail."
+        ),
+        mn.text("Öffnen Sie den Link und geben Sie diesen Code ein:"),
+        mn.group(
+            mn.text(
+                LoginState.approval_code,
+                fw="700",
+                size="xl",
+                text_align="center",
+                letter_spacing="0.4em",
+            ),
+            mn.action_icon(
+                rx.icon("copy", size=18),
+                variant="subtle",
+                aria_label="Code kopieren",
+                on_click=rx.set_clipboard(LoginState.approval_code),
+            ),
+            justify="center",
+            gap="sm",
+        ),
+        mn.button(
+            rx.cond(
+                cooling_down,
+                f"E-Mail erneut senden ({seconds.to_string()} s)",
+                "E-Mail erneut senden",
+            ),
+            variant="outline",
+            disabled=cooling_down,
+            style={
+                "border_color": rx.cond(
+                    cooling_down, "var(--mantine-color-dimmed)", ""
+                ),
+                "background_color": rx.cond(cooling_down, "transparent", ""),
+            },
+            on_click=LoginState.begin_email_approval({}, True),
+        ),
+        gap="xs",
+    )
+
+
 def _approval_form() -> rx.Component:
     step = LoginState.approval_step
     remembered = LoginState.enable_passkeys & (
@@ -169,23 +214,7 @@ def _approval_form() -> rx.Component:
     return mn.stack(
         rx.match(
             step,
-            (
-                "pending",
-                mn.stack(
-                    mn.text(
-                        "Falls die Adresse für die Anmeldung verfügbar ist, erhalten Sie eine E-Mail."
-                    ),
-                    mn.text("Öffnen Sie den Link und geben Sie diesen Code ein:"),
-                    mn.text(
-                        LoginState.approval_code,
-                        fw="700",
-                        size="xl",
-                        text_align="center",
-                        letter_spacing="0.4em",
-                    ),
-                    gap="xs",
-                ),
-            ),
+            ("pending", _pending_approval()),
             ("password", _approved_password_form()),
             ("passkey", mn.text("Bestätigt. Melden Sie sich mit Ihrem Passkey an.")),
             (

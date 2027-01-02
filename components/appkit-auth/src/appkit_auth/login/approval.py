@@ -68,6 +68,10 @@ class EmailLoginAttempts(Protocol):
         self, request_id: str, browser_hash: str, now: datetime
     ) -> BrowserApproval | None: ...
 
+    async def cancel_pending(
+        self, request_id: str, browser_hash: str, now: datetime
+    ) -> bool: ...
+
     async def consume(
         self, request_id: str, browser_hash: str, now: datetime, method: ApprovalMethod
     ) -> int | None: ...
@@ -270,6 +274,13 @@ class EmailLoginApproval:
                     result, session=await self._sessions.issue(work.sessions, current)
                 )
             return result
+
+    async def cancel_pending(self, request_id: str, browser: str) -> bool:
+        """Invalidate a waiting link if the recipient has not approved it."""
+        async with self._work() as work:
+            return await work.email_login_attempts.cancel_pending(
+                request_id, _digest(browser), self._clock()
+            )
 
     async def claim_passkey(self, request_id: str, browser: str) -> int | None:
         """Bind the subsequent verified passkey assertion to the approved account."""

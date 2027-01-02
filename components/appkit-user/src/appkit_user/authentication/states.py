@@ -3,12 +3,14 @@ import logging
 import secrets
 from collections.abc import AsyncGenerator, Iterator
 from datetime import UTC, datetime, timedelta
+from math import ceil
 from typing import Any, Final
 
 import reflex as rx
 from reflex.event import EventSpec
 from reflex.state import BaseState
 
+from appkit_auth.clock import utc_now
 from appkit_auth.configuration import OAuthProvider, get_auth_config
 from appkit_auth.login import LoginOutcome, LoginResult
 from appkit_auth.oauth import OAuthLoginError, UnsupportedProviderError
@@ -50,6 +52,7 @@ PASSWORD_RESET_CONFIRM_ROUTE = "/password-reset/confirm"  # noqa: S105
 _AUTOFILL_ROUNDS: Final = 12
 # Longer than any challenge lifetime, after which the browser answers itself.
 _AUTOFILL_TIMEOUT_SECONDS: Final = 610
+_EMAIL_RESEND_SECONDS: Final = 30
 FORCED_RESET_MESSAGE = "Bitte vergeben Sie jetzt ein neues Passwort."
 
 
@@ -330,7 +333,10 @@ class LoginState(UserSession):
 
     approval_step: str = ""
     approval_code: str = ""
+    approval_resend_seconds: int = 0
     _approval_id: str = ""
+    _approval_email: str = ""
+    _approval_resend_at: datetime | None = None
     _approval_browser: str = ""
     _polling_approval: str = ""
     _suppressed_approval_until: datetime | None = None
@@ -350,16 +356,33 @@ class LoginState(UserSession):
     @rx.event(background=True)
     @public_event
     async def begin_email_approval(
-        self, form_data: dict[str, Any]
+        self, form_data: dict[str, Any], resend: bool = False
     ) -> AsyncGenerator[EventSpec]:
         service = get_email_login_approval()
         if service is None:
             return
-        email = str(form_data.get("username", ""))
         async with self:
-            if self.approval_step == "pending":
-                return
-            await self._prepare_login()
+            if resend:
+                if (
+                    self.approval_step != "pending"
+                    or self._approval_resend_at is None
+                    or utc_now() < self._approval_resend_at
+                ):
+                    return
+                if (
+                    self._suppressed_approval_until is None
+                    and not await service.cancel_pending(
+                        self._approval_id, self._approval_browser
+                    )
+                ):
+                    # Approval or expiry won the race. Let its poll update the form.
+                    return
+                email = self._approval_email
+            else:
+                if self.approval_step == "pending":
+                    return
+                await self._prepare_login()
+                email = str(form_data.get("username", ""))
             self.error_message = ""
             self._approval_browser = secrets.token_urlsafe(32)
             request = await service.begin(
@@ -368,11 +391,14 @@ class LoginState(UserSession):
                 str(getattr(self.router.session, "client_ip", "") or ""),
             )
             if request is None:
-                self.error_message = (
-                    "Bitte warten Sie, bevor Sie eine neue E-Mail anfordern."
-                )
+                self.error_message = "Bitte geben Sie Ihre E-Mail-Adresse ein."
                 return
             self._approval_id = request.request_id
+            self._approval_email = email
+            self._approval_resend_at = utc_now() + timedelta(
+                seconds=_EMAIL_RESEND_SECONDS
+            )
+            self.approval_resend_seconds = _EMAIL_RESEND_SECONDS
             self._suppressed_approval_until = (
                 request.expires_at if request.rate_limited else None
             )
@@ -402,6 +428,8 @@ class LoginState(UserSession):
             self._polling_approval = request_id
             browser = self._approval_browser
             suppressed_until = self._suppressed_approval_until
+            resend_at = self._approval_resend_at
+            seconds = self.approval_resend_seconds
         try:
             while True:
                 if suppressed_until is None:
@@ -412,15 +440,19 @@ class LoginState(UserSession):
                     )
                 if step != "pending":
                     break
-                await asyncio.sleep(2)
+                await asyncio.sleep(1 if seconds else 2)
                 async with self:
                     if request_id != self._approval_id:
                         return
+                    if resend_at is not None:
+                        seconds = max(0, ceil((resend_at - utc_now()).total_seconds()))
+                        self.approval_resend_seconds = seconds
             async with self:
                 if request_id != self._approval_id:
                     return
                 self.approval_step = step
                 self.approval_code = ""
+                self._clear_approval_resend()
             if step == "passkey":
                 yield LoginState.login_with_passkey()
         finally:
@@ -441,6 +473,12 @@ class LoginState(UserSession):
         self._approval_id = ""
         self._approval_browser = ""
         self._suppressed_approval_until = None
+        self._clear_approval_resend()
+
+    def _clear_approval_resend(self) -> None:
+        self._approval_email = ""
+        self._approval_resend_at = None
+        self.approval_resend_seconds = 0
 
     @rx.event
     @public_event
