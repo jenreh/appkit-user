@@ -55,6 +55,10 @@ class SqlUserStore:
         entity = await user_repo.find_by_id(self._session, user_id)
         return User.model_validate(entity) if entity else None
 
+    async def find_for_update(self, user_id: int) -> User | None:
+        entity = await self._session.get(UserEntity, user_id, with_for_update=True)
+        return User.model_validate(entity) if entity else None
+
     async def find_by_email(self, email: str) -> User | None:
         entity = await user_repo.find_by_email(self._session, email)
         return User.model_validate(entity) if entity else None

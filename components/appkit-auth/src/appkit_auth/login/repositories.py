@@ -4,11 +4,12 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, delete, or_, select
+from sqlalchemy import CursorResult, delete, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from appkit_auth.database.entities import LoginThrottleEntity
+from appkit_auth.database.entities import EmailLoginAttemptEntity, LoginThrottleEntity
+from appkit_auth.login.approval import ApprovalMethod, BrowserApproval
 
 logger = logging.getLogger(__name__)
 
@@ -133,3 +134,126 @@ class SqlThrottleStore:
 
     async def clear(self, key: str) -> None:
         await login_throttle_repo.clear(self._session, key)
+
+
+class SqlEmailLoginAttempts:
+    """Atomic transitions of browser-bound sign-in attempts."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def add(
+        self,
+        request_id: str,
+        browser_hash: str,
+        token_hash: str,
+        code_mac: str,
+        expires_at: datetime,
+        attempts_left: int,
+    ) -> None:
+        self._session.add(
+            EmailLoginAttemptEntity(
+                request_id=request_id,
+                browser_hash=browser_hash,
+                token_hash=token_hash,
+                code_mac=code_mac,
+                expires_at=expires_at,
+                attempts_left=attempts_left,
+            )
+        )
+
+    async def discard_expired(self, now: datetime) -> None:
+        await self._session.execute(
+            delete(EmailLoginAttemptEntity).where(
+                EmailLoginAttemptEntity.expires_at <= now
+            )
+        )
+
+    async def attach_user(
+        self, request_id: str, token_hash: str, user_id: int, now: datetime
+    ) -> bool:
+        entity = EmailLoginAttemptEntity
+        result = await self._session.execute(
+            update(entity)
+            .where(
+                entity.request_id == request_id,
+                entity.token_hash == token_hash,
+                entity.expires_at > now,
+                entity.user_id.is_(None),
+            )
+            .values(user_id=user_id)
+            .returning(entity.request_id)
+        )
+        return result.scalar_one_or_none() is not None
+
+    async def count_code_attempt(
+        self, token_hash: str, now: datetime
+    ) -> tuple[int, str] | None:
+        entity = EmailLoginAttemptEntity
+        # The UPDATE locks the row through the subsequent approval in this transaction.
+        result = await self._session.execute(
+            update(entity)
+            .where(
+                entity.token_hash == token_hash,
+                entity.expires_at > now,
+                entity.approved_method.is_(None),
+                entity.attempts_left > 0,
+                entity.user_id.is_not(None),
+            )
+            .values(attempts_left=entity.attempts_left - 1)
+            .returning(entity.user_id, entity.code_mac)
+        )
+        row = result.first()
+        if row is None or row.user_id is None:
+            return None
+        return row.user_id, row.code_mac
+
+    async def approve(
+        self, token_hash: str, method: ApprovalMethod, now: datetime
+    ) -> bool:
+        entity = EmailLoginAttemptEntity
+        result = await self._session.execute(
+            update(entity)
+            .where(
+                entity.token_hash == token_hash,
+                entity.approved_method.is_(None),
+                entity.expires_at > now,
+            )
+            .values(approved_method=method)
+            .returning(entity.request_id)
+        )
+        return result.scalar_one_or_none() is not None
+
+    async def browser_approval(
+        self, request_id: str, browser_hash: str, now: datetime
+    ) -> BrowserApproval | None:
+        entity = EmailLoginAttemptEntity
+        result = await self._session.execute(
+            select(entity.user_id, entity.approved_method).where(
+                entity.request_id == request_id,
+                entity.browser_hash == browser_hash,
+                entity.expires_at > now,
+            )
+        )
+        row = result.first()
+        if row is None:
+            return None
+        return BrowserApproval(
+            row.user_id, cast("ApprovalMethod | None", row.approved_method)
+        )
+
+    async def consume(
+        self, request_id: str, browser_hash: str, now: datetime, method: ApprovalMethod
+    ) -> int | None:
+        entity = EmailLoginAttemptEntity
+        result = await self._session.execute(
+            delete(entity)
+            .where(
+                entity.request_id == request_id,
+                entity.browser_hash == browser_hash,
+                entity.expires_at > now,
+                entity.approved_method == method,
+            )
+            .returning(entity.user_id)
+        )
+        return result.scalar_one_or_none()

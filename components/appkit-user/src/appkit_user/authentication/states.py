@@ -1,4 +1,6 @@
+import asyncio
 import logging
+import secrets
 from collections.abc import AsyncGenerator, Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
@@ -15,6 +17,7 @@ from appkit_auth.public_path import safe_redirect_path
 from appkit_auth.sessions import IssuedSession, SessionStatus, SessionValidationResult
 from appkit_auth.users import User, is_pending_approval
 from appkit_auth.wiring import (
+    get_email_login_approval,
     get_login_service,
     get_oauth_login_service,
     get_passkey_service,
@@ -133,6 +136,13 @@ class UserSession(rx.State):
         same_site="lax",
         secure=SESSION_COOKIE_SECURE or None,
     )
+    passkey_preference: str = rx.Cookie(
+        name=app_storage_key("prefer_passkey"),
+        max_age=30 * 24 * 60 * 60,
+        secure=SESSION_COOKIE_SECURE,
+        same_site="lax",
+    )
+
     user_id: int = 0
     user: User | None = None
 
@@ -257,7 +267,9 @@ class UserSession(rx.State):
             for name in state.base_vars
             if state._is_client_storage(name)  # noqa: SLF001 - Reflex has no public check
         ]
+        preference = self.passkey_preference
         self.reset()
+        self.passkey_preference = preference
         for state, name, value in kept:
             setattr(state, name, value)
 
@@ -316,6 +328,13 @@ class LoginState(UserSession):
         """Whether Azure OAuth is enabled."""
         return OAuthProvider.AZURE in get_oauth_login_service().enabled_providers()
 
+    approval_step: str = ""
+    approval_code: str = ""
+    _approval_id: str = ""
+    _approval_browser: str = ""
+    _polling_approval: str = ""
+    _suppressed_approval_until: datetime | None = None
+    _passkey_for_approval: bool = False
     _passkey_request: str = ""
     offer_passkey: bool = False
     """Set by a password login, so that the app can suggest a passkey."""
@@ -324,10 +343,112 @@ class LoginState(UserSession):
     def enable_passkeys(self) -> bool:
         return get_auth_config().passkeys is not None
 
+    @rx.var
+    def email_approval_enabled(self) -> bool:
+        return get_auth_config().email_login_approval.enabled
+
+    @rx.event(background=True)
+    @public_event
+    async def begin_email_approval(
+        self, form_data: dict[str, Any]
+    ) -> AsyncGenerator[EventSpec]:
+        service = get_email_login_approval()
+        if service is None:
+            return
+        email = str(form_data.get("username", ""))
+        async with self:
+            if self.approval_step == "pending":
+                return
+            await self._prepare_login()
+            self.error_message = ""
+            self._approval_browser = secrets.token_urlsafe(32)
+            request = await service.begin(
+                email,
+                self._approval_browser,
+                str(getattr(self.router.session, "client_ip", "") or ""),
+            )
+            if request is None:
+                self.error_message = (
+                    "Bitte warten Sie, bevor Sie eine neue E-Mail anfordern."
+                )
+                return
+            self._approval_id = request.request_id
+            self._suppressed_approval_until = (
+                request.expires_at if request.rate_limited else None
+            )
+            self.approval_step = "pending"
+            self.approval_code = request.code
+        yield rx.call_script("void window.appkitPasskeyRequest?.abort()")
+        yield LoginState.poll_email_approval(request.request_id)
+        # Keep the email token in this task, never in the persisted Reflex state.
+        try:
+            await service.deliver(request, email)
+        except Exception:
+            logger.warning("Could not deliver a sign-in approval email")
+
+    @rx.event(background=True)
+    @public_event
+    async def poll_email_approval(self, request_id: str) -> AsyncGenerator[EventSpec]:
+        service = get_email_login_approval()
+        if service is None:
+            return
+        async with self:
+            if (
+                request_id != self._approval_id
+                or self.approval_step != "pending"
+                or self._polling_approval == request_id
+            ):
+                return
+            self._polling_approval = request_id
+            browser = self._approval_browser
+            suppressed_until = self._suppressed_approval_until
+        try:
+            while True:
+                if suppressed_until is None:
+                    step = await service.status(request_id, browser)
+                else:
+                    step = (
+                        "pending" if datetime.now(UTC) < suppressed_until else "expired"
+                    )
+                if step != "pending":
+                    break
+                await asyncio.sleep(2)
+                async with self:
+                    if request_id != self._approval_id:
+                        return
+            async with self:
+                if request_id != self._approval_id:
+                    return
+                self.approval_step = step
+                self.approval_code = ""
+            if step == "passkey":
+                yield LoginState.login_with_passkey()
+        finally:
+            async with self:
+                if self._polling_approval == request_id:
+                    self._polling_approval = ""
+
+    @rx.event
+    @public_event
+    def reset_email_approval(self) -> None:
+        self.passkey_preference = ""
+        self._clear_email_approval()
+
+    def _clear_email_approval(self) -> None:
+        self.error_message = ""
+        self.approval_code = ""
+        self.approval_step = ""
+        self._approval_id = ""
+        self._approval_browser = ""
+        self._suppressed_approval_until = None
+
     @rx.event
     @public_event
     async def login_with_passkey(self) -> EventSpec | None:
-        await self._prepare_login()
+        approved = self.approval_step == "passkey"
+        if not approved:
+            await self._prepare_login()
+        self._passkey_for_approval = approved
         self.is_loading = True
         self.error_message = ""
         try:
@@ -355,11 +476,25 @@ class LoginState(UserSession):
     @public_event
     async def finish_passkey_login(self, answer: dict[str, Any]) -> list[EventSpec]:
         request_id, self._passkey_request = self._passkey_request, ""
+        for_approval, self._passkey_for_approval = self._passkey_for_approval, False
         try:
             if "credential" not in answer:
                 self.error_message = browser_error(answer)
                 return []
-            return await self._complete_passkey_login(request_id, answer["credential"])
+            expected_user_id = None
+            if for_approval:
+                service = get_email_login_approval()
+                if service is not None:
+                    expected_user_id = await service.claim_passkey(
+                        self._approval_id, self._approval_browser
+                    )
+                self._clear_email_approval()
+                if expected_user_id is None:
+                    self.error_message = "Die Bestätigung ist abgelaufen. Fordern Sie eine neue E-Mail an."
+                    return []
+            return await self._complete_passkey_login(
+                request_id, answer["credential"], expected_user_id=expected_user_id
+            )
         finally:
             self.is_loading = False
 
@@ -420,7 +555,11 @@ class LoginState(UserSession):
         return await self._complete_passkey_login(request_id, answer["credential"])
 
     async def _complete_passkey_login(
-        self, request_id: str, credential: dict[str, Any]
+        self,
+        request_id: str,
+        credential: dict[str, Any],
+        *,
+        expected_user_id: int | None = None,
     ) -> list[EventSpec]:
         try:
             result = await get_passkey_service().complete_login(
@@ -428,7 +567,10 @@ class LoginState(UserSession):
                 self.router.session.client_token,
                 credential,
                 str(getattr(self.router.session, "client_ip", "") or ""),
+                expected_user_id=expected_user_id,
             )
+            if expected_user_id is not None and result.session is not None:
+                self.passkey_preference = "passkey"
             return self._answer_login(result)
         except PasskeyError as error:
             self.error_message = browser_error({})
@@ -479,14 +621,38 @@ class LoginState(UserSession):
         self.error_message = ""
         self.offer_passkey = False
 
-        await self._prepare_login()
-
         try:
-            result = await get_login_service().login(
-                str(form_data["username"]),
-                form_data["password"],
-                str(getattr(self.router.session, "client_ip", "") or ""),
-            )
+            client = str(getattr(self.router.session, "client_ip", "") or "")
+            if get_auth_config().email_login_approval.enabled:
+                service = get_email_login_approval()
+                if service is None or self.approval_step != "password":
+                    self.error_message = (
+                        "Bestätigen Sie Ihre Anmeldung zuerst per E-Mail."
+                    )
+                    return
+                result = await service.login_password(
+                    self._approval_id,
+                    self._approval_browser,
+                    str(form_data.get("password", "")),
+                    client,
+                )
+                if (
+                    result.session is not None
+                    or result.outcome is LoginOutcome.PASSWORD_RESET_REQUIRED
+                ):
+                    self._clear_email_approval()
+                elif (
+                    await service.status(self._approval_id, self._approval_browser)
+                    == "expired"
+                ):
+                    self.approval_step = "expired"
+            else:
+                await self._prepare_login()
+                result = await get_login_service().login(
+                    str(form_data["username"]),
+                    form_data["password"],
+                    client,
+                )
             self.offer_passkey = result.session is not None
             for event in self._answer_login(result):
                 yield event

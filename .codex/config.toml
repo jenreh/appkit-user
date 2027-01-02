@@ -1,0 +1,5 @@
+[shell_environment_policy]
+inherit = "core"
+
+[shell_environment_policy.set]
+PLAYWRIGHT_MCP_OUTPUT_DIR = ".cache/playwright-mcp"

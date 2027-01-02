@@ -2,12 +2,16 @@
 
 import asyncio
 import logging
+import smtplib
+import ssl
 from abc import ABC, abstractmethod
 from datetime import UTC, datetime
+from email.headerregistry import Address
+from email.message import EmailMessage
 from pathlib import Path
 from typing import Any, override
 
-from jinja2 import Environment, select_autoescape
+from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from appkit_auth.configuration import (
     AuthConfiguration,
@@ -15,6 +19,7 @@ from appkit_auth.configuration import (
     EmailProvider,
     MockEmailConfig,
     ResendEmailConfig,
+    SmtpEmailConfig,
     get_auth_config,
 )
 from appkit_auth.passwords import PasswordResetType
@@ -22,9 +27,13 @@ from appkit_auth.passwords import PasswordResetType
 logger = logging.getLogger(__name__)
 
 
-type EmailConfigType = ResendEmailConfig | AzureEmailConfig | MockEmailConfig
+type EmailConfigType = (
+    ResendEmailConfig | AzureEmailConfig | SmtpEmailConfig | MockEmailConfig
+)
 
 _DEFAULT_TEMPLATES_DIR = Path(__file__).parent / "templates"
+_FAVICON_CONTENT_ID = "host-favicon@appkit"
+_FAVICON_URL = f"cid:{_FAVICON_CONTENT_ID}"
 
 
 class EmailProviderBase(ABC):
@@ -56,10 +65,12 @@ class EmailProviderBase(ABC):
         """Load and render a Jinja2 template."""
         try:
             template_path = self._get_template_path(template_file)
-            template_content = template_path.read_text(encoding="utf-8")
-            env = Environment(autoescape=select_autoescape(["html", "xml"]))
-            template = env.from_string(template_content)
-            return template.render(**context)
+            env = Environment(
+                loader=FileSystemLoader(template_path.parent),
+                autoescape=select_autoescape(["html", "xml"]),
+            )
+            context.setdefault("brand_name", self.config.from_name)
+            return env.get_template(template_path.name).render(**context)
         except Exception as e:
             logger.error("Failed to render template '%s': %s", template_file, e)
             raise
@@ -94,6 +105,29 @@ class EmailProviderBase(ABC):
 
         except Exception as e:
             logger.exception("Failed to send password reset email: %s", e)
+            return False
+
+    async def send_login_approval(
+        self,
+        to_email: str,
+        *,
+        passkey_url: str,
+        password_url: str,
+        timeout_minutes: int,
+    ) -> bool:
+        """Send the available actions for one sign-in attempt."""
+        try:
+            html_body = self._render_template(
+                "login_approval.html",
+                passkey_url=passkey_url,
+                password_url=password_url,
+                timeout_minutes=timeout_minutes,
+            )
+            return await self.send_email(
+                to_email, f"Anmeldung bestätigen | {self.config.from_name}", html_body
+            )
+        except Exception:
+            logger.warning("Could not send sign-in approval email")
             return False
 
     async def send_security_notice(
@@ -243,12 +277,73 @@ class AzureEmailProvider(EmailProviderBase):
             return False
 
 
+class SmtpEmailProvider(EmailProviderBase):
+    """Send HTML email via authenticated SMTP with certificate-verified STARTTLS."""
+
+    def __init__(self, config: SmtpEmailConfig):
+        super().__init__(config)
+        self.config: SmtpEmailConfig = config
+
+    @override
+    def _render_template(self, template_file: str, **context: Any) -> str:
+        if self.config.inline_favicon:
+            context.setdefault("favicon_url", _FAVICON_URL)
+        return super()._render_template(template_file, **context)
+
+    @override
+    async def send_email(self, to_email: str, subject: str, html_body: str) -> bool:
+        try:
+            await asyncio.to_thread(self._send, to_email, subject, html_body)
+        except (OSError, ValueError) as error:
+            logger.warning("SMTP delivery failed (%s)", type(error).__name__)
+            return False
+        return True
+
+    def _send(self, to_email: str, subject: str, html_body: str) -> None:
+        message = EmailMessage()
+        message["From"] = Address(
+            display_name=self.config.from_name, addr_spec=self.config.from_email
+        )
+        message["To"] = Address(addr_spec=to_email)
+        message["Subject"] = subject
+        message.set_content(html_body, subtype="html")
+        if self.config.inline_favicon and _FAVICON_URL in html_body:
+            message.add_related(
+                self.config.inline_favicon.read_bytes(),
+                maintype="image",
+                subtype="png",
+                cid=f"<{_FAVICON_CONTENT_ID}>",
+                disposition="inline",
+            )
+        with smtplib.SMTP(self.config.host, self.config.port, timeout=10) as client:
+            client.starttls(context=ssl.create_default_context())
+            client.login(
+                self.config.username.get_secret_value(),
+                self.config.password.get_secret_value(),
+            )
+            client.send_message(
+                message, from_addr=self.config.from_email, to_addrs=[to_email]
+            )
+
+
 class MockEmailProvider(EmailProviderBase):
     """Mock email provider for development/testing."""
 
     def __init__(self, config: MockEmailConfig):
         super().__init__(config)
         self.config: MockEmailConfig = config
+
+    @override
+    async def send_login_approval(
+        self,
+        to_email: str,
+        *,
+        passkey_url: str,
+        password_url: str,
+        timeout_minutes: int,
+    ) -> bool:
+        logger.info("Mock sign-in approval email accepted")
+        return True
 
     @override
     async def send_password_reset_email(
@@ -299,6 +394,9 @@ class EmailServiceFactory:
             case EmailProvider.AZURE:
                 logger.info("Initializing Azure email provider")
                 return AzureEmailProvider(provider_config)
+            case EmailProvider.SMTP:
+                logger.info("Initializing SMTP email provider")
+                return SmtpEmailProvider(provider_config)
             case EmailProvider.MOCK:
                 logger.info("Initializing Mock email provider")
                 return MockEmailProvider(provider_config)

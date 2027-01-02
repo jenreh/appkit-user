@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Anmeldung bestätigen</title></head>
+<body style="font:16px/1.5 system-ui,sans-serif;color:#171717;">
+  <p>{{ brand_name }}</p>
+  <h1>Anmeldung bestätigen</h1>
+  <p>Wählen Sie, wie Sie sich anmelden möchten. Geben Sie danach den Code ein, der auf dem ursprünglichen Anmeldebildschirm angezeigt wird.</p>
+  {% if passkey_url %}<p><a href="{{ passkey_url }}">Mit Passkey fortfahren</a></p>{% endif %}
+  {% if password_url %}<p><a href="{{ password_url }}">Einmalig mit Passwort fortfahren</a></p>{% endif %}
+  <p>Der Link ist {{ timeout_minutes }} {{ 'Minute' if timeout_minutes == 1 else 'Minuten' }} ab Anforderung gültig. Haben Sie die Anmeldung nicht angefordert, ignorieren Sie diese E-Mail.</p>
+</body>
+</html>

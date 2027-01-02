@@ -385,3 +385,22 @@ class PasskeyChallengeEntity(Entity, Base):
         ForeignKey("auth_users.id", ondelete="CASCADE"), nullable=True
     )
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class EmailLoginAttemptEntity(Base):
+    """An email link and browser code for one sign-in attempt."""
+
+    __tablename__ = "auth_email_login_attempts"
+
+    request_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    browser_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    code_mac: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), index=True, nullable=False
+    )
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("auth_users.id", ondelete="CASCADE"), nullable=True
+    )
+    attempts_left: Mapped[int] = mapped_column(Integer, nullable=False)
+    approved_method: Mapped[str | None] = mapped_column(String(12), nullable=True)

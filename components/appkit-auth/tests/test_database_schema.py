@@ -31,6 +31,7 @@ TABLES = {
     "auth_password_history",
     "auth_password_reset_requests",
     "auth_login_throttle",
+    "auth_email_login_attempts",
     "auth_passkey_users",
     "auth_passkeys",
     "auth_passkey_challenges",
