@@ -242,6 +242,22 @@ class SqlEmailLoginAttempts:
             row.user_id, cast("ApprovalMethod | None", row.approved_method)
         )
 
+    async def cancel_pending(
+        self, request_id: str, browser_hash: str, now: datetime
+    ) -> bool:
+        entity = EmailLoginAttemptEntity
+        result = await self._session.execute(
+            delete(entity)
+            .where(
+                entity.request_id == request_id,
+                entity.browser_hash == browser_hash,
+                entity.expires_at > now,
+                entity.approved_method.is_(None),
+            )
+            .returning(entity.request_id)
+        )
+        return result.scalar_one_or_none() is not None
+
     async def consume(
         self, request_id: str, browser_hash: str, now: datetime, method: ApprovalMethod
     ) -> int | None:

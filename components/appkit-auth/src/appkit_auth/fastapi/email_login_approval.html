@@ -30,42 +30,57 @@
     <noscript>Aktivieren Sie JavaScript, um die Anmeldung mit diesem Link zu bestätigen.</noscript>
   </main>
   <script nonce="__SCRIPT_NONCE__">
-    const params = new URLSearchParams(location.hash.slice(1));
-    const token = params.get("token");
-    const method = params.get("method");
-    history.replaceState(null, "", location.pathname);
     const form = document.getElementById("approval");
+    const code = document.getElementById("code");
     const submit = document.getElementById("submit");
     const status = document.getElementById("status");
-    if (token && (method === "passkey" || method === "password")) {
-      document.getElementById("method").textContent = method === "passkey"
-        ? "Mit Passkey fortfahren" : "Einmalig mit Passwort fortfahren";
-      submit.disabled = false;
-      form.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        submit.disabled = true;
-        status.textContent = "";
-        try {
-          const code = document.getElementById("code").value;
-          const response = await fetch(location.pathname, {
-            method: "POST",
-            body: new URLSearchParams({token, method, code}),
-          });
-          if (response.ok && (await response.json()).approved) {
-            form.hidden = true;
-            status.textContent = "Bestätigt. Kehren Sie zum ursprünglichen Anmeldebildschirm zurück.";
-            return;
-          }
-        } catch {
-          // Keep the link usable after a temporary network failure.
-        }
-        status.textContent = "Die Anmeldung konnte nicht bestätigt werden. Prüfen Sie den Code oder fordern Sie einen neuen Link an.";
-        submit.disabled = false;
-      });
-    } else {
-      form.hidden = true;
-      status.textContent = "Öffnen Sie den vollständigen Link aus Ihrer E-Mail.";
+    const methodLabel = document.getElementById("method");
+    let link;
+    function openApprovalLink() {
+      const params = new URLSearchParams(location.hash.slice(1));
+      const token = params.get("token");
+      const method = params.get("method");
+      history.replaceState(null, "", location.pathname);
+      link = token && (method === "passkey" || method === "password") ? {token, method} : null;
+      code.value = "";
+      form.hidden = !link;
+      submit.disabled = !link;
+      methodLabel.textContent = "";
+      status.textContent = "";
+      if (link) {
+        methodLabel.textContent = method === "passkey"
+          ? "Mit Passkey fortfahren" : "Einmalig mit Passwort fortfahren";
+      } else {
+        status.textContent = "Öffnen Sie den vollständigen Link aus Ihrer E-Mail.";
+      }
     }
+    window.addEventListener("hashchange", openApprovalLink);
+    openApprovalLink();
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const submittedLink = link;
+      if (!submittedLink) return;
+      submit.disabled = true;
+      status.textContent = "";
+      try {
+        const response = await fetch(location.pathname, {
+          method: "POST",
+          body: new URLSearchParams({...submittedLink, code: code.value}),
+        });
+        const approved = response.ok && (await response.json()).approved;
+        if (link !== submittedLink) return;
+        if (approved) {
+          form.hidden = true;
+          status.textContent = "Bestätigt. Kehren Sie zum ursprünglichen Anmeldebildschirm zurück.";
+          return;
+        }
+      } catch {
+        if (link !== submittedLink) return;
+      }
+      status.textContent = "Die Anmeldung konnte nicht bestätigt werden. Prüfen Sie den Code oder fordern Sie einen neuen Link an.";
+      submit.disabled = false;
+    });
   </script>
 </body>
 </html>
