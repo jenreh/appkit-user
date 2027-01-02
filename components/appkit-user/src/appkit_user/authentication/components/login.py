@@ -90,6 +90,128 @@ def oauth_login_splash(
     )
 
 
+def _email_input() -> rx.Component:
+    return mn.text_input(
+        name="username",
+        left_section=rx.icon("user", size=17),
+        placeholder="Deine E-Mail-Adresse",
+        # The autocomplete attribute also allows saved passkey suggestions.
+        custom_attrs={"autoComplete": "username webauthn", "autoFocus": True},
+        required=True,
+        size="md",
+    )
+
+
+def _password_input() -> rx.Component:
+    return mn.password_input(
+        name="password",
+        left_section=rx.icon("lock", size=17),
+        placeholder="Dein Passwort",
+        custom_attrs={"autoComplete": "current-password"},
+        required=True,
+        size="md",
+    )
+
+
+def _submit_login() -> rx.Component:
+    return mn.button(
+        "Anmelden",
+        type="submit",
+        size="md",
+        full_width=True,
+        mt="xs",
+        loading=LoginState.is_loading,
+    )
+
+
+def _password_reset_link() -> rx.Component:
+    return mn.group(
+        app_link("Passwort vergessen?", "/password-reset", size="sm"),
+        justify="flex-end",
+        w="100%",
+    )
+
+
+def _legacy_login_form() -> rx.Component:
+    return rx.form(
+        mn.stack(
+            _email_input(),
+            _password_input(),
+            _submit_login(),
+            _password_reset_link(),
+            gap="xs",
+        ),
+        on_submit=LoginState.login_with_password,
+        on_mount=LoginState.offer_passkey_autofill,
+    )
+
+
+def _new_approval() -> rx.Component:
+    return rx.form(
+        mn.stack(_email_input(), _submit_login(), gap="xs"),
+        on_submit=LoginState.begin_email_approval,
+        on_mount=LoginState.offer_passkey_autofill,
+    )
+
+
+def _approved_password_form() -> rx.Component:
+    return rx.form(
+        mn.stack(_password_input(), _submit_login(), _password_reset_link(), gap="xs"),
+        on_submit=LoginState.login_with_password,
+    )
+
+
+def _approval_form() -> rx.Component:
+    step = LoginState.approval_step
+    remembered = LoginState.enable_passkeys & (
+        LoginState.passkey_preference == "passkey"
+    )
+    return mn.stack(
+        rx.match(
+            step,
+            (
+                "pending",
+                mn.stack(
+                    mn.text(
+                        "Falls die Adresse für die Anmeldung verfügbar ist, erhalten Sie eine E-Mail."
+                    ),
+                    mn.text("Öffnen Sie den Link und geben Sie diesen Code ein:"),
+                    mn.text(
+                        LoginState.approval_code,
+                        fw="700",
+                        size="xl",
+                        text_align="center",
+                        letter_spacing="0.4em",
+                    ),
+                    gap="xs",
+                ),
+            ),
+            ("password", _approved_password_form()),
+            ("passkey", mn.text("Bestätigt. Melden Sie sich mit Ihrem Passkey an.")),
+            (
+                "expired",
+                mn.text(
+                    "Die Bestätigung ist abgelaufen. Fordern Sie eine neue E-Mail an."
+                ),
+            ),
+            rx.cond(
+                remembered,
+                rx.fragment(),
+                _new_approval(),
+            ),
+        ),
+        rx.cond(
+            (step != "") | remembered,
+            mn.button(
+                "Andere Anmeldeoptionen",
+                variant="outline",
+                on_click=LoginState.reset_email_approval,
+            ),
+        ),
+        gap="xs",
+    )
+
+
 def login_form(logo: str, logo_dark: str, margin_left: str = "0px") -> rx.Component:
     return mn.center(
         mn.card(
@@ -106,59 +228,23 @@ def login_form(logo: str, logo_dark: str, margin_left: str = "0px") -> rx.Compon
                     justify="flex-start",
                     mb="xs",
                 ),
-                rx.form(
-                    mn.stack(
-                        rx.cond(
-                            LoginState.error_message,
-                            mn.alert(
-                                LoginState.error_message,
-                                color="pink",
-                                variant="light",
-                                radius="sm",
-                                p="6px",
-                            ),
-                        ),
-                        mn.text_input(
-                            name="username",
-                            left_section=rx.icon("user", size=17),
-                            placeholder="Deine E-Mail-Adresse",
-                            # "webauthn" lets the browser suggest passkeys here.
-                            # Given as attributes: the component would turn an
-                            # ``auto_complete`` argument into a CSS property.
-                            custom_attrs={
-                                "autoComplete": "username webauthn",
-                                "autoFocus": True,
-                            },
-                            required=True,
-                            size="md",
-                        ),
-                        mn.password_input(
-                            name="password",
-                            left_section=rx.icon("lock", size=17),
-                            placeholder="Dein Passwort",
-                            custom_attrs={"autoComplete": "current-password"},
-                            required=True,
-                            size="md",
-                        ),
-                        mn.button(
-                            "Anmelden",
-                            type="submit",
-                            size="md",
-                            full_width=True,
-                            mt="xs",
-                            loading=LoginState.is_loading,
-                        ),
-                        mn.group(
-                            app_link(
-                                "Passwort vergessen?", "/password-reset", size="sm"
-                            ),
-                            justify="flex-end",
-                            w="100%",
-                        ),
-                        gap="xs",
+                rx.cond(
+                    LoginState.error_message,
+                    mn.alert(
+                        LoginState.error_message,
+                        color="pink",
+                        variant="light",
+                        radius="sm",
+                        p="6px",
                     ),
-                    on_submit=LoginState.login_with_password,
-                    on_mount=LoginState.offer_passkey_autofill,
+                ),
+                rx.cond(
+                    rx.State.is_hydrated,
+                    rx.cond(
+                        LoginState.email_approval_enabled,
+                        _approval_form(),
+                        _legacy_login_form(),
+                    ),
                 ),
                 rx.cond(
                     LoginState.enable_github_oauth

@@ -60,6 +60,27 @@ app:
       from_name: My app
 ```
 
+### SMTP
+
+Use an SMTP server that requires STARTTLS and authenticated sending. Store both
+credentials in your secret provider. With Amazon SES, use the regional SMTP
+endpoint and SMTP credentials for that region. Verify the sender domain in SES
+before sending. Set `inline_favicon` to a local PNG if your template uses
+`favicon_url`. The message includes the image inline.
+
+```yaml
+app:
+  authentication:
+    email_provider:
+      provider: smtp
+      host: email-smtp.eu-north-1.amazonaws.com
+      port: 587
+      username: secret:smtp-username
+      password: secret:smtp-password
+      from_email: noreply@example.com
+      from_name: My app
+```
+
 ### Mock
 
 `provider: mock` sends nothing. It writes the receiver, the subject and the start
@@ -68,16 +89,46 @@ of the email to the log. Use it for development.
 ## Your own email templates
 
 Set `password_reset.templates_dir` to a folder with your own files. If a file is
-missing there, the one from the package is used.
+missing there, the one from the package is used. Templates can share a Jinja layout
+or macros in the same folder. Each template can use `brand_name`, the provider’s
+configured sender name.
 
 | File | Email | Values |
 | --- | --- | --- |
 | `password_reset_user_initiated.html` | The user asked for a link | `user_name`, `reset_url`, `logo_url`, `year` |
+| `password_reset_admin_forced.html` | An administrator requires a new password | `user_name`, `reset_url`, `logo_url`, `year` |
+| `security_notice.html` | A sign-in method changes | `user_name`, `notice`, `logo_url`, `year` |
 | `new_user_pending_approval.html` | A new user waits for approval | `admin_name`, `user_name`, `user_email`, `admin_url`, `logo_url`, `year` |
 
 The files are [Jinja](https://jinja.palletsprojects.com) templates. `logo_url` is
 the public address of your app, so `{{ logo_url }}/img/logo.svg` is a file from
 its `assets` folder.
+
+## Email approval before sign-in
+
+Enable this option on a Reflex host that mounts `email_approval_router` and has a
+working email provider.
+
+```yaml
+app:
+  authentication:
+    email_login_approval:
+      enabled: true
+      link_timeout_minutes: 5
+```
+
+The login page initially shows an email field and the available passkey action.
+The password input appears only after the email recipient enters the code shown
+in the browser that requested sign-in and approves the password option. The email
+can be opened on any device that can reach the app. The link and the approved
+attempt share the configured deadline, five minutes after the request by default.
+A passkey can still be used directly, without requesting an email. A successful
+passkey login following email approval remembers the passkey view in that browser
+for 30 days, or until the user chooses **Andere Anmeldeoptionen**.
+
+The email provider renders `login_approval.html` with `passkey_url`,
+`password_url`, `timeout_minutes` and `brand_name`. A missing URL means that
+sign-in method is unavailable for the account.
 
 ## Failed logins
 

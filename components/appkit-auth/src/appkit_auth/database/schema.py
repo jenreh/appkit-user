@@ -23,6 +23,7 @@ from sqlalchemy.engine.mock import MockConnection
 from appkit_auth.database import schema_migrations
 from appkit_auth.database.entities import (
     AuthClientEntity,
+    EmailLoginAttemptEntity,
     LoginThrottleEntity,
     OAuthAccountEntity,
     OAuthStateEntity,
@@ -49,6 +50,7 @@ _ENTITIES: tuple[type[Base], ...] = (
     PasswordResetTokenEntity,
     PasswordHistoryEntity,
     PasswordResetRequestEntity,
+    EmailLoginAttemptEntity,
     LoginThrottleEntity,
     PasskeyUserEntity,
     PasskeyEntity,

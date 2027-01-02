@@ -29,11 +29,14 @@ app:
     auto_migrate: true           # create and upgrade auth_* tables at the start
     oauth_providers: []          # see below
     email_provider:              # sends reset and approval emails
-      provider: resend           # resend (api_key) | azure (connection_string) | mock
+      provider: resend           # resend | azure | smtp | mock
                                  # resend and azure need the extra of the same name
       from_email: noreply@example.com
       from_name: AppKit
       api_key: secret:my-resend-api-key
+    email_login_approval:
+      enabled: false             # mount email_approval_router on the host when enabled
+      link_timeout_minutes: 5    # from the browser request, also limits approved sign-in
     password_reset:
       token_expiry_minutes: 30
       max_requests_per_hour: 3
@@ -50,7 +53,9 @@ app:
 ```
 
 Only `server_url` and `server_port` are required. Write the others only to change
-them.
+them. The SMTP provider takes `host`, `port` (defaults to 587), and `username`
+and `password` as secret references. It requires certificate-verified STARTTLS. Set
+`inline_favicon` to a local PNG if your email layout uses `favicon_url`.
 
 ## Settings of a Reflex app
 

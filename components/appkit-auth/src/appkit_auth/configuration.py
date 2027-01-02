@@ -6,7 +6,14 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit, urlunsplit
 
-from pydantic import Field, SecretStr, ValidationInfo, field_validator, model_validator
+from pydantic import (
+    Field,
+    FilePath,
+    SecretStr,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings
 
 from appkit_auth.origins import DEFAULT_PORTS, exact_origin, origin_of
@@ -89,6 +96,7 @@ type AnyOAuthSetting = Annotated[
 class EmailProvider(StrEnum):
     RESEND = "resend"
     AZURE = "azure"
+    SMTP = "smtp"
     MOCK = "mock"
 
 
@@ -114,6 +122,17 @@ class AzureEmailConfig(EmailProviderConfig):
     connection_string: SecretStr
 
 
+class SmtpEmailConfig(EmailProviderConfig):
+    """Configuration for an authenticated SMTP server using STARTTLS."""
+
+    provider: Literal[EmailProvider.SMTP] = EmailProvider.SMTP
+    host: str = Field(min_length=1)
+    port: int = Field(default=587, ge=1, le=65535)
+    username: SecretStr
+    password: SecretStr
+    inline_favicon: FilePath | None = None
+
+
 class MockEmailConfig(EmailProviderConfig):
     """Configuration for Mock email provider (development/testing)."""
 
@@ -122,7 +141,7 @@ class MockEmailConfig(EmailProviderConfig):
 
 
 type AnyEmailProviderConfig = Annotated[
-    ResendEmailConfig | AzureEmailConfig | MockEmailConfig,
+    ResendEmailConfig | AzureEmailConfig | SmtpEmailConfig | MockEmailConfig,
     Field(discriminator="provider"),
 ]
 
@@ -135,6 +154,13 @@ class PasswordResetConfig(BaseConfig):
     templates_dir: Path | None = None
     # Page of the frontend that takes the token from the link in the email.
     confirm_route: str = "/password-reset/confirm"
+
+
+class EmailLoginApprovalConfig(BaseConfig):
+    """Email approval before sign-in using an email address."""
+
+    enabled: bool = False
+    link_timeout_minutes: int = Field(default=5, ge=1, le=60)
 
 
 class LoginRateLimitConfig(BaseConfig):
@@ -291,6 +317,7 @@ class AuthConfiguration(BaseSettings):
 
     # Password reset configuration
     password_reset: PasswordResetConfig = PasswordResetConfig()
+    email_login_approval: EmailLoginApprovalConfig = EmailLoginApprovalConfig()
 
     # Throttle for failed password logins
     login_rate_limit: LoginRateLimitConfig = LoginRateLimitConfig()

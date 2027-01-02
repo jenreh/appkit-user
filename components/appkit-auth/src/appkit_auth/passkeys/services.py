@@ -314,6 +314,8 @@ class PasskeyService:
         browser: str,
         credential: dict[str, Any],
         client: str = "",
+        *,
+        expected_user_id: int | None = None,
     ) -> LoginResult:
         pending = await self._consume(request_id, "login", browser)
         # Counted before the check and given back after a valid assertion. Only
@@ -327,6 +329,8 @@ class PasskeyService:
             stored = await work.passkeys.find_credential(credential_id)
             if stored is None:
                 raise PasskeyError(self._unknown_code)
+            if expected_user_id is not None and stored.user_id != expected_user_id:
+                raise PasskeyError
             handle = await work.passkeys.handle(stored.user_id)
         count, backed_up = self._webauthn.authenticate(
             credential, pending.challenge, stored, handle

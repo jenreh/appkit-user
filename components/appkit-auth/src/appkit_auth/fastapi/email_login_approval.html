@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anmeldung bestätigen</title>
+  <style>
+    body { margin: 0; padding: 48px 16px; background: #f1f0ea; color: #171717; font: 16px/1.5 "Helvetica Neue", Arial, sans-serif; }
+    main { max-width: 460px; margin: auto; padding: 24px; border: 1px solid #eee3d7; border-radius: 20px; background: #fbf7f0; }
+    h1 { margin: 0 0 12px; font-size: 30px; line-height: 1.2; font-weight: 500; }
+    label { display: block; font-weight: 600; }
+    input, button { margin: 8px 0; border-radius: 8px; padding: 10px 12px; font: inherit; }
+    input { border: 1px solid #806653; width: min(185px, 85%); }
+    button { border: 1px solid #3e342f; background: #3e342f; color: #fff; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: default; }
+    #method { color: #5e4d43; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Anmeldung bestätigen</h1>
+    <p id="method"></p>
+    <p>Tragen Sie den achtstelligen Code vom ursprünglichen Anmeldebildschirm ein.</p>
+    <form method="post" id="approval">
+      <label for="code">Code</label>
+      <input id="code" name="code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required>
+      <button id="submit" disabled>Anmeldung bestätigen</button>
+    </form>
+    <p id="status" role="status"></p>
+    <noscript>Aktivieren Sie JavaScript, um die Anmeldung mit diesem Link zu bestätigen.</noscript>
+  </main>
+  <script nonce="__SCRIPT_NONCE__">
+    const params = new URLSearchParams(location.hash.slice(1));
+    const token = params.get("token");
+    const method = params.get("method");
+    history.replaceState(null, "", location.pathname);
+    const form = document.getElementById("approval");
+    const submit = document.getElementById("submit");
+    const status = document.getElementById("status");
+    if (token && (method === "passkey" || method === "password")) {
+      document.getElementById("method").textContent = method === "passkey"
+        ? "Mit Passkey fortfahren" : "Einmalig mit Passwort fortfahren";
+      submit.disabled = false;
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        submit.disabled = true;
+        status.textContent = "";
+        try {
+          const code = document.getElementById("code").value;
+          const response = await fetch(location.pathname, {
+            method: "POST",
+            body: new URLSearchParams({token, method, code}),
+          });
+          if (response.ok && (await response.json()).approved) {
+            form.hidden = true;
+            status.textContent = "Bestätigt. Kehren Sie zum ursprünglichen Anmeldebildschirm zurück.";
+            return;
+          }
+        } catch {
+          // Keep the link usable after a temporary network failure.
+        }
+        status.textContent = "Die Anmeldung konnte nicht bestätigt werden. Prüfen Sie den Code oder fordern Sie einen neuen Link an.";
+        submit.disabled = false;
+      });
+    } else {
+      form.hidden = true;
+      status.textContent = "Öffnen Sie den vollständigen Link aus Ihrer E-Mail.";
+    }
+  </script>
+</body>
+</html>

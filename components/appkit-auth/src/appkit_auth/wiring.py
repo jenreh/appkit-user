@@ -17,6 +17,7 @@ from appkit_auth.configuration import (
     get_auth_config,
 )
 from appkit_auth.login import LoginService, LoginThrottle
+from appkit_auth.login.approval import APPROVAL_PATH, EmailLoginApproval
 from appkit_auth.mail.providers import get_email_service
 from appkit_auth.oauth import OAuthLoginService
 from appkit_auth.oauth.provider import OAuthProviderClient
@@ -35,6 +36,7 @@ __all__ = [
     "get_approval_notifier",
     "get_client_grant_service",
     "get_client_service",
+    "get_email_login_approval",
     "get_jwt_service",
     "get_login_service",
     "get_oauth_login_service",
@@ -126,6 +128,28 @@ def get_login_service() -> LoginService:
         LoginThrottle(get_auth_config().login_rate_limit, sql_unit_of_work, utc_now),
         _session_issuer(),
         _reset_token_issuer(),
+    )
+
+
+def get_email_login_approval() -> EmailLoginApproval | None:
+    config = get_auth_config()
+    approval = config.email_login_approval
+    if not approval.enabled:
+        return None
+    return EmailLoginApproval(
+        sql_unit_of_work,
+        utc_now,
+        LoginThrottle(
+            LoginRateLimitConfig(max_attempts=3, max_attempts_per_client=20),
+            sql_unit_of_work,
+            utc_now,
+        ),
+        get_login_service(),
+        _session_issuer(),
+        get_email_service,
+        f"{config.public_base_url}{APPROVAL_PATH}",
+        timeout_minutes=approval.link_timeout_minutes,
+        passkeys_enabled=config.passkeys is not None,
     )
 
 

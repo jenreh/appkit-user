@@ -335,8 +335,8 @@ LATER_REVISION = """
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0006"
-down_revision = "0005"
+revision = "later_test"
+down_revision = "__CURRENT_HEAD__"
 branch_labels = None
 depends_on = None
 
@@ -348,11 +348,13 @@ def upgrade() -> None:
 
 @pytest.fixture
 def later_revision(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
-    """A later appkit-user, which adds a column in revision 6."""
+    """A later appkit-user, which adds a column in the next revision."""
     scripts = tmp_path / "100% migrations"
     shutil.copytree(schema_migrations._SCRIPTS, scripts)
-    file = scripts / "versions" / "rev_0006_nickname.py"
-    file.write_text(LATER_REVISION)
+    file = scripts / "versions" / "rev_later_test_nickname.py"
+    file.write_text(
+        LATER_REVISION.replace("__CURRENT_HEAD__", schema_migrations.newest_revision())
+    )
     monkeypatch.setattr(schema_migrations, "_SCRIPTS", scripts)
     schema_migrations._scripts.cache_clear()
     yield file
@@ -371,7 +373,7 @@ async def test_later_revisions_run_on_an_existing_database(
 
     await init_user_database()
 
-    assert revision(engine) == "0006"
+    assert revision(engine) == "later_test"
     assert "nickname" in {c["name"] for c in inspect(engine).get_columns("auth_users")}
     assert emails(engine) == ["a@example.com"]
 
@@ -381,7 +383,7 @@ async def test_no_revision_runs_on_a_new_database(
 ) -> None:
     await init_user_database()
 
-    assert revision(engine) == "0006"
+    assert revision(engine) == "later_test"
     columns = {c["name"] for c in inspect(engine).get_columns("auth_users")}
     assert "nickname" not in columns
 
@@ -389,7 +391,9 @@ async def test_no_revision_runs_on_a_new_database(
 async def test_failing_revision_leaves_the_database_as_it_was(
     engine: Engine, later_revision: Path
 ) -> None:
-    later_revision.write_text(LATER_REVISION + "    raise ValueError('broken')\n")
+    later_revision.write_text(
+        later_revision.read_text() + "    raise ValueError('broken')\n"
+    )
     build_baseline(engine)
     run(engine, "DROP TABLE auth_login_throttle")
 

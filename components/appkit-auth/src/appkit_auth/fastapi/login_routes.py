@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 from starlette.requests import Request
 
+from appkit_auth.configuration import get_auth_config
 from appkit_auth.fastapi.cookies import (
     clear_session_cookie,
     seconds_until,
@@ -120,6 +121,10 @@ async def token(
 
 
 async def _sign_in(request: Request, email: str, password: str) -> IssuedSession:
+    if get_auth_config().email_login_approval.enabled:
+        raise api_error(
+            403, "approval_required", "Confirm the sign-in from its email first."
+        )
     result = await get_login_service().login(email, password, client_address(request))
     if result.session is None:
         raise login_refused(result)
